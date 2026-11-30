@@ -14,7 +14,6 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -163,12 +162,11 @@ public final class City {
         for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) td.discard();
         // объёмные буквы из блоков на парапете столовой (вместо парящей ArmorStand)
         Pen c = new Pen(ow, ox, oy, oz);
-        Pen cb = c.at(CityBuild.CANTEEN.bx, CityBuild.CANTEEN.bz);
         // красный бетон на светлом фоне столовой
         CityBuild.instBlockLabel(c, CityBuild.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
         // для совместимости — маленький TextDisplay у входа, если буквы не видно издалека
         spawnTextDisplay(ow, ox + CityBuild.CANTEEN.bx + CityBuild.CANTEEN.cx() + 0.5, oy + 4,
-            oz + CityBuild.CANTEEN.bz + CityBuild.CANTEEN.d + 0.5, CityBuild.CANTEEN.label, 0xCC8B0000, 1.0f, CANTEEN_LABEL_TAG);
+            oz + CityBuild.CANTEEN.bz + CityBuild.CANTEEN.d + 0.5, CityBuild.CANTEEN.label, 0xCC8B0000, CANTEEN_LABEL_TAG);
     }
 
     // ------------------------------------------------ достройка существующих миров
@@ -269,16 +267,7 @@ public final class City {
             || v.getTags().contains(Npcs.STATION) || v.getTags().contains(Farcovshik.TAG);
     }
 
-    private static void label(ServerLevel ow, double x, double y, double z, String text) {
-        labelTagged(ow, x, y, z, LABEL_TAG, text);
-    }
-
-    private static void labelTagged(ServerLevel ow, double x, double y, double z, String tag, String text) {
-        // старый метод — теперь создаёт TextDisplay вместо ArmorStand, чтобы не просвечивать сквозь стены
-        spawnTextDisplay(ow, x, y, z, text, 0x40000000, 1.0f, tag);
-    }
-
-    private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, float scale, String tag) {
+    private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag) {
         try {
             var disp = EntityType.TEXT_DISPLAY.create(ow);
             if (disp == null) return;
@@ -287,8 +276,7 @@ public final class City {
             disp.setBillboardConstraints(Display.BillboardConstraints.CENTER);
             disp.setBackgroundColor(bgColor);
             disp.setLineWidth(200);
-            disp.setSeeThrough(false);
-            disp.setShadow(false);
+            // тень и «видно сквозь стены» выключены по умолчанию (флаги стиля TextDisplay = 0)
             disp.addTag(tag);
             disp.setInvulnerable(true);
             ow.addFreshEntity(disp);
@@ -340,8 +328,11 @@ public final class City {
         CityBuild.instBlockLabel(cityPen, CityBuild.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
         // кумачовый транспарант на площади
         CityBuild.plazaBanner(cityPen);
-        for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> a.getTags().contains(LABEL_TAG) && a.getCustomName() != null && a.getCustomName().getString().contains("ПЛОЩАДЬ"))) e.discard();
-        spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, 2.0f, LABEL_TAG);
+        for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> {
+            Component name = a.getCustomName();
+            return a.getTags().contains(LABEL_TAG) && name != null && name.getString().contains("ПЛОЩАДЬ");
+        })) e.discard();
+        spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, LABEL_TAG);
 
         Transport.ensureStation(server);
         Transport.ensureTownReady(server);
@@ -354,7 +345,7 @@ public final class City {
                 CityBuild.entrancePillar(cityPen, ox + entranceX + 1, oz + entranceZ, b * CityBuild.KH_SECTIONS + s, Blocks.ANDESITE_WALL.defaultBlockState());
                 for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> a.getTags().contains(LABEL_TAG) && a.getX() == ox + entranceX + 1.0 && Math.abs(a.getZ() - (oz + entranceZ)) < 2)) e.discard();
                 String txtPillar = "п. " + (s + 1);
-                spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, 0.8f, LABEL_TAG);
+                spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, LABEL_TAG);
             }
         }
 

@@ -62,7 +62,6 @@ public final class DominoGame {
     private Tile forcedFirst;
     private int left = -1, right = -1;
     private String result = "";
-    private int roundWinner = -1;
     private int gameLoser = -1;
 
     public DominoGame(MinecraftServer server, BlockPos pos) {
@@ -160,7 +159,6 @@ public final class DominoGame {
         passCount = 0;
         forcedFirst = null;
         result = "";
-        roundWinner = -1;
         gameLoser = -1;
 
         if (round == 1) {
@@ -283,11 +281,11 @@ public final class DominoGame {
         if (phase != Phase.PLAYING || indexOf(viewer.getUUID()) != turn) return false;
         Player me = current();
         if (hasMove(me.hand) || bazaar.size() > 1) return false;
-        passInternal(me);
+        passInternal();
         return true;
     }
 
-    private void passInternal(Player me) {
+    private void passInternal() {
         passCount++;
         if (passCount >= players.size()) {
             endBlocked();
@@ -329,13 +327,12 @@ public final class DominoGame {
             sendAll();
             return;
         }
-        passInternal(me);
+        passInternal();
     }
 
     // ------------------------------------------------------------------ завершение
 
     private void endRound(int winner) {
-        roundWinner = winner;
         previousWinner = winner;
         Player w = players.get(winner);
         w.eggs = 0;
@@ -361,7 +358,6 @@ public final class DominoGame {
             int p = pips(players.get(i));
             if (p < min) { min = p; minIndex = i; }
         }
-        roundWinner = -1;
         previousWinner = minIndex;
 
         for (Player p : players) {
@@ -506,18 +502,22 @@ public final class DominoGame {
         }
         p.domino = d;
 
-        if (phase == Phase.PLAYING) {
-            p.progress = "Круг " + round + ". Ход: " + current().name;
-            p.button("Взять", "domino_draw", "", d.canDraw,
-                d.canDraw ? null : "Брать можно только без хода и не последнюю костяшку");
-            p.button("Пас", "domino_pass", "", d.canPass,
-                d.canPass ? null : "Пасовать можно только без хода и с пустым базаром");
-        } else if (phase == Phase.ROUND_END) {
-            p.progress = "Круг " + round + " окончен";
-            p.button("Следующий круг", "domino_next", "");
-        } else {
-            p.progress = "Партия окончена";
-            if (isInitiator(viewer)) p.button("Новая партия", "domino_again", "");
+        switch (phase) {
+            case PLAYING -> {
+                p.progress = "Круг " + round + ". Ход: " + current().name;
+                p.button("Взять", "domino_draw", "", d.canDraw,
+                    d.canDraw ? null : "Брать можно только без хода и не последнюю костяшку");
+                p.button("Пас", "domino_pass", "", d.canPass,
+                    d.canPass ? null : "Пасовать можно только без хода и с пустым базаром");
+            }
+            case ROUND_END -> {
+                p.progress = "Круг " + round + " окончен";
+                p.button("Следующий круг", "domino_next", "");
+            }
+            default -> {
+                p.progress = "Партия окончена";
+                if (isInitiator(viewer)) p.button("Новая партия", "domino_again", "");
+            }
         }
         p.close();
         return p;
