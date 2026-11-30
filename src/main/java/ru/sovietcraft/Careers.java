@@ -96,8 +96,8 @@ public final class Careers {
                 for (int st = 1; st <= Math.min(c.stage, 3); st++)
                     migrated.addAll(Exams.idsOf(Exams.schoolStageLessons(st)));
                 if (c.stage >= 4) migrated.addAll(Exams.idsOf(Exams.coreLessons()));
-                for (String d : c.degrees) {
-                    Education.Faculty f = Education.Faculty.of(d);
+                for (String deg : c.degrees) {
+                    Education.Faculty f = Education.Faculty.of(deg);
                     if (f != null) migrated.addAll(Exams.idsOf(Exams.facultyLessons(f)));
                 }
                 for (String id : migrated) if (!c.lessons.contains(id)) c.lessons.add(id);

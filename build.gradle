@@ -41,6 +41,17 @@ tasks.register('checkOverlap', Exec) {
     group = 'verification'
     commandLine 'python', 'tests/run_all.py'
 }
+// JUnit-тестов в проекте нет: src/test/java/ru/sovietcraft/CityOverlapTest.java —
+// standalone main-программа, её запускает checkOverlapJava. Поэтому стандартный
+// test-таск не находит ни одного теста. В Gradle 9+ это ошибка
+// (failOnNoDiscoveredTests), в Gradle 8.x такого свойства ещё нет —
+// включаем только если оно поддерживается.
+if (gradle.gradleVersion.tokenize('.')[0].toInteger() >= 9) {
+    tasks.named('test') {
+        failOnNoDiscoveredTests = false
+    }
+}
+
 tasks.named('check') {
     dependsOn 'checkOverlap'
 }
