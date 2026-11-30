@@ -168,39 +168,50 @@ public final class City {
         spawnEducationLabels(ow);
     }
 
-    /** Таблички: над каждой дверью кабинета и на каждом этаже (школа; университет — этап C). */
+    /** Таблички: над каждой дверью кабинета и на каждом этаже школы и университета. */
     private static void spawnEducationLabels(ServerLevel ow) {
         for (CityBuild.Room r : CityBuild.ROOMS) {
-            if (!r.teacher.startsWith("sch")) continue;
             Npcs.Teacher t = Npcs.teacher(r.teacher);
             if (t == null) continue;
-            int fy = r.floor * r.inst.h;
-            int doorX = r.tx < r.inst.cx() ? r.x1 + 1 : r.x0 - 1;
-            int doorZ = doorZ(r);
+            int zm = r.inst.d / 2;
+            int zA = zm / 2, zB = (zm + r.inst.d - 1) / 2;
+            int doorZ = r.z1 <= zm ? zA : zB;
+            int doorX = r.tx < r.inst.cx() ? r.inst.cx() - 5 : r.inst.cx() + 5;
             String text;
             if (r.teacher.equals("sch203")) text = "КАБ. 203 · ДИРЕКТОР";
-            else text = "КАБ. " + t.cabinet() + " · " + (roomSign(r.teacher));
-            spawnTextDisplay(ow, ox + doorX + 0.5, oy + fy + 3.6, oz + doorZ + 0.5, text, 0xCC1B1B1B, ROOM_LABEL_TAG);
+            else if (r.teacher.startsWith("uni") && r.teacher.endsWith("04")) text = "КАБ. " + t.cabinet() + " · ДЕКАНАТ";
+            else text = "КАБ. " + t.cabinet() + " · " + roomSign(r.teacher);
+            spawnTextDisplay(ow, ox + r.inst.bx + doorX + 0.5, oy + r.floor * r.inst.h + 3.6, oz + r.inst.bz + doorZ + 0.5,
+                text, 0xCC1B1B1B, ROOM_LABEL_TAG);
         }
-        // актовый зал (без преподавателя) и служебные таблички школы
-        spawnTextDisplay(ow, ox + 19.5, oy + 5 + 3.6, oz + 15.5, "КАБ. 204 · АКТОВЫЙ ЗАЛ", 0xCC1B1B1B, ROOM_LABEL_TAG);
-        spawnTextDisplay(ow, ox + 14.5, oy + 3.6, oz + 6.5, "1 ЭТАЖ · НАЧАЛЬНАЯ И СРЕДНЯЯ ШКОЛА", 0xCC3B2F1E, FLOOR_LABEL_TAG);
-        spawnTextDisplay(ow, ox + 14.5, oy + 5 + 3.6, oz + 6.5, "2 ЭТАЖ · СТАРШАЯ ШКОЛА", 0xCC3B2F1E, FLOOR_LABEL_TAG);
+        // актовый зал — школа, 2 этаж, юго-западное крыло
+        spawnTextDisplay(ow, ox + CityBuild.SCHOOL.bx + 19.5, oy + 5 + 3.6, oz + CityBuild.SCHOOL.bz + 15.5,
+            "КАБ. 204 · АКТОВЫЙ ЗАЛ", 0xCC1B1B1B, ROOM_LABEL_TAG);
+        floorLabel(ow, CityBuild.SCHOOL, 0, "1 ЭТАЖ · НАЧАЛЬНАЯ И СРЕДНЯЯ ШКОЛА", 0xCC3B2F1E);
+        floorLabel(ow, CityBuild.SCHOOL, 1, "2 ЭТАЖ · СТАРШАЯ ШКОЛА", 0xCC3B2F1E);
+        floorLabel(ow, CityBuild.UNIVERSITY, 0, "1 ЭТАЖ · ГОРНЫЙ ФАКУЛЬТЕТ", 0xCC7A1F1F);
+        floorLabel(ow, CityBuild.UNIVERSITY, 1, "2 ЭТАЖ · АГРОНОМИЧЕСКИЙ ФАКУЛЬТЕТ", 0xCC1F5A1F);
+        floorLabel(ow, CityBuild.UNIVERSITY, 2, "3 ЭТАЖ · СТРОИТЕЛЬНЫЙ ФАКУЛЬТЕТ", 0xCC1F2F5A);
     }
 
-    /** z двери кабинета (нижняя или верхняя), по стороне кабинета на этаже. */
-    private static int doorZ(CityBuild.Room r) {
-        int zm = r.inst.d / 2;
-        int zA = zm / 2, zB = (zm + r.inst.d - 1) / 2;
-        return r.z1 <= zm ? zA : zB;
+    /** Табличка этажа учреждения (зал, у лестницы). */
+    private static void floorLabel(ServerLevel ow, CityBuild.Inst in, int floor, String text, int bg) {
+        spawnTextDisplay(ow, ox + in.bx + in.cx() + 0.5, oy + floor * in.h + 3.6, oz + in.bz + 6.5, text, bg, FLOOR_LABEL_TAG);
     }
 
     private static String roomSign(String teacher) {
         return switch (teacher) {
-            case "sch101", "sch102" -> "НАЧАЛЬНЫЕ КЛАССЫ";
+            case "sch101", "sch102" -> "НАЧАЛЬНАЯ ШКОЛА";
             case "sch103", "sch104" -> "СРЕДНЯЯ ШКОЛА";
             case "sch201" -> "ГУМАНИТАРНЫЕ НАУКИ";
             case "sch202" -> "ТОЧНЫЕ НАУКИ";
+            case "uni101", "uni201", "uni301" -> "ОБЩЕСТВЕННЫЕ НАУКИ";
+            case "uni102" -> "ГЕОЛОГИЯ";
+            case "uni103" -> "ГОРНОЕ ДЕЛО";
+            case "uni202" -> "РАСТЕНИЕВОДСТВО";
+            case "uni203" -> "ЖИВОТНОВОДСТВО И МЕХАНИЗАЦИЯ";
+            case "uni302" -> "СТРОЙМАТЕРИАЛЫ";
+            case "uni303" -> "КОНСТРУКЦИИ";
             default -> teacher.toUpperCase();
         };
     }

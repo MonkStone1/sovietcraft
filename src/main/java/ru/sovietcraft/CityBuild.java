@@ -75,10 +75,12 @@ final class CityBuild {
         }
         /** Локальный Y пола этажа (ноги NPC и игрока). */
         int y() { return floor * inst.h + 1; }
-        /** Локальные координаты точки преподавателя. */
-        BlockPos spot() { return new BlockPos(tx, y(), tz); }
+        /** Координаты относительно города: место преподавателя. */
+        BlockPos spotCity() { return new BlockPos(inst.bx + tx, y(), inst.bz + tz); }
+        /** Координаты относительно города (City.toLocal): точка игрока внутри кабинета. */
         boolean contains(int lx, int ly, int lz) {
-            return lx >= x0 && lx <= x1 && lz >= z0 && lz <= z1 && ly >= y() && ly <= floor * inst.h + inst.h - 2;
+            int X0 = inst.bx + x0, X1 = inst.bx + x1, Z0 = inst.bz + z0, Z1 = inst.bz + z1;
+            return lx >= X0 && lx <= X1 && lz >= Z0 && lz <= Z1 && ly >= y() && ly <= floor * inst.h + inst.h - 2;
         }
     }
 
@@ -110,10 +112,10 @@ final class CityBuild {
         return null;
     }
 
-    /** Локальная точка (относительно города) ног преподавателя. */
+    /** Точка (относительно города) ног преподавателя. */
     static BlockPos teacherSpotLocal(String teacher) {
         Room r = roomOf(teacher);
-        return r == null ? null : r.spot();
+        return r == null ? null : r.spotCity();
     }
 
     /** Точка игрока в локальных координатах города; null, если мир города не построен. */
