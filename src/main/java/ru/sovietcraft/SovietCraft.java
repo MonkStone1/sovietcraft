@@ -42,6 +42,7 @@ public class SovietCraft implements ModInitializer {
         UseEntityCallback.EVENT.register(Kgb::onUseEntity);            // донос: присесть + бумага + сосед
         UseEntityCallback.EVENT.register(Canteen::onUseEntity);        // буфетчица (статичный моб)
         UseEntityCallback.EVENT.register(Npcs::onUseEntity);           // школа, университет, отдел кадров
+        UseEntityCallback.EVENT.register(Watchman::onUseEntity);       // вахтёр у входа в школу
         AttackEntityCallback.EVENT.register(Posters::onAttack);        // срыв плаката «Болтун»
         UseEntityCallback.EVENT.register(Queue::onUseEntity);          // очередь, магазин, приёмный пункт
         PlayerBlockBreakEvents.AFTER.register(FivePlan::onBreak);      // трудовые подвиги
@@ -59,6 +60,7 @@ public class SovietCraft implements ModInitializer {
             Transport.tick(server);
             Radio.tick(server);
             Board.tick(server);
+            HonorRoll.tick(server);   // доска отличников у школы
             Hud.tick(server);
             Medals.tick(server);
             Persistence.tick(server);

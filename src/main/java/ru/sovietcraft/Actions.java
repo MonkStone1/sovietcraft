@@ -44,6 +44,9 @@ public final class Actions {
             }
             case "exam_start" -> Education.startExam(p, arg);
             case "lesson_start" -> Education.startLesson(p, arg);
+            case "cheat_buy" -> Watchman.buyCheatSheet(p);
+            case "cheat" -> Education.cheat(p);
+            case "neighbor" -> Education.neighborHint(p);
             case "answer" -> Education.answer(p, arg);
             case "hr" -> {
                 if (Npcs.near(p, Npcs.HR)) Jobs.openHr(p);

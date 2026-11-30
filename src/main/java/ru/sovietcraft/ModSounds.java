@@ -7,7 +7,7 @@ import net.minecraft.sounds.SoundEvent;
 
 /**
  * Звуки мода. Сэмплы генерируются {@code gen_sounds.py}, а здесь регистрируются события:
- * шуршание бумаги, шелест страницы и удар печати по столу.
+ * шуршание бумаги, шелест страницы, удар печати по столу и школьный звонок.
  */
 public final class ModSounds {
     public static final SoundEvent STAMP = register("stamp");
@@ -15,6 +15,7 @@ public final class ModSounds {
     public static final SoundEvent PAPER_RUSTLE = register("paper_rustle");
     public static final SoundEvent PAGE_FLIP = register("page_flip");
     public static final SoundEvent STAMP_HIT = register("stamp_hit");
+    public static final SoundEvent BELL = register("bell");
 
     private ModSounds() { }
 

@@ -91,5 +91,25 @@
         "pitch": 1.2
       }
     ]
+  },
+  "bell": {
+    "category": "blocks",
+    "subtitle": "subtitles.sovietcraft.bell",
+    "sounds": [
+      {
+        "name": "sovietcraft:bell",
+        "stream": false,
+        "pitch": 1.0,
+        "volume": 1.0,
+        "weight": 3
+      },
+      {
+        "name": "sovietcraft:bell",
+        "stream": false,
+        "pitch": 1.12,
+        "volume": 0.9,
+        "weight": 2
+      }
+    ]
   }
 }

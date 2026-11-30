@@ -23,5 +23,8 @@
   "entity.sovietcraft.canteen_worker": "Canteen Lady",
   "subtitles.sovietcraft.paper_rustle": "Paper rustles",
   "subtitles.sovietcraft.stamp_hit": "Stamp thuds",
-  "subtitles.sovietcraft.page_flip": "Page turns"
+  "subtitles.sovietcraft.page_flip": "Page turns",
+  "subtitles.sovietcraft.bell": "School bell rings",
+  "item.sovietcraft.cheatsheet": "Cheat sheet",
+  "entity.sovietcraft.watchman": "Watchman"
 }

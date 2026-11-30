@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.sounds.SoundSource;
 
 import java.util.*;
 
@@ -587,6 +588,7 @@ public final class Education {
         if (s.kind == KIND_LESSON) {
             Exams.Lesson le = Exams.lessonById(s.lessonId);
             if (le == null || !inLessonRoom(p, le)) {
+                recordTruancy(p);
                 SESSIONS.remove(p.getUUID());
                 Party.say(p, "Вы покинули аудиторию: урок аннулирован.", ChatFormatting.RED);
                 return;
@@ -636,11 +638,60 @@ public final class Education {
         pan.text(s.texts.get(s.idx));
         List<String> o = s.options.get(s.idx);
         for (int i = 0; i < o.size(); i++) pan.button(o.get(i), "answer", String.valueOf(i));
+        // шпаргалка и подсказка соседа: один верный ответ, без награды; шпаргалку 25 % выдаёт КГБ
+        if (Party.count(p, ModItems.CHEATSHEET) > 0)
+            pan.button("Шпаргалка (показать верный ответ)", "cheat", "", true, "Тратим одну шпаргалку");
+        if (s.kind == KIND_LESSON && neighborHelper(p, s.lessonId))
+            pan.button("Подсказка соседа", "neighbor", "", true, "Сосед сдал этот урок; без награды");
         Ui.send(p, pan);
+    }
+
+    /** Шпаргалка: списать один ответ. 25 % — КГБ назначит проверку. */
+    public static void cheat(ServerPlayer p) {
+        Session s = SESSIONS.get(p.getUUID());
+        if (s == null || s.idx >= s.texts.size()) return;
+        if (!Party.take(p, ModItems.CHEATSHEET, 1)) {
+            Party.say(p, "Шпаргалки нет. Купить у вахтёра у входа в школу — " + Watchman.CHEATSHEET_PRICE + " р.",
+                ChatFormatting.YELLOW);
+            return;
+        }
+        Party.say(p, "Шпаргалка: «" + s.options.get(s.idx).get(s.right.get(s.idx)) + "».", ChatFormatting.GRAY);
+        if (p.getRandom().nextFloat() < 0.25f) {
+            Party.say(p, "Кажется, кто-то заметил бумажку…", ChatFormatting.DARK_GRAY);
+            Kgb.schedule(p.getServer(), p, 600 + p.getRandom().nextInt(600));
+        }
+    }
+
+    /** Подсказка соседа: только урок, только если рядом есть сдавший этот урок. Без награды. */
+    public static void neighborHint(ServerPlayer p) {
+        Session s = SESSIONS.get(p.getUUID());
+        if (s == null || s.kind != KIND_LESSON || s.lessonId == null || s.idx >= s.texts.size()) return;
+        ServerPlayer helper = neighborHelper(p, s.lessonId);
+        if (helper == null) {
+            Party.say(p, "Рядом никого, кто сдал этот урок.", ChatFormatting.YELLOW);
+            return;
+        }
+        Party.say(p, helper.getGameProfile().getName() + " подсказывает: «"
+            + s.options.get(s.idx).get(s.right.get(s.idx)) + "».", ChatFormatting.GRAY);
+    }
+
+    /** Второй игрок в этой же аудитории, сдавший данный урок (мультиплеерная механика). */
+    private static ServerPlayer neighborHelper(ServerPlayer p, String lessonId) {
+        if (lessonId == null) return null;
+        Exams.Lesson le = Exams.lessonById(lessonId);
+        if (le == null) return null;
+        for (ServerPlayer o : p.getServer().getPlayerList().getPlayers()) {
+            if (o == p || !o.level().equals(p.level())) continue;
+            if (!inLessonRoom(o, le)) continue;
+            if (Careers.get(o).lessons.contains(lessonId)) return o;
+        }
+        return null;
     }
 
     private static void finish(ServerPlayer p, Session s) {
         SESSIONS.remove(p.getUUID());
+        if (s.kind == KIND_LESSON)
+            p.level().playSound(null, p.blockPosition(), ModSounds.BELL, SoundSource.BLOCKS, 0.8f, 1.35f);
         Careers.Career c = Careers.get(p);
         int total = s.texts.size();
         boolean pass = switch (s.kind) {
@@ -864,6 +915,7 @@ public final class Education {
             s.right.add(opts.indexOf(q.right()));
         }
         SESSIONS.put(id, s);
+        p.level().playSound(null, p.blockPosition(), ModSounds.BELL, SoundSource.BLOCKS, 0.8f, 1.0f);
         sendQuestion(p, s);
     }
 
@@ -1175,6 +1227,19 @@ public final class Education {
     public static final int LAB_WHEAT = 16, LAB_POTATO = 8;          // Агро: лабораторная
     public static final int LAB_COBBLE = 32, LAB_GLASS = 16;         // Строй: лабораторная
     public static final int DIPLOMA_PICKAXES = 3, DIPLOMA_BREAD = 3, DIPLOMA_GLASS = 3;
+
+    // --- прогулы: ушёл с урока — счётчик за игровые сутки; три — замечание (рейтинг −1, не выговор)
+    private static final java.util.Map<UUID, long[]> TRUANCY = new java.util.HashMap<>();   // {сутки, уходов}
+
+    private static void recordTruancy(ServerPlayer p) {
+        long day = p.getServer().overworld().getDayTime() / 24000L;
+        long[] st = TRUANCY.computeIfAbsent(p.getUUID(), k -> new long[]{day, 0});
+        if (st[0] != day) { st[0] = day; st[1] = 0; }
+        if (++st[1] == 3) {
+            Party.add(p, -1);
+            Party.say(p, "Три прогула за сутки — замечание: партийный рейтинг −1.", ChatFormatting.GOLD);
+        }
+    }
 
     /** Если урок «Труд» не начался, доски возвращаются. */
     private static void returnPlanks(ServerPlayer p, Exams.Lesson le) {

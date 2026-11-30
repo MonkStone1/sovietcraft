@@ -220,9 +220,37 @@ public final class City {
     private static final String ROOM_LABEL_TAG = "sovietcraft_room_label";
     private static final String FLOOR_LABEL_TAG = "sovietcraft_floor_label";
 
-    /** Буфетчица и вывеска столовой (идемпотентно). */
+    private static final String SCHEDULE_LABEL_TAG = "sovietcraft_schedule_stand";
+
+    /** Расписание (кто в каком кабинете) для стенда в вестибюле школы. */
+    private static final String SCHEDULE_TEXT = String.join("\n",
+        "РАСПИСАНИЕ ЗАНЯТИЙ",
+        "— ШКОЛА —",
+        "101, 102 · начальная школа",
+        "103, 104 · средняя школа",
+        "201, 202 · старшая школа",
+        "203 · директор · 204 · зал",
+        "— УНИВЕРСИТЕТ —",
+        "101 · 201 · 301 · общественные",
+        "102 · геология · 103 · горное дело",
+        "202 · растениеводство",
+        "203 · животноводство",
+        "302 · стройматериалы",
+        "303 · конструкции",
+        "Деканаты: 104, 204, 304");
+
+    /** Буфетчица, вывеска столовой, вахтёр и стенд в школе (идемпотентно). */
     private static void spawnExtras(ServerLevel ow) {
         Canteen.spawnAt(ow, w(CityBuild.CANTEEN.bx + 4, 1, CityBuild.CANTEEN.bz + 1));
+        // вахтёр — у входа в школу, слева от двери (вход не блокирует)
+        Watchman.spawnAt(ow, w(CityBuild.SCHOOL.bx + CityBuild.SCHOOL.cx() - 2, 1, CityBuild.SCHOOL.bz + CityBuild.SCHOOL.d - 2));
+        // стенд «Расписание» в вестибюле, на стене справа от двери
+        for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(SCHEDULE_LABEL_TAG))) td.discard();
+        spawnTextDisplay(ow, ox + CityBuild.SCHOOL.bx + CityBuild.SCHOOL.cx() + 2.5, oy + 3.0,
+            oz + CityBuild.SCHOOL.bz + CityBuild.SCHOOL.d - 1.6, SCHEDULE_TEXT, 0xCC1E3A24, SCHEDULE_LABEL_TAG);
+        // доска отличников на фасаде школы
+        HonorRoll.invalidate();
+        HonorRoll.spawnOrUpdate(ow);
         for (ArmorStand a : ow.getEntities(EntityType.ARMOR_STAND, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) a.discard();
         for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) td.discard();
         // объёмные буквы из блоков на парапете столовой (вместо парящей ArmorStand)
@@ -236,7 +264,7 @@ public final class City {
 
     // ------------------------------------------------ достройка существующих миров
 
-    private static final int EXTRAS_VERSION = 4;
+    private static final int EXTRAS_VERSION = 5;
     private static int extras = 0;
     private static List<Runnable> extraSteps = null;
     private static int extraStep = 0;
@@ -423,6 +451,7 @@ public final class City {
         }
 
         spawnEducationExtras(ow);   // снести старых учителей/профессора, поставить преподавателей и таблички
+        spawnExtras(ow);            // буфетчица, вахтёр, стенд «Расписание», доска отличников (идемпотентно)
         extras = EXTRAS_VERSION;   // в новом мире всё это уже построено шагами стройки
         Board.init(ow);
 

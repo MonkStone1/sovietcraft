@@ -12,6 +12,7 @@ import java.util.UUID;
 public final class Careers {
     public static final class Career {
         public int stage = 0;                 // 0..3 — школа, 4 — пройден общий курс университета
+        public String name;                   // ник игрока (для доски отличников), обновляется при входе
         public String faculty;                // факультет, на котором учится сейчас (или null)
         public List<String> degrees = new ArrayList<>();   // полученные дипломы
         public String job;
@@ -47,6 +48,17 @@ public final class Careers {
     public static void ensureCase(ServerPlayer p) {
         Career c = get(p);
         if (c.caseNo == 0) c.caseNo = nextCase++;
+        c.name = p.getGameProfile().getName();
+    }
+
+    /** Лучшие по числу сданных уроков (для доски отличников и статистики). */
+    public static List<Career> topByLessons(int limit) {
+        return MAP.values().stream()
+            .filter(c -> c != null && c.lessons != null && !c.lessons.isEmpty())
+            .sorted(java.util.Comparator.comparingInt((Career c) -> c.lessons.size()).reversed()
+                .thenComparingInt(c -> c.caseNo))
+            .limit(Math.max(0, limit))
+            .toList();
     }
 
     static void save(Persistence.Data d) {
