@@ -32,6 +32,7 @@ class City:
 
         env = dict(self.consts)
         env["KHRUSH"] = self.khru
+        env["CANTEEN"] = types.SimpleNamespace(**next(i for i in javasrc.parse_insts(self.text) if i["label"] == "СТОЛОВАЯ"))
         env["INSTITUTIONS"] = [types.SimpleNamespace(**i) for i in self.insts]
         self.surface = javapred.compile_predicate(
             javasrc.method_body(self.text, "static BlockState surface("),

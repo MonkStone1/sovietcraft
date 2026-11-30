@@ -3,6 +3,10 @@ package ru.sovietcraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.WallBlock;
 
 /** «Перо» строителя: локальные координаты (x — восток, y — вверх от уровня тротуара, z — юг) → блоки мира. */
 final class Pen {
@@ -17,7 +21,18 @@ final class Pen {
 
     BlockPos pos(int x, int y, int z) { return new BlockPos(ox + x, oy + y, oz + z); }
 
-    void set(int x, int y, int z, BlockState s) { level.setBlock(pos(x, y, z), s, 2); }
+    static void place(ServerLevel level, BlockPos pos, BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof FenceBlock || block instanceof IronBarsBlock || block instanceof WallBlock) {
+            // setBlock с флагом 2 не вычисляет соединения и не обновляет соседей.
+            state = Block.updateFromNeighbourShapes(state, level, pos);
+            level.setBlock(pos, state, 3);
+        } else {
+            level.setBlock(pos, state, 2);
+        }
+    }
+
+    void set(int x, int y, int z, BlockState s) { place(level, pos(x, y, z), s); }
 
     void fill(int x1, int y1, int z1, int x2, int y2, int z2, BlockState s) {
         int ax = Math.min(x1, x2), bx = Math.max(x1, x2);
@@ -27,6 +42,6 @@ final class Pen {
         for (int x = ax; x <= bx; x++)
             for (int y = ay; y <= by; y++)
                 for (int z = az; z <= bz; z++)
-                    level.setBlock(m.set(ox + x, oy + y, oz + z), s, 2);
+                    place(level, m.set(ox + x, oy + y, oz + z), s);
     }
 }

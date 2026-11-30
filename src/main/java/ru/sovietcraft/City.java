@@ -312,7 +312,7 @@ public final class City {
         Npcs.spawnAt(ow, w(35, 1, -11), "university");
         Npcs.spawnAt(ow, w(0, 1, -19), "hr");
         Npcs.spawnAt(ow, w(CityBuild.SHOP.bx + CityBuild.SHOP.cx(), 1, CityBuild.SHOP.bz + CityBuild.SHOP.d - 2), "shop");
-        Farcovshik.spawnAt(ow, w(32, 1, 23));
+        Farcovshik.spawnAt(ow, w(31, 1, 22));
 
         // объёмные буквы из блоков на фасадах (вместо парящих ArmorStand)
         Pen cityPen = new Pen(ow, ox, oy, oz);
@@ -326,6 +326,9 @@ public final class City {
         CityBuild.instBlockLabel(cityPen, CityBuild.SHOP, Blocks.RED_CONCRETE.defaultBlockState());
         // столовая уже в spawnExtras, но продублируем на случай прямого finish
         CityBuild.instBlockLabel(cityPen, CityBuild.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
+        // На узком цехе объёмное слово не помещается на крыше.
+        spawnTextDisplay(ow, ox + CityBuild.SHOP.bx + CityBuild.SHOP.cx() + 0.5, oy + 4,
+            oz + CityBuild.SHOP.bz + CityBuild.SHOP.d + 0.5, CityBuild.SHOP.label, 0xCC8B0000, LABEL_TAG);
         // кумачовый транспарант на площади
         CityBuild.plazaBanner(cityPen);
         for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> {
