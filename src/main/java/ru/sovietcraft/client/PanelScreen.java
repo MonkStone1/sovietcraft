@@ -19,11 +19,16 @@ import java.util.List;
 /** Универсальное окно мода: панели, лобби и партия в домино с drag-and-drop. */
 public class PanelScreen extends Screen {
     private static final int PANEL_W = 300;
+    /** Партии в домино нужно больше места по ширине: сукно и рука по 7 костей. */
+    private static final int DOMINO_PANEL_W = 340;
     private static final ResourceLocation PAPER = ResourceLocation.fromNamespaceAndPath("sovietcraft", "textures/gui/paper.png");
     private static final int PAPER_W = 1024, PAPER_H = 512;
 
     private static final int BASE_CELL = 20, BASE_PER_ROW = 9, BASE_FIELD_SIZE = BASE_PER_ROW * BASE_CELL + 6;
     private static final int HAND_TILE_W = 22, HAND_TILE_H = 32, HAND_GAP = 4, HAND_PER_ROW = 9;
+    /** Отступы раскладки: они же участвуют в расчёте высоты панели. */
+    private static final int FIELD_GAP = 6, BUTTONS_GAP = 8, BOTTOM_PAD = 6;
+    private static final int MIN_CELL = 6, MAX_CELL = BASE_CELL;
 
     private void paper(GuiGraphics g, int x, int y, int w, int h) {
         int u = Math.floorMod(x * 7, PAPER_W - w);
@@ -45,6 +50,8 @@ public class PanelScreen extends Screen {
     private final List<int[]> boardPos = new ArrayList<>();
     private int leftPlaceX, leftPlaceY, rightPlaceX, rightPlaceY;
     private boolean hasLeftPlace, hasRightPlace;
+    /** Рамки крайних костей цепочки: сюда и кладут следующую. */
+    private final int[][] endTiles = {null, null};
     private int dragIndex = -1;
     private double dragX, dragY;
     private long animStart;
@@ -75,10 +82,12 @@ public class PanelScreen extends Screen {
         boardPos.clear();
         hasLeftPlace = false;
         hasRightPlace = false;
+        endTiles[0] = null;
+        endTiles[1] = null;
 
-        pw = Math.min(PANEL_W, width - 20);
-        int textW = pw - 20;
         Panel.Domino dom = panel.domino;
+        pw = Math.min(dom != null ? DOMINO_PANEL_W : PANEL_W, width - 20);
+        int textW = pw - 20;
 
         int cols = (dom != null ? panel.buttons.size() > 1 : panel.buttons.size() > 4) ? 2 : 1;
         int rows = (panel.buttons.size() + cols - 1) / cols;
@@ -100,30 +109,19 @@ public class PanelScreen extends Screen {
             handH = handRows * (HAND_TILE_H + HAND_GAP) - HAND_GAP;
             playersH = ((dom.players.size() + 1) / 2) * 11;
 
-            // Подгоняем поле под высоту экрана чтобы при «Авто» не обрезало низ
-            int maxBodyH = height - 20 - header - buttonsH - 16;
-            if (maxBodyH < 60) maxBodyH = 60;
-            // место под поле = весь body минус рука и список игроков
-            int maxField = maxBodyH - handH - playersH - 18; // 6+4+8 padding
-            if (maxField < 60) maxField = 60;
-            int wantedField = Math.min(BASE_FIELD_SIZE, maxField);
-            // не вылезает за ширину панели
-            wantedField = Math.min(wantedField, pw - 10);
-            // ячейка должна быть целой
-            cell = Math.max(12, (wantedField - 6) / gridW);
+            // Всё, что не поле: шапка, отступы, рука, список игроков, кнопки.
+            int fixed = header + FIELD_GAP + handH + HAND_GAP + playersH
+                + BUTTONS_GAP + buttonsH + BOTTOM_PAD;
+            int availForField = height - 16 - fixed;
+            if (availForField < 40) availForField = 40;
+
+            // ячейка подбирается по самой тесной стороне, но не мельче MIN_CELL
+            int byWidth = (pw - 16) / Math.max(1, gridW);
+            int byHeight = (availForField - 6) / Math.max(1, gridH);
+            cell = Math.max(MIN_CELL, Math.min(MAX_CELL, Math.min(byWidth, byHeight)));
             fieldSize = cell * gridW + 6;
-            // высота поля по сетке
-            int fieldH = cell * gridH + 6;
-            // если вертикально не влезает — ещё уменьшаем ячейку
-            if (handH + playersH + fieldH + 18 > maxBodyH) {
-                int availForField = maxBodyH - handH - playersH - 18;
-                if (availForField >= 60) {
-                    cell = Math.max(12, (availForField - 6) / Math.max(gridW, gridH));
-                    fieldSize = cell * gridW + 6;
-                    fieldH = cell * gridH + 6;
-                }
-            }
-            bodyH = fieldH + 6 + handH + 4 + playersH + 8;
+
+            bodyH = FIELD_GAP + (cell * gridH + 6) + HAND_GAP + handH + 4 + playersH;
             lines = new ArrayList<>();
         } else {
             lines = new ArrayList<>();
@@ -137,22 +135,41 @@ public class PanelScreen extends Screen {
             bodyH = lines.size() * 10;
         }
 
-        ph = header + bodyH + 10 + buttonsH + 6;
-        // гарантируем что панель влезает по высоте даже на «Авто»
-        if (ph > height - 10) {
-            ph = height - 10;
-            // если обрезали — поправить bodyTop чтобы не уехать за экран
+        ph = header + bodyH + BUTTONS_GAP + buttonsH + BOTTOM_PAD;
+
+        // На мелком «Авто» панель обязана влезть в экран целиком: ужимаем поле,
+        // а не выталкиваем кнопки на список игроков.
+        if (dom != null) {
+            while (ph > height - 8 && cell > MIN_CELL) {
+                cell--;
+                fieldSize = cell * gridW + 6;
+                bodyH = FIELD_GAP + (cell * gridH + 6) + HAND_GAP + handH + 4 + playersH;
+                ph = header + bodyH + BUTTONS_GAP + buttonsH + BOTTOM_PAD;
+            }
+            if (ph > height - 8 && handRows > 1) {
+                // совсем тесно: руку тоже можно уложить плотнее
+                handH = Math.min(handH, HAND_TILE_H);
+                bodyH = FIELD_GAP + (cell * gridH + 6) + HAND_GAP + handH + 4 + playersH;
+                ph = header + bodyH + BUTTONS_GAP + buttonsH + BOTTOM_PAD;
+            }
+            if (ph > height - 8) {
+                // последняя мера: список игроков в одну строку
+                playersH = 11;
+                bodyH = FIELD_GAP + (cell * gridH + 6) + HAND_GAP + handH + 4 + playersH;
+                ph = header + bodyH + BUTTONS_GAP + buttonsH + BOTTOM_PAD;
+            }
         }
+
         px = (width - pw) / 2;
-        py = Math.max(5, (height - ph) / 2);
-        if (py + ph > height - 5) py = Math.max(5, height - ph - 5);
+        py = Math.max(2, (height - ph) / 2);
+        if (py + ph > height - 2) py = Math.max(0, height - ph - 2);
         bodyTop = py + header;
 
         if (dom != null) {
             int fieldH = cell * gridH + 6;
             fx = px + (pw - fieldSize) / 2;
-            fy = bodyTop + 4;
-            handY = fy + fieldH + 6;
+            fy = bodyTop + FIELD_GAP;
+            handY = fy + fieldH + HAND_GAP;
             playersY = handY + handH + 4;
 
             // позиции уже выставленных костей — ровно по сетке из сервера (центр, змейка)
@@ -189,6 +206,11 @@ public class PanelScreen extends Screen {
                 rightPlaceX = leftPlaceX;
                 rightPlaceY = leftPlaceY;
             }
+            // рамки крайних костей: по ним и подсвечиваем, куда класть
+            if (!dom.board.isEmpty()) {
+                endTiles[0] = tileBox(leftPlaceX, leftPlaceY, spanAt(dom, 0));
+                endTiles[1] = tileBox(rightPlaceX, rightPlaceY, spanAt(dom, dom.board.size() - 1));
+            }
 
             int perRow = Math.min(dom.hand.size(), HAND_PER_ROW);
             int handW = perRow * (HAND_TILE_W + HAND_GAP) - HAND_GAP;
@@ -201,9 +223,8 @@ public class PanelScreen extends Screen {
             }
         }
 
-        int by = bodyTop + bodyH + 10;
-        // если панель обрезали по высоте — кнопки не должны уехать за экран
-        if (by + buttonsH > py + ph - 6) by = py + ph - buttonsH - 6;
+        // кнопки всегда внизу панели, ниже списка игроков — так они не налезают на текст
+        int by = py + ph - BOTTOM_PAD - buttonsH;
         int bw = cols == 1 ? pw - 40 : (pw - 50) / 2;
         for (int i = 0; i < panel.buttons.size(); i++) {
             Panel.Btn b = panel.buttons.get(i);
@@ -270,11 +291,10 @@ public class PanelScreen extends Screen {
                     if (inRect(fx, fy, fieldSize, cell * gridH + 6, mouseX, mouseY))
                         ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":L"));
                 } else {
-                    boolean canL = canPlace(d, t, true);
-                    boolean canR = canPlace(d, t, false);
-                    if (hasLeftPlace && inRect(leftPlaceX - 2, leftPlaceY - 2, cell + 4, cell + 4, mouseX, mouseY) && canL)
+                    // класть можно на крайнюю кость цепочки: слева или справа
+                    if (hits(endTiles[0], mouseX, mouseY) && canPlace(d, t, true))
                         ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":L"));
-                    else if (hasRightPlace && inRect(rightPlaceX - 2, rightPlaceY - 2, cell + 4, cell + 4, mouseX, mouseY) && canR)
+                    else if (hits(endTiles[1], mouseX, mouseY) && canPlace(d, t, false))
                         ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":R"));
                 }
             }
@@ -282,6 +302,10 @@ public class PanelScreen extends Screen {
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    private static boolean hits(int[] r, double mx, double my) {
+        return r != null && inRect(r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, mx, my);
     }
 
     private static boolean inRect(int x, int y, int w, int h, double mx, double my) {
@@ -339,19 +363,16 @@ public class PanelScreen extends Screen {
         g.fill(fx, fy, fx + 1, fy + fieldH, 0xFFD4AF37);
         g.fill(fx + fieldSize - 1, fy, fx + fieldSize, fy + fieldH, 0xFFD4AF37);
 
-        // костяшки на столе — каждая ровно в своей клетке, первая строго в центре
+        // костяшки на столе: обычная кость 2:1 вдоль линии, дубль — поперёк неё
         long now = System.currentTimeMillis();
-        for (int i = 0; i < d.board.size () && i < boardPos.size(); i++) {
+        for (int i = 0; i < d.board.size() && i < boardPos.size(); i++) {
             int[] r = boardPos.get(i);
             Panel.Tile t = d.board.get(i);
-            boolean doubleTile = t.a == t.b;
-            int w = doubleTile ? 12 : 20;
-            int h = doubleTile ? 20 : 12;
-            // центрируем фишку внутри клетки
-            int x = r[0] + (cell - w) / 2;
-            int y = r[1] + (cell - h) / 2;
+            int span = spanAt(d, i);
+            int[] box = tileBox(r[0], r[1], span);
+            int x = box[0], y = box[1], w = box[2], h = box[3];
+            int orient = orientAt(d, i, span);
 
-            // на краю поворачиваем дубль поперёк хода — визуально змейка
             if (i == animIndex) {
                 float k = (now - animStart) / 300f;
                 if (k < 1f) {
@@ -361,49 +382,19 @@ public class PanelScreen extends Screen {
                     g.pose().translate(x + w / 2.0, y + h / 2.0 + dy, 0);
                     g.pose().scale(scale, scale, 1f);
                     g.pose().translate(-(x + w / 2.0), -(y + h / 2.0), 0);
-                    drawTile(g, x, y, w, h, t.a, t.b, doubleTile, false);
+                    drawTileByOrient(g, x, y, w, h, t, orient, false);
                     g.pose().popPose();
                     continue;
                 }
             }
-            drawTile(g, x, y, w, h, t.a, t.b, doubleTile, i == 0 || i == d.board.size() - 1);
+            drawTileByOrient(g, x, y, w, h, t, orient, t.a == t.b && i != 0 && i != d.board.size() - 1);
         }
 
-        // зоны сброса — только клетка рядом с нужным концом, а не вся стена
-        if (dragIndex >= 0 && dragIndex < d.hand.size()) {
+        // подсветка концов цепочки: зелёным — сюда кость подходит, красным — нет
+        if (dragIndex >= 0 && dragIndex < d.hand.size() && !d.board.isEmpty()) {
             Panel.Tile t = d.hand.get(dragIndex);
-            boolean canL = canPlace(d, t, true);
-            boolean canR = canPlace(d, t, false);
-            if (d.board.isEmpty()) {
-                // первая кость — подсвечиваем центр
-                if (hasLeftPlace) zone(g, leftPlaceX, leftPlaceY, cell, cell, true);
-            } else {
-                if (hasLeftPlace) {
-                    zone(g, leftPlaceX, leftPlaceY, cell, cell, canL);
-                    // подпись внутри зоны, чтобы не перекрывала сукно
-                    if (canL || !canR) {
-                        g.pose().pushPose();
-                        g.pose().translate(0,0,1);
-                        String lbl = "◀";
-                        int tw = font.width(lbl);
-                        g.fill(leftPlaceX + (cell - tw)/2 -2, leftPlaceY + cell/2 -5, leftPlaceX + (cell + tw)/2 +2, leftPlaceY + cell/2 +5, 0xAA000000);
-                        g.drawString(font, lbl, leftPlaceX + (cell - tw)/2, leftPlaceY + cell/2 -4, 0xFFFFFFFF, false);
-                        g.pose().popPose();
-                    }
-                }
-                if (hasRightPlace && !(hasLeftPlace && leftPlaceX==rightPlaceX && leftPlaceY==rightPlaceY)) {
-                    zone(g, rightPlaceX, rightPlaceY, cell, cell, canR);
-                    if (canR || !canL) {
-                        g.pose().pushPose();
-                        g.pose().translate(0,0,1);
-                        String lbl = "▶";
-                        int tw = font.width(lbl);
-                        g.fill(rightPlaceX + (cell - tw)/2 -2, rightPlaceY + cell/2 -5, rightPlaceX + (cell + tw)/2 +2, rightPlaceY + cell/2 +5, 0xAA000000);
-                        g.drawString(font, lbl, rightPlaceX + (cell - tw)/2, rightPlaceY + cell/2 -4, 0xFFFFFFFF, false);
-                        g.pose().popPose();
-                    }
-                }
-            }
+            outer(g, endTiles[0], canPlace(d, t, true));
+            outer(g, endTiles[1], canPlace(d, t, false));
         }
 
         // рука
@@ -413,7 +404,7 @@ public class PanelScreen extends Screen {
             boolean drag = i == dragIndex;
             boolean forced = d.forcedFirst != null
                 && t.a == d.forcedFirst.a && t.b == d.forcedFirst.b;
-            drawTile(g, r[0], r[1], r[2], r[3], t.a, t.b, true, drag || forced);
+            drawTile(g, r[0], r[1], r[2], r[3], t, drag || forced);
         }
         if (d.hand.isEmpty())
             g.drawCenteredString(font, "Рука пуста", px + pw / 2, handY + 8, 0xFF7A6E5A);
@@ -440,6 +431,56 @@ public class PanelScreen extends Screen {
         }
     }
 
+    /** Раскладка кости на сукне: 3 — дубль поперёк линии, -1/+1 — вторая половина справа/слева, -2/+2 — снизу/сверху. */
+    private int spanAt(Panel.Domino d, int index) {
+        if (index >= 0 && index < d.boardSpan.size() && d.boardSpan.get(index) != null) {
+            return d.boardSpan.get(index);
+        }
+        Panel.Tile t = d.board.get(index);
+        return t.a == t.b ? 3 : -1;
+    }
+
+    /** Порядок половин для рисования; старые пакеты без раскладки — по геометрии кости. */
+    private int orientAt(Panel.Domino d, int index, int span) {
+        if (index >= 0 && index < d.boardOrient.size() && d.boardOrient.get(index) != null) {
+            return d.boardOrient.get(index);
+        }
+        return span >= 2 || span == 3 ? 2 : 0;
+    }
+
+    /**
+     * Клетка стыка + раскладка → рамка кости на сукне.
+     * Возвращает x, y, ширину, высоту и признак «половины сверху-снизу».
+     */
+    private int[] tileBox(int cellX, int cellY, int span) {
+        switch (span) {
+            case 1:  return new int[]{cellX - cell, cellY, cell * 2, cell, 0};   // вторая половина слева
+            case -1: return new int[]{cellX, cellY, cell * 2, cell, 0};          // справа
+            case 2:  return new int[]{cellX, cellY - cell, cell, cell * 2, 1};   // сверху
+            case -2: return new int[]{cellX, cellY, cell, cell * 2, 1};          // снизу
+            // дубль стоит вертикально и на четверть клетки выступает над рядом
+            case 3: {
+                int h = Math.max(cell + cell / 2, 10);
+                return new int[]{cellX + cell / 8, cellY - (h - cell) / 2,
+                    Math.max(cell - cell / 4, 8), h, 1};
+            }
+            default: return new int[]{cellX, cellY, cell, cell, 0};
+        }
+    }
+
+    /** Толстая рамка вокруг крайней кости: сюда можно (или нельзя) доклеить свою. */
+    private void outer(GuiGraphics g, int[] r, boolean ok) {
+        if (r == null) return;
+        int x = r[0] - 1, y = r[1] - 1, w = r[2] + 2, h = r[3] + 2;
+        int color = ok ? 0xFF44FF66 : 0xFFFF5555;
+        for (int t = 0; t < 2; t++) {
+            g.fill(x, y + t, x + w, y + t + 1, color);
+            g.fill(x, y + h - 1 - t, x + w, y + h - t, color);
+            g.fill(x + t, y, x + t + 1, y + h, color);
+            g.fill(x + w - 1 - t, y, x + w - t, y + h, color);
+        }
+    }
+
     private void zone(GuiGraphics g, int x, int y, int w, int h, boolean ok) {
         int color = ok ? 0x8844FF66 : 0x88FF4444;
         g.fill(x, y, x + w, y + h, color);
@@ -449,18 +490,28 @@ public class PanelScreen extends Screen {
         g.fill(x + w - 1, y, x + w, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
     }
 
-    private void drawTile(GuiGraphics g, int x, int y, int w, int h, int a, int b,
-                          boolean vertical, boolean highlight) {
+    /** Кость в руке (и под курсором) — всегда «стоя»: половины сверху и снизу. */
+    private void drawTile(GuiGraphics g, int x, int y, int w, int h, Panel.Tile t, boolean highlight) {
+        drawTileByOrient(g, x, y, w, h, t, 2, highlight);
+    }
+
+    /** Рисует кость по порядку половин: 0 — a слева, 1 — a справа, 2 — a сверху, 3 — a снизу. */
+    private void drawTileByOrient(GuiGraphics g, int x, int y, int w, int h,
+                                  Panel.Tile t, int orient, boolean highlight) {
         g.fill(x, y, x + w, y + h, 0xFF2B2118);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, highlight ? 0xFFFFE9A8 : 0xFFF1E6C8);
+        boolean vertical = orient >= 2;
+        int a = t.a, b = t.b;
+        if (orient == 1) { a = t.b; b = t.a; }
+        if (orient == 3) { a = t.b; b = t.a; }
         if (vertical) {
             g.fill(x + 2, y + h / 2, x + w - 2, y + h / 2 + 1, 0xFF8C7A5A);
             pips(g, x, y, w, h / 2, a);
-            pips(g, x, y + h / 2, w, h / 2, b);
+            pips(g, x, y + h / 2, w, h - h / 2, b);
         } else {
             g.fill(x + w / 2, y + 2, x + w / 2 + 1, y + h - 2, 0xFF8C7A5A);
             pips(g, x, y, w / 2, h, a);
-            pips(g, x + w / 2, y, w / 2, h, b);
+            pips(g, x + w / 2, y, w - w / 2, h, b);
         }
         if (highlight) {
             g.fill(x, y, x + w, y + 1, 0xFFFFD700);
@@ -500,7 +551,7 @@ public class PanelScreen extends Screen {
         if (d != null && dragIndex >= 0 && dragIndex < d.hand.size() && !d.over) {
             Panel.Tile t = d.hand.get(dragIndex);
             drawTile(g, (int) dragX - HAND_TILE_W / 2, (int) dragY - HAND_TILE_H / 2,
-                HAND_TILE_W, HAND_TILE_H, t.a, t.b, true, true);
+                HAND_TILE_W, HAND_TILE_H, t, true);
         }
     }
 

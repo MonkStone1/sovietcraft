@@ -41,9 +41,16 @@ public final class Panel {
         public List<Tile> hand = new ArrayList<>();
         public List<Tile> board = new ArrayList<>();
         public List<Pos> boardPos = new ArrayList<>();
+        /**
+         * Где вторая половина кости от её клетки: 0 — дубль, -1/+1 — справа/слева,
+         * -2/+2 — снизу/сверху. Половина a лежит в самой клетке, b — в соседней.
+         */
+        public List<Integer> boardSpan = new ArrayList<>();
         public Pos leftPlace;
         public Pos rightPlace;
-        public int gridW = 9, gridH = 9;
+        /** Порядок половин кости: 0 — a слева, 1 — a справа, 2 — a сверху, 3 — a снизу. */
+        public List<Integer> boardOrient = new ArrayList<>();
+        public int gridW = 15, gridH = 11;
         public int leftEnd = -1, rightEnd = -1;
         public int boneyard;
         public int round, target = 101;
