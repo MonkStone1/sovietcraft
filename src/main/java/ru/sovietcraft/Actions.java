@@ -50,6 +50,7 @@ public final class Actions {
             case "domino_ready" -> Bench.ready(p);
             case "domino_next" -> Bench.nextRound(p);
             case "domino_again" -> Bench.newDomino(p);
+            case "domino_leave" -> Bench.leave(p);
             default -> { }
         }
     }

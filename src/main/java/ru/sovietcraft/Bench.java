@@ -136,6 +136,23 @@ public final class Bench {
         if (near(p, g)) g.newGame(p);
     }
 
+    public static void leave(ServerPlayer p) {
+        DominoGame g = SESSION.get(p.getUUID());
+        if (g == null) {
+            // искать по всем столам где игрок числится (на случай рассинхрона)
+            for (DominoGame gg : TABLES.values()) if (gg.contains(p.getUUID())) { g = gg; break; }
+            if (g == null) return;
+        }
+        boolean empty = g.leave(p);
+        SESSION.remove(p.getUUID());
+        if (empty || g.isEmpty()) {
+            TABLES.remove(g.getPos());
+            Party.say(p, "Вы покинули стол.", ChatFormatting.GRAY);
+            return;
+        }
+        Party.say(p, "Вы покинули стол.", ChatFormatting.GRAY);
+    }
+
     /** Бонус за победу в круге — раз в сутки. */
     static void reward(ServerPlayer p) {
         if (claim(p, DOMINO) && !Party.exempt(p)) {
