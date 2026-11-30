@@ -33,6 +33,8 @@ public final class Careers {
         // --- реформа образования: уроки (v8) ---
         public List<String> lessons = new ArrayList<>();   // id пройденных уроков (sch101-1, uni-core-2, …)
         public Map<String, Integer> attempts = new HashMap<>();   // id урока → число попыток
+        public List<String> labs = new ArrayList<>();      // факультеты, лабораторная сдана (одноразово)
+        public List<String> diplomaWorks = new ArrayList<>();   // факультеты, дипломная работа сдана
     }
 
     private static final Map<UUID, Career> MAP = new HashMap<>();
@@ -61,6 +63,8 @@ public final class Careers {
             boolean freshLessons = c.lessons == null;
             if (c.lessons == null) c.lessons = new ArrayList<>();
             if (c.attempts == null) c.attempts = new HashMap<>();
+            if (c.labs == null) c.labs = new ArrayList<>();
+            if (c.diplomaWorks == null) c.diplomaWorks = new ArrayList<>();
             if (c.medals == null) c.medals = new ArrayList<>();
             if (c.counters == null) c.counters = new HashMap<>();
             // миграция: разряд и стаж появились в v7 (этап 3)

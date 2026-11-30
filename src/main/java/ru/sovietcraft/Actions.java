@@ -35,6 +35,8 @@ public final class Actions {
                 else Party.say(p, "Вы отошли от преподавателя.", ChatFormatting.RED);
             }
             case "study_back" -> Education.studyBack(p, arg);
+            case "lab_submit" -> Education.submitLab(p, arg);
+            case "diploma_submit" -> Education.submitDiploma(p, arg);
             case "faculty" -> {
                 boolean near = Npcs.nearAnyDean(p) || (City.isLegacy() && Npcs.near(p, Npcs.UNIVERSITY));
                 if (near) Education.chooseFaculty(p, arg);

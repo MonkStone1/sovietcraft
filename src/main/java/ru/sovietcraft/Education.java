@@ -3,6 +3,7 @@ package ru.sovietcraft;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Items;
 
 import java.util.*;
 
@@ -159,6 +160,8 @@ public final class Education {
                 List<Exams.Lesson> fl = Exams.facultyLessons(Faculty.of(c.faculty));
                 out.add("Университет: " + facultyTitle(c.faculty) + " · " + countPassed(c, fl) + "/12"
                         + (allCorePassed(c) ? " (общие 4/4 — перезачёт)" : ""));
+                out.add("Дипломная работа: " + (c.diplomaWorks.contains(c.faculty) ? "сдана" : "не сдана")
+                        + (c.diplomaWorks.contains(c.faculty) ? "" : " (" + diplomaDescription(Faculty.of(c.faculty)) + ")"));
             } else if (c.stage >= 3 && c.degrees.isEmpty()) out.add("Университет: не поступил(а) · деканаты: каб. 104, 204, 304");
             for (String d : c.degrees) out.add("Диплом: " + facultyTitle(d));
             if (c.postgrad > 0) out.add("Степень: " + postgradTitle(c.postgrad));
@@ -456,7 +459,8 @@ public final class Education {
                 case UNI_1 -> allCorePassed(c);
                 case UNI_2 -> {
                     Faculty ff = Faculty.of(c.faculty);
-                    yield ff != null && facultyPassed(c, ff);
+                    yield ff != null && facultyPassed(c, ff)
+                        && c.labs.contains(ff.name()) && c.diplomaWorks.contains(ff.name());
                 }
             };
             if (!ok) {
@@ -812,13 +816,19 @@ public final class Education {
             Party.say(p, "Урок «" + le.title() + "» уже сдан.", ChatFormatting.YELLOW);
             return;
         }
+        if ("sch102-2".equals(le.id()) && !Party.take(p, Items.OAK_PLANKS, PRACTICE_PLANKS)) {
+            Party.say(p, "К уроку «Труд» нужно принести 8 досок.", ChatFormatting.RED);
+            return;
+        }
         String blocked = lessonBlockReason(c, le);
-        if (blocked != null) { Party.say(p, blocked, ChatFormatting.RED); return; }
+        if (blocked != null) { returnPlanks(p, le); Party.say(p, blocked, ChatFormatting.RED); return; }
         if (!lessonOrderOk(c, le)) {
+            returnPlanks(p, le);
             Party.say(p, "Сначала сдайте предыдущий урок этого кабинета.", ChatFormatting.RED);
             return;
         }
         if (!inLessonRoom(p, le)) {
+            returnPlanks(p, le);
             Party.say(p, "Урок сдаётся в кабинете преподавателя.", ChatFormatting.RED);
             return;
         }
@@ -829,6 +839,7 @@ public final class Education {
         int fee = school ? LESSON_RETRY_FEE_SCHOOL : LESSON_RETRY_FEE_UNI;
         if (until > now) {
             if (!Party.take(p, ModItems.RUBLE, fee)) {
+                returnPlanks(p, le);
                 Party.say(p, "Пересдача возможна через " + ((until - now) / 1000 + 1) + " с. (ускорить — " + fee + " р.)", ChatFormatting.RED);
                 return;
             }
@@ -1115,11 +1126,24 @@ public final class Education {
         } else if (c.faculty.equals(f.name())) {
             int done = countPassed(c, Exams.facultyLessons(f));
             boolean ready = facultyPassed(c, f);
-            pan.text("Вы учитесь на «" + facultyTitle(c.faculty) + "» · " + done + "/12 уроков.",
-                     ready ? "Все уроки сданы: допускаетесь к дипломному экзамену (" + QUESTIONS
-                             + " вопросов, нужно верных: " + PASS_MARK + ")."
-                           : "Нужны все 12 уроков (4 общих + 8 профильных).");
-            examButton(pan, p, c, Stage.UNI_2, null, KIND_REGULAR);
+            boolean labDone = c.labs.contains(f.name());
+            boolean dipDone = c.diplomaWorks.contains(f.name());
+            pan.text("Вы учитесь на «" + facultyTitle(c.faculty) + "» · " + done + "/12 уроков.");
+            if (ready && !labDone) {
+                pan.text("Лабораторная работа (не в план, один раз):",
+                         "«" + labDescription(f) + "» — принесите декану.");
+                pan.button("Сдать лабораторную · " + labDescription(f), "lab_submit", f.name());
+            } else if (ready && !dipDone) {
+                pan.text("Лабораторная сдана. Дипломная работа:",
+                         "«" + diplomaDescription(f) + "» — не засчитывается в пятилетку.");
+                pan.button("Сдать дипломную · " + diplomaDescription(f), "diploma_submit", f.name());
+            } else if (ready) {
+                pan.text("Лабораторная и дипломная сданы.",
+                         "Защита дипломного экзамена (" + QUESTIONS + " вопросов, нужно верных: " + PASS_MARK + ").");
+                examButton(pan, p, c, Stage.UNI_2, null, KIND_REGULAR);
+            } else {
+                pan.text("Нужны все 12 уроков (4 общих + 8 профильных).");
+            }
         } else {
             pan.text("Вы уже учитесь на «" + facultyTitle(c.faculty) + "».",
                      "Сначала получите диплом там — второе высшее открывается после выпуска.");
@@ -1142,5 +1166,138 @@ public final class Education {
         }
         if (!n.lines.isEmpty() && n.lines.get(n.lines.size() - 1).isEmpty()) n.lines.remove(n.lines.size() - 1);
         return n;
+    }
+
+    // ---------------------------------------------------- реформа: практика (этап E)
+
+    public static final int PRACTICE_PLANKS = 8;        // урок «Труд»: сдать к уроку
+    public static final int LAB_COAL = 8, LAB_IRON_ORE = 4;          // Горный: лабораторная
+    public static final int LAB_WHEAT = 16, LAB_POTATO = 8;          // Агро: лабораторная
+    public static final int LAB_COBBLE = 32, LAB_GLASS = 16;         // Строй: лабораторная
+    public static final int DIPLOMA_PICKAXES = 3, DIPLOMA_BREAD = 3, DIPLOMA_GLASS = 3;
+
+    /** Если урок «Труд» не начался, доски возвращаются. */
+    private static void returnPlanks(ServerPlayer p, Exams.Lesson le) {
+        if (!"sch102-2".equals(le.id())) return;
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(Items.OAK_PLANKS, PRACTICE_PLANKS);
+        if (!p.getInventory().add(stack)) p.drop(stack, false);
+    }
+
+    /** Все профильные уроки факультета сданы (лабораторная открывается после них). */
+    static boolean profileLessonsDone(Careers.Career c, Faculty f) {
+        for (Exams.Lesson l : Exams.profileLessons(f)) if (!c.lessons.contains(l.id())) return false;
+        return true;
+    }
+
+    private static String labDescription(Faculty f) {
+        return switch (f) {
+            case MINING -> "8 угля + 4 железной руды";
+            case AGRO -> "16 пшеницы + 8 картофеля";
+            default -> "32 булыжника + 16 стекла";
+        };
+    }
+
+    private static String diplomaDescription(Faculty f) {
+        return switch (f) {
+            case MINING -> "3 железные кирки";
+            case AGRO -> "3 буханки хлеба";
+            default -> "3 стекла";
+        };
+    }
+
+    private static void takeLabItems(ServerPlayer p, Faculty f) {
+        switch (f) {
+            case MINING -> { Party.take(p, Items.COAL, LAB_COAL); Party.take(p, Items.IRON_ORE, LAB_IRON_ORE); }
+            case AGRO -> { Party.take(p, Items.WHEAT, LAB_WHEAT); Party.take(p, Items.POTATO, LAB_POTATO); }
+            default -> { Party.take(p, Items.COBBLESTONE, LAB_COBBLE); Party.take(p, Items.GLASS, LAB_GLASS); }
+        }
+    }
+
+    private static boolean hasLabItems(ServerPlayer p, Faculty f) {
+        return switch (f) {
+            case MINING -> Party.count(p, Items.COAL) >= LAB_COAL && Party.count(p, Items.IRON_ORE) >= LAB_IRON_ORE;
+            case AGRO -> Party.count(p, Items.WHEAT) >= LAB_WHEAT && Party.count(p, Items.POTATO) >= LAB_POTATO;
+            default -> Party.count(p, Items.COBBLESTONE) >= LAB_COBBLE && Party.count(p, Items.GLASS) >= LAB_GLASS;
+        };
+    }
+
+    private static void takeDiplomaItems(ServerPlayer p, Faculty f) {
+        switch (f) {
+            case MINING -> Party.take(p, Items.IRON_PICKAXE, DIPLOMA_PICKAXES);
+            case AGRO -> Party.take(p, Items.BREAD, DIPLOMA_BREAD);
+            default -> Party.take(p, Items.GLASS, DIPLOMA_GLASS);
+        }
+    }
+
+    private static boolean hasDiplomaItems(ServerPlayer p, Faculty f) {
+        return switch (f) {
+            case MINING -> Party.count(p, Items.IRON_PICKAXE) >= DIPLOMA_PICKAXES;
+            case AGRO -> Party.count(p, Items.BREAD) >= DIPLOMA_BREAD;
+            default -> Party.count(p, Items.GLASS) >= DIPLOMA_GLASS;
+        };
+    }
+
+    /** Лабораторная работа: принимает декан своего этажа, один раз, после профильных уроков. */
+    public static void submitLab(ServerPlayer p, String arg) {
+        Faculty f = Faculty.of(arg);
+        if (f == null) return;
+        Careers.Career c = Careers.get(p);
+        if (!Npcs.nearAnyDean(p)) {
+            Party.say(p, "Лабораторную принимает декан в своём деканате (каб. x04).", ChatFormatting.RED);
+            return;
+        }
+        if (c.faculty == null || !c.faculty.equals(f.name())) {
+            Party.say(p, "Лабораторную принимает декан вашего факультета.", ChatFormatting.RED);
+            return;
+        }
+        if (c.labs.contains(f.name())) {
+            Party.say(p, "Лабораторная уже сдана.", ChatFormatting.YELLOW);
+            return;
+        }
+        if (!profileLessonsDone(c, f)) {
+            Party.say(p, "Лабораторная открывается после восьми профильных уроков.", ChatFormatting.RED);
+            return;
+        }
+        if (!hasLabItems(p, f)) {
+            Party.say(p, "Нужно принести: " + labDescription(f) + ".", ChatFormatting.RED);
+            return;
+        }
+        takeLabItems(p, f);
+        c.labs.add(f.name());
+        Party.say(p, "Лабораторная принята. Осталось дипломная работа: " + diplomaDescription(f) + ".", ChatFormatting.GREEN);
+    }
+
+    /** Дипломная работа: принимает декан, после всех 12 уроков и лабораторной. */
+    public static void submitDiploma(ServerPlayer p, String arg) {
+        Faculty f = Faculty.of(arg);
+        if (f == null) return;
+        Careers.Career c = Careers.get(p);
+        if (!Npcs.nearAnyDean(p)) {
+            Party.say(p, "Дипломную принимает декан в своём деканате (каб. x04).", ChatFormatting.RED);
+            return;
+        }
+        if (c.faculty == null || !c.faculty.equals(f.name())) {
+            Party.say(p, "Дипломную принимает декан вашего факультета.", ChatFormatting.RED);
+            return;
+        }
+        if (!facultyPassed(c, f)) {
+            Party.say(p, "Сначала все 12 уроков (4 общих + 8 профильных).", ChatFormatting.RED);
+            return;
+        }
+        if (!c.labs.contains(f.name())) {
+            Party.say(p, "Сначала лабораторная: " + labDescription(f) + ".", ChatFormatting.RED);
+            return;
+        }
+        if (c.diplomaWorks.contains(f.name())) {
+            Party.say(p, "Дипломная работа уже сдана.", ChatFormatting.YELLOW);
+            return;
+        }
+        if (!hasDiplomaItems(p, f)) {
+            Party.say(p, "Нужно принести: " + diplomaDescription(f) + ".", ChatFormatting.RED);
+            return;
+        }
+        takeDiplomaItems(p, f);
+        c.diplomaWorks.add(f.name());
+        Party.say(p, "Дипломная работа принята. Осталась защита — у декана.", ChatFormatting.GREEN);
     }
 }

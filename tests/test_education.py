@@ -624,3 +624,39 @@ def test_reform_exam_gate_requires_lessons():
     assert gate is not None, "в startExam нет реформ-гейта по урокам этапа"
     for case in ("SCHOOL_1 -> schoolStagePassed(c, 1)", "UNI_2 ->", "UNI_1 -> allCorePassed(c)"):
         assert case in edu
+
+
+def test_practice_constants_and_wired():
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    consts = javasrc.int_constants(javasrc.read_java("Education"))
+    assert consts["PRACTICE_PLANKS"] == 8
+    assert consts["LAB_COAL"] == 8 and consts["LAB_IRON_ORE"] == 4
+    assert consts["LAB_WHEAT"] == 16 and consts["LAB_POTATO"] == 8
+    assert consts["LAB_COBBLE"] == 32 and consts["LAB_GLASS"] == 16
+    assert consts["DIPLOMA_PICKAXES"] == 3 and consts["DIPLOMA_BREAD"] == 3 and consts["DIPLOMA_GLASS"] == 3
+    # «Труд» требует доски при старте
+    assert '"sch102-2"' in edu and "OAK_PLANKS" in edu
+    # декан выдаёт лабораторную и дипломную; допуск к дипломному экзамену — уроки + практика
+    for marker in ("submitLab", "submitDiploma", "labs", "diplomaWorks", "profileLessonsDone"):
+        assert marker in edu, marker
+    # лаборатория — после профильных уроков, не в пятилетке
+    assert "profileLessonsDone" in edu
+    # UNI_2 допуск требует лабораторную и дипломную
+    uni2 = re.search(r"case UNI_2 -> \{(.*?)\}", edu, re.S).group(1)
+    assert "labs.contains" in uni2 and "diplomaWorks.contains" in uni2
+
+
+def test_practice_actions_and_items():
+    actions = javasrc.strip_comments(javasrc.read_java("Actions"))
+    assert '"lab_submit"' in actions and '"diploma_submit"' in actions
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    for item in ("Items.COAL", "Items.IRON_ORE", "Items.WHEAT", "Items.POTATO",
+                 "Items.COBBLESTONE", "Items.GLASS", "Items.IRON_PICKAXE", "Items.BREAD"):
+        assert item in edu, item
+
+
+def test_career_has_practice_fields():
+    careers = javasrc.strip_comments(javasrc.read_java("Careers"))
+    assert "public List<String> labs" in careers
+    assert "public List<String> diplomaWorks" in careers
+    assert "c.labs == null" in careers and "c.diplomaWorks == null" in careers
