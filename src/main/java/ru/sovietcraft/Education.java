@@ -1,6 +1,7 @@
 package ru.sovietcraft;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.*;
@@ -55,18 +56,26 @@ public final class Education {
     public static final int EXAM_FEE = 25;     // каждая попытка дипломного экзамена при доп. образовании
     public static final int COURSE_FEE = 30;   // платные курсы: +1 разряд
     public static final int COURSE_QUESTIONS = 2;
+    public static final int LESSON_QUESTIONS = 2;   // вопросов в уроке; нужны все верные
+    public static final int LESSON_RETRY_FEE_SCHOOL = 2;   // досрочная пересдача урока в школе
+    public static final int LESSON_RETRY_FEE_UNI = 5;      // досрочная пересдача урока в университете
+    public static final int GENERAL_REWARD = 15;           // награда за четыре общих дисциплины
+    public static final int GENERAL_RATING = 5;
+    private static final long LESSON_RETRY_MS = 60_000;
+    private static final long LESSON_SESSION_MS = 600_000;
     /** Поступление в аспирантуру/докторантуру: 100 / 150 / 250 р. */
     public static final int[] POSTGRAD_FEE = { 100, 150, 250 };
     private static final long RETRY_MS = 120_000;
     private static final long SESSION_MS = 600_000;
 
-    private static final int KIND_REGULAR = 0, KIND_POST = 1, KIND_COURSE = 2;
+    private static final int KIND_REGULAR = 0, KIND_POST = 1, KIND_COURSE = 2, KIND_LESSON = 3;
 
     private static final class Session {
         Stage stage;
         Postgrad post;
         int kind;
         String place = "university";
+        String lessonId;
         final List<String> texts = new ArrayList<>();
         final List<List<String>> options = new ArrayList<>();
         final List<Integer> right = new ArrayList<>();
@@ -76,6 +85,10 @@ public final class Education {
         String title() {
             if (kind == KIND_POST && post != null) return post.title;
             if (kind == KIND_COURSE) return "Курсы повышения квалификации";
+            if (kind == KIND_LESSON && lessonId != null) {
+                Exams.Lesson le = Exams.lessonById(lessonId);
+                return le == null ? "Урок" : "Урок: " + le.title();
+            }
             return stage == null ? "Экзамен" : stage.title;
         }
 
@@ -83,8 +96,9 @@ public final class Education {
     }
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+    private static final Map<UUID, Map<String, Long>> LESSON_RETRY = new HashMap<>();
 
-    static void reset() { SESSIONS.clear(); }
+    static void reset() { SESSIONS.clear(); LESSON_RETRY.clear(); }
 
     // --------------------------------------------------------------- состояние
 
@@ -482,7 +496,14 @@ public final class Education {
             Party.say(p, "Время экзамена вышло. Начните заново.", ChatFormatting.RED);
             return;
         }
-        if (!Npcs.nearPlace(p, s.institution())) {
+        if (s.kind == KIND_LESSON) {
+            Exams.Lesson le = Exams.lessonById(s.lessonId);
+            if (le == null || !inLessonRoom(p, le)) {
+                SESSIONS.remove(p.getUUID());
+                Party.say(p, "Вы покинули аудиторию: урок аннулирован.", ChatFormatting.RED);
+                return;
+            }
+        } else if (!Npcs.nearPlace(p, s.institution())) {
             SESSIONS.remove(p.getUUID());
             Party.say(p, "Вы покинули аудиторию: экзамен аннулирован.", ChatFormatting.RED);
             return;
@@ -534,12 +555,16 @@ public final class Education {
         SESSIONS.remove(p.getUUID());
         Careers.Career c = Careers.get(p);
         int total = s.texts.size();
-        boolean pass = s.correct >= (s.kind == KIND_COURSE ? COURSE_QUESTIONS : PASS_MARK);
+        boolean pass = switch (s.kind) {
+            case KIND_COURSE -> s.correct >= COURSE_QUESTIONS;
+            case KIND_LESSON -> s.correct >= LESSON_QUESTIONS;
+            default -> s.correct >= PASS_MARK;
+        };
 
         Panel pan = new Panel("Результат: " + s.title());
         pan.text("Верных ответов: " + s.correct + " из " + total + ".", "");
         if (pass) {
-            c.retryAt = 0;
+            if (s.kind != KIND_LESSON) c.retryAt = 0;
             if (s.kind == KIND_COURSE) {
                 boolean grew = c.rank < Jobs.MAX_RANK;   // рейтинг даётся, только пока есть куда расти
                 Jobs.addRank(p, 1, "курсы повышения квалификации");
@@ -547,6 +572,26 @@ public final class Education {
                 Ledger.add(p, "Курсы сданы", 10);
                 if (grew) Party.add(p, 3);
                 pan.text("Курсы сданы! Присвоен разряд " + c.rank + ", премия 10 р., рейтинг +3.");
+            } else if (s.kind == KIND_LESSON && s.lessonId != null) {
+                c.attempts.merge(s.lessonId, 1, Integer::sum);
+                Exams.Lesson le = Exams.lessonById(s.lessonId);
+                boolean first = !c.lessons.contains(s.lessonId);
+                if (first) c.lessons.add(s.lessonId);
+                if (first && allCorePassed(c) && c.stage == 3) {
+                    c.stage = 4;
+                    Currency.give(p, GENERAL_REWARD);
+                    Ledger.add(p, "Стипендия: общие дисциплины", GENERAL_REWARD);
+                    Party.add(p, GENERAL_RATING);
+                    pan.text("Все общие дисциплины сданы! Общий курс закрыт: " + GENERAL_REWARD
+                             + " р. и рейтинг +" + GENERAL_RATING + ".");
+                }
+                if (le != null) {
+                    boolean cabinetDone = true;
+                    for (Exams.Lesson o : Exams.lessonsOfTeacher(le.teacher()))
+                        if (!c.lessons.contains(o.id())) { cabinetDone = false; break; }
+                    if (first && cabinetDone) pan.text("Все уроки кабинета сданы — в «Зачётке» появится зачёт.");
+                    pan.text("Урок сдан: " + le.title() + ".");
+                }
             } else if (s.kind == KIND_POST && s.post != null) {
                 c.postgrad = Math.max(c.postgrad, s.post.level());
                 c.postgradStudy = 0;
@@ -568,12 +613,23 @@ public final class Education {
                 }
                 pan.text("Экзамен сдан!", reward(p, s.stage, extra));
             }
+        } else if (s.kind == KIND_LESSON) {
+            c.attempts.merge(s.lessonId, 1, Integer::sum);
+            Map<String, Long> timers = LESSON_RETRY.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+            timers.put(s.lessonId, System.currentTimeMillis() + LESSON_RETRY_MS);
+            boolean school = s.lessonId.startsWith("sch");
+            pan.text("Нужно " + LESSON_QUESTIONS + " верных из " + total + ". Пересдача через 60 с (или сразу за "
+                     + (school ? LESSON_RETRY_FEE_SCHOOL : LESSON_RETRY_FEE_UNI) + " р.).");
         } else {
             c.retryAt = System.currentTimeMillis() + RETRY_MS;
             pan.text("Экзамен не сдан. Перечитайте конспект: пересдача через 2 минуты"
                      + (s.kind == KIND_POST ? " (и новая оплата)." : s.stage == Stage.UNI_2 && extra(c) ? " (и новая оплата " + EXAM_FEE + " р.)." : "."));
         }
-        pan.button(pass ? "Дальше" : "К конспекту", s.kind == KIND_COURSE ? "close" : "study", s.institution());
+        if (s.kind == KIND_LESSON) {
+            pan.button(pass ? "Дальше" : "К конспекту", "close", "");
+        } else {
+            pan.button(pass ? "Дальше" : "К конспекту", s.kind == KIND_COURSE ? "close" : "study", s.institution());
+        }
         pan.close();
         Ui.send(p, pan);
     }
@@ -593,5 +649,126 @@ public final class Education {
         Ledger.add(p, st == Stage.UNI_1 || st == Stage.UNI_2 ? "Стипендия" : "Экзамен сдан", rubles);
         Party.add(p, rating);
         return "Награда: " + rubles + " р." + note + ", партийный рейтинг +" + rating + ".";
+    }
+
+    // ------------------------------------------------------- реформа: уроки
+
+    /** Все четыре общих дисциплины сданы. */
+    static boolean allCorePassed(Careers.Career c) {
+        for (Exams.Lesson l : Exams.coreLessons()) if (!c.lessons.contains(l.id())) return false;
+        return true;
+    }
+
+    /** Все уроки этапа школы сданы (1 — начальная, 2 — средняя, 3 — старшая). */
+    static boolean schoolStagePassed(Careers.Career c, int stage) {
+        for (Exams.Lesson l : Exams.schoolStageLessons(stage)) if (!c.lessons.contains(l.id())) return false;
+        return true;
+    }
+
+    /** Все уроки факультета сданы (4 общих + 8 профильных). */
+    static boolean facultyPassed(Careers.Career c, Faculty f) {
+        for (Exams.Lesson l : Exams.facultyLessons(f)) if (!c.lessons.contains(l.id())) return false;
+        return true;
+    }
+
+    /** Сколько уроков из списка сдано (для прогресса в окнах и деле). */
+    static int countPassed(Careers.Career c, List<Exams.Lesson> ls) {
+        int n = 0;
+        for (Exams.Lesson l : ls) if (c.lessons.contains(l.id())) n++;
+        return n;
+    }
+
+    /** Игрок стоит в кабинете преподавателя этого урока (прямоугольник кабинета, не радиус). */
+    static boolean inLessonRoom(ServerPlayer p, Exams.Lesson le) {
+        BlockPos l = City.toLocal(p.blockPosition());
+        if (l == null) return City.isLegacy();   // старый мир без города: кабинет не отслеживаем
+        if ("uni-core".equals(le.teacher())) {
+            for (String t : Exams.CORE_TEACHERS)
+                if (CityBuild.insideRoom(t, l.getX(), l.getY(), l.getZ())) return true;
+            return false;
+        }
+        return CityBuild.insideRoom(le.teacher(), l.getX(), l.getY(), l.getZ());
+    }
+
+    /** Предыдущий урок кабинета должен быть сдан (1 → 2 → …). */
+    static boolean lessonOrderOk(Careers.Career c, Exams.Lesson le) {
+        if (le.number() <= 1) return true;
+        for (Exams.Lesson other : Exams.lessonsOfTeacher(le.teacher()))
+            if (other.number() == le.number() - 1) return c.lessons.contains(other.id());
+        return true;
+    }
+
+    /** Почему урок недоступен (null — доступен). */
+    private static String lessonBlockReason(Careers.Career c, Exams.Lesson le) {
+        String id = le.id();
+        if (id.startsWith("sch2")) {
+            if (c.stage < 2) return "Сначала окончите среднюю школу (каб. 103–104).";
+            return null;
+        }
+        if (id.startsWith("sch1")) return null;
+        if (id.startsWith("uni-core-")) {
+            if (c.stage < 3) return "Сначала окончите школу: нужен аттестат зрелости.";
+            return null;
+        }
+        Faculty f = Exams.facultyOf(le);
+        if (f != null) {
+            if (c.stage < 4) return "Сначала сдайте четыре общих дисциплины (каб. x01).";
+            if (c.faculty == null) return "Сначала поступите на факультет у декана (каб. x04).";
+            if (!c.faculty.equals(f.name())) return "Это не ваш факультет: урок «" + le.title() + "» ведут на «" + f.title + "».";
+        }
+        return null;
+    }
+
+    /** Запуск урока: аргумент — id урока (sch101-1, uni-core-2, …). Проверено на сервере. */
+    public static void startLesson(ServerPlayer p, String arg) {
+        Exams.Lesson le = Exams.lessonById(arg);
+        if (le == null) return;
+        Careers.Career c = Careers.get(p);
+        if (c.lessons.contains(le.id())) {
+            Party.say(p, "Урок «" + le.title() + "» уже сдан.", ChatFormatting.YELLOW);
+            return;
+        }
+        String blocked = lessonBlockReason(c, le);
+        if (blocked != null) { Party.say(p, blocked, ChatFormatting.RED); return; }
+        if (!lessonOrderOk(c, le)) {
+            Party.say(p, "Сначала сдайте предыдущий урок этого кабинета.", ChatFormatting.RED);
+            return;
+        }
+        if (!inLessonRoom(p, le)) {
+            Party.say(p, "Урок сдаётся в кабинете преподавателя.", ChatFormatting.RED);
+            return;
+        }
+        Map<String, Long> timers = LESSON_RETRY.get(p.getUUID());
+        long now = System.currentTimeMillis();
+        long until = timers == null ? 0 : timers.getOrDefault(le.id(), 0L);
+        boolean school = le.id().startsWith("sch");
+        int fee = school ? LESSON_RETRY_FEE_SCHOOL : LESSON_RETRY_FEE_UNI;
+        if (until > now) {
+            if (!Party.take(p, ModItems.RUBLE, fee)) {
+                Party.say(p, "Пересдача возможна через " + ((until - now) / 1000 + 1) + " с. (ускорить — " + fee + " р.)", ChatFormatting.RED);
+                return;
+            }
+            Ledger.add(p, "Досрочная пересдача: " + le.title(), -fee);
+            Party.say(p, "Оплачена досрочная пересдача: " + fee + " р.", ChatFormatting.YELLOW);
+            timers.remove(le.id());
+        }
+        UUID id = p.getUUID();
+        SESSIONS.remove(id);   // одновременно только один урок/экзамен
+        List<Exams.Q> pool = new ArrayList<>(le.questions());
+        Collections.shuffle(pool);
+        Session s = new Session();
+        s.kind = KIND_LESSON;
+        s.lessonId = le.id();
+        s.place = school ? "school" : "university";
+        s.expires = now + LESSON_SESSION_MS;
+        for (Exams.Q q : pool.subList(0, Math.min(LESSON_QUESTIONS, pool.size()))) {
+            List<String> opts = new ArrayList<>(List.of(q.right(), q.w1(), q.w2(), q.w3()));
+            Collections.shuffle(opts);
+            s.texts.add(q.text());
+            s.options.add(opts);
+            s.right.add(opts.indexOf(q.right()));
+        }
+        SESSIONS.put(id, s);
+        sendQuestion(p, s);
     }
 }

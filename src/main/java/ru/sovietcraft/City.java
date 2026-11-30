@@ -227,6 +227,12 @@ public final class City {
     /** Мировая точка по локальным координатам города. */
     public static BlockPos local(int x, int y, int z) { return w(x, y, z); }
 
+    /** Локальные координаты точки мира относительно города (null, если город не построен и не строится). */
+    public static BlockPos toLocal(BlockPos world) {
+        if (state != DONE && state != BUILDING) return null;
+        return new BlockPos(world.getX() - ox, world.getY() - oy, world.getZ() - oz);
+    }
+
     private static void forceChunks(ServerLevel ow, boolean forced) {
         int cx0 = (ox + CityBuild.X0) >> 4, cx1 = (ox + CityBuild.X1) >> 4;
         int cz0 = (oz + CityBuild.Z0) >> 4, cz1 = (oz + CityBuild.Z1) >> 4;

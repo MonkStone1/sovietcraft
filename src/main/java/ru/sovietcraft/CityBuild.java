@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+
+import java.util.List;
 import ru.sovietcraft.blocks.BenchBlock;
 import ru.sovietcraft.blocks.RadioBlock;
 import ru.sovietcraft.blocks.SodaBlock;
@@ -58,6 +60,68 @@ final class CityBuild {
     /** Столовая: x −19..−10, z −20..−11 — между школой (x ≤ −20) и отделом кадров (x ≥ −8), лицом к площади. */
     static final Inst CANTEEN = new Inst("СТОЛОВАЯ", -19, -20, 10, 10, 1, 5,
         Blocks.SMOOTH_SANDSTONE, false, false, false);
+    // ----------------------------------- реформа: кабинеты и места преподавателей (локальные координаты)
+
+    /** Кабинет учреждения: преподаватель, прямоугольник (включительно) и его место. */
+    static final class Room {
+        final String teacher;
+        final Inst inst;
+        final int floor;
+        final int x0, z0, x1, z1;
+        final int tx, tz;
+        Room(String teacher, Inst inst, int floor, int x0, int z0, int x1, int z1, int tx, int tz) {
+            this.teacher = teacher; this.inst = inst; this.floor = floor;
+            this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1; this.tx = tx; this.tz = tz;
+        }
+        /** Локальный Y пола этажа (ноги NPC и игрока). */
+        int y() { return floor * inst.h + 1; }
+        /** Локальные координаты точки преподавателя. */
+        BlockPos spot() { return new BlockPos(tx, y(), tz); }
+        boolean contains(int lx, int ly, int lz) {
+            return lx >= x0 && lx <= x1 && lz >= z0 && lz <= z1 && ly >= y() && ly <= floor * inst.h + inst.h - 2;
+        }
+    }
+
+    /** Кабинеты реформы с преподавателем: 7 школьных + 12 университетских. */
+    static final List<Room> ROOMS = List.of(
+        new Room("sch101", SCHOOL, 0, 1, 1, 8, 9, 5, 2),
+        new Room("sch102", SCHOOL, 0, 1, 11, 8, 19, 5, 12),
+        new Room("sch103", SCHOOL, 0, 20, 1, 28, 9, 25, 2),
+        new Room("sch104", SCHOOL, 0, 20, 11, 28, 19, 25, 12),
+        new Room("sch201", SCHOOL, 1, 1, 1, 8, 9, 5, 2),
+        new Room("sch202", SCHOOL, 1, 1, 11, 8, 19, 5, 12),
+        new Room("sch203", SCHOOL, 1, 20, 1, 28, 9, 25, 2),
+        new Room("uni101", UNIVERSITY, 0, 1, 1, 9, 10, 6, 2),
+        new Room("uni102", UNIVERSITY, 0, 1, 12, 9, 21, 6, 13),
+        new Room("uni103", UNIVERSITY, 0, 21, 1, 30, 10, 26, 2),
+        new Room("uni104", UNIVERSITY, 0, 21, 12, 30, 21, 26, 13),
+        new Room("uni201", UNIVERSITY, 1, 1, 1, 9, 10, 6, 2),
+        new Room("uni202", UNIVERSITY, 1, 1, 12, 9, 21, 6, 13),
+        new Room("uni203", UNIVERSITY, 1, 21, 1, 30, 10, 26, 2),
+        new Room("uni204", UNIVERSITY, 1, 21, 12, 30, 21, 26, 13),
+        new Room("uni301", UNIVERSITY, 2, 1, 1, 9, 10, 6, 2),
+        new Room("uni302", UNIVERSITY, 2, 1, 12, 9, 21, 6, 13),
+        new Room("uni303", UNIVERSITY, 2, 21, 1, 30, 10, 26, 2),
+        new Room("uni304", UNIVERSITY, 2, 21, 12, 30, 21, 26, 13));
+
+    /** Кабинет преподавателя по его id (null, если такого нет). */
+    static Room roomOf(String teacher) {
+        for (Room r : ROOMS) if (r.teacher.equals(teacher)) return r;
+        return null;
+    }
+
+    /** Локальная точка (относительно города) ног преподавателя. */
+    static BlockPos teacherSpotLocal(String teacher) {
+        Room r = roomOf(teacher);
+        return r == null ? null : r.spot();
+    }
+
+    /** Точка игрока в локальных координатах города; null, если мир города не построен. */
+    static boolean insideRoom(String teacher, int lx, int ly, int lz) {
+        Room r = roomOf(teacher);
+        return r != null && r.contains(lx, ly, lz);
+    }
+
 
     // ---- палитра ----
     private static BlockState s(Block b) { return b.defaultBlockState(); }

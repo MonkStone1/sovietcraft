@@ -22,6 +22,7 @@ public final class Actions {
                 else Party.say(p, "Вы отошли от университета.", ChatFormatting.RED);
             }
             case "exam_start" -> Education.startExam(p, arg);
+            case "lesson_start" -> Education.startLesson(p, arg);
             case "answer" -> Education.answer(p, arg);
             case "hr" -> {
                 if (Npcs.near(p, Npcs.HR)) Jobs.openHr(p);

@@ -29,6 +29,10 @@ public final class Careers {
         public int postgrad;                  // 0 нет, 1 аспирантура, 2 кандидат, 3 доктор
         public int postgradStudy;             // уровень, который изучает сейчас (0 — не учится)
         public String brigade;                // название бригады или null
+
+        // --- реформа образования: уроки (v8) ---
+        public List<String> lessons = new ArrayList<>();   // id пройденных уроков (sch101-1, uni-core-2, …)
+        public Map<String, Integer> attempts = new HashMap<>();   // id урока → число попыток
     }
 
     private static final Map<UUID, Career> MAP = new HashMap<>();
@@ -54,6 +58,9 @@ public final class Careers {
         for (Map.Entry<String, Career> e : d.careers.entrySet()) {
             Career c = e.getValue() == null ? new Career() : e.getValue();
             if (c.degrees == null) c.degrees = new ArrayList<>();
+            boolean freshLessons = c.lessons == null;
+            if (c.lessons == null) c.lessons = new ArrayList<>();
+            if (c.attempts == null) c.attempts = new HashMap<>();
             if (c.medals == null) c.medals = new ArrayList<>();
             if (c.counters == null) c.counters = new HashMap<>();
             // миграция: разряд и стаж появились в v7 (этап 3)
@@ -66,6 +73,18 @@ public final class Careers {
                 c.stage = 4;
                 if (c.faculty != null && !c.degrees.contains(c.faculty)) c.degrees.add(c.faculty);
                 c.faculty = null;
+            }
+            // миграция v7 → v8: старые этапы и дипломы засчитываем как пройденные уроки
+            if (freshLessons) {
+                List<String> migrated = new ArrayList<>();
+                for (int st = 1; st <= Math.min(c.stage, 3); st++)
+                    migrated.addAll(Exams.idsOf(Exams.schoolStageLessons(st)));
+                if (c.stage >= 4) migrated.addAll(Exams.idsOf(Exams.coreLessons()));
+                for (String d : c.degrees) {
+                    Education.Faculty f = Education.Faculty.of(d);
+                    if (f != null) migrated.addAll(Exams.idsOf(Exams.facultyLessons(f)));
+                }
+                for (String id : migrated) if (!c.lessons.contains(id)) c.lessons.add(id);
             }
             maxCase = Math.max(maxCase, c.caseNo);
             MAP.put(UUID.fromString(e.getKey()), c);
