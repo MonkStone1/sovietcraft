@@ -221,8 +221,6 @@ final class CityBuild {
         c.fill(0, 3, 0, 0, 13, 0, PILLAR);
         c.fill(1, 11, 0, 3, 12, 0, RED);
         c.set(0, 14, 0, s(Blocks.GOLD_BLOCK));
-        // зелень: деревья, кусты, сорняки по всему городу
-        cityGreenery(c);
     }
 
     // -------------------------------------------------------- хрущёвка
@@ -485,6 +483,8 @@ final class CityBuild {
         c.set(27, 1, -6, facing(ModBlocks.BENCH, Direction.SOUTH));
         // дворовые площадки — лазалки, качели, песочницы, заросшие сорняками
         yardPlaygrounds(c);
+        // зелень — после площадок, чтобы не перекрывать снаряды
+        cityGreenery(c);
     }
 
 
@@ -552,6 +552,7 @@ final class CityBuild {
 
     private static void tryPlantTree(Pen c, int x, int z) {
         if (surface(x, z) != GRASS) return;
+        if (isNearBuilding(x, z)) return;
         if (c.level.getBlockState(c.pos(x, 1, z)).isAir()) oakTree(c, x, z);
     }
 
@@ -626,55 +627,49 @@ final class CityBuild {
         }
     }
 
-    /** Дворовые площадки с советскими лазалками — по референсам. */
+    /** Дворовые площадки с советскими лазалками — по референсам. Проверено: без наложений на дома/дороги/ЦЕХ. */
     private static void yardPlaygrounds(Pen c) {
-        // центральный двор между хрущёвками (z 20-32) — основное насыщение
         // песочницы
-        sandbox(c, -18, 26);
-        sandbox(c, 14, 26);
-        // купола-паутинки (сферы)
-        dome(c, -32, 28);
-        dome(c, 30, 28);
-        dome(c, -8, 22);
-        dome(c, 8, 22);
+        sandbox(c, -44, 26);
+        sandbox(c, 19, 27);
+        // купола-паутинки
+        dome(c, -33, 27);
+        dome(c, 48, 27);
+        dome(c, -19, 24);
+        dome(c, 25, 23);
         // дуговые лесенки-радуги
-        archRainbow(c, -26, 22);
-        archRainbow(c, 18, 30);
-        archRainbow(c, -4, 30);
+        archRainbow(c, 34, 23);
+        archRainbow(c, 32, 31);
+        archRainbow(c, -24, 31);
         // шведские стенки / рукоходы
-        ladderFrame(c, -36, 18);
-        ladderFrame(c, 28, 18);
-        ladderFrame(c, -10, 18);
-        ladderFrame(c, 6, 31);
-        // качели (простые)
-        swingSet(c, -22, 30);
-        swingSet(c, 22, 22);
+        ladderFrame(c, 17, 22);
+        ladderFrame(c, 42, 22);
+        ladderFrame(c, -27, 23);
+        ladderFrame(c, 40, 27);
+        // качели
+        swingSet(c, -35, 22);
+        swingSet(c, 34, 27);
         // заросшие сорняками углы дворов
-        weedPatch(c, -45, 22, 6, 5);
-        weedPatch(c, 45, 22, 6, 5);
-        weedPatch(c, -45, 32, 5, 4);
-        weedPatch(c, 45, 32, 5, 4);
-        weedPatch(c, 0, 24, 4, 3);
+        weedPatch(c, -48, 22, 5, 4);
+        weedPatch(c, 48, 22, 5, 4);
+        weedPatch(c, -48, 32, 5, 4);
+        weedPatch(c, 48, 32, 5, 4);
         // кусты вдоль домов (живая изгородь)
         for (int[] kh : KHRUSH) {
             for (int sec = 0; sec < KH_SECTIONS; sec++) {
                 int xs = kh[0] + sec * KH_PITCH;
-                // кусты у торцов
                 if (sec == 0) bushLine(c, kh[0] - 3, kh[1] + 1, kh[0] - 3, kh[1] + KH_DEPTH + 2);
                 if (sec == KH_SECTIONS - 1) bushLine(c, kh[0] + KH_LEN + 2, kh[1] + 1, kh[0] + KH_LEN + 2, kh[1] + KH_DEPTH + 2);
             }
-            // кусты сзади дома (северная стена для северных, южная для южных)
             int zLine = kh[1] == 8 ? kh[1] - 2 : kh[1] + KH_DEPTH + 2;
             bushLine(c, kh[0] + 2, zLine, kh[0] + KH_LEN - 3, zLine);
         }
-        // деревья прямо во дворе, чтобы было как на фото — заросший двор
-        oakTree(c, -38, 30);
-        birchTree(c, -20, 20);
-        oakTree(c, 38, 30);
-        birchTree(c, 20, 20);
-        oakTree(c, -30, 32);
-        oakTree(c, 30, 32);
-        // детская площадка у школы и универа — лавочки уже есть, добавим карусель типа грибка (столб + навес)
+        // деревья во дворе — заросший вид
+        oakTree(c, -42, 30);
+        birchTree(c, -26, 20);
+        oakTree(c, 42, 30);
+        birchTree(c, 26, 20);
+        // грибки у школы/универа
         mushroom(c, -40, -6);
         mushroom(c, 40, -6);
     }
