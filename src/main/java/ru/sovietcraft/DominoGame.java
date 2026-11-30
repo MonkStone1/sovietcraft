@@ -18,10 +18,16 @@ public final class DominoGame {
     public static final int TARGET = 101;
     private static final int MAX_PIP = 6;
     private static final int RANGE = 6;
-    private static final int GRID_W = 9;
+    /**
+     * Сетка сукна в «половинках» костяшки: кость 2:1 занимает две соседние клетки,
+     * дубль — одну. Так цепочка на сукне выглядит как на настоящем столе.
+     */
+    private static final int GRID_W = 12;
     private static final int GRID_H = 9;
     private static final int GRID_CX = GRID_W / 2;
     private static final int GRID_CY = GRID_H / 2;
+    /** Раскладка дубля: квадрат поперёк линии, торчит на полклетки в обе стороны. */
+    private static final int DOUBLE = 3;
 
     public static final class Pos {
         public int x, y;
@@ -66,6 +72,13 @@ public final class DominoGame {
     private final List<Tile> bazaar = new ArrayList<>();
     private final List<Tile> board = new ArrayList<>();
     private final List<Pos> boardCoords = new ArrayList<>();
+    /**
+     * Раскладка кости на сукне: -1 — вторая половина справа, +1 — слева,
+     * -2 — снизу, +2 — сверху, DOUBLE — дубль (одна клетка, торчит поперёк линии).
+     */
+    private final List<Integer> boardSpan = new ArrayList<>();
+    /** Порядок половин: 0 — a слева, 1 — a справа, 2 — a сверху, 3 — a снизу. */
+    private final List<Integer> boardOrient = new ArrayList<>();
 
     private Phase phase = Phase.LOBBY;
     private UUID initiator;
@@ -79,14 +92,6 @@ public final class DominoGame {
     private int left = -1, right = -1;
     private String result = "";
     private int gameLoser = -1;
-
-    // визуальная сетка: центр, концы и направления разрастания
-    private int leftGX = GRID_CX, leftGY = GRID_CY;
-    private int rightGX = GRID_CX, rightGY = GRID_CY;
-    private int leftDirX = -1, leftDirY = 0;
-    private int rightDirX = 1, rightDirY = 0;
-    private boolean leftUpNext = true;
-    private boolean rightDownNext = true;
 
     public DominoGame(MinecraftServer server, BlockPos pos) {
         this.server = server;
@@ -180,18 +185,13 @@ public final class DominoGame {
         bazaar.addAll(all);
         board.clear();
         boardCoords.clear();
+        boardSpan.clear();
+        boardOrient.clear();
         left = right = -1;
         passCount = 0;
         forcedFirst = null;
         result = "";
         gameLoser = -1;
-        // сброс визуальной сетки — первая кость ляжет ровно в центр зелёного сукна
-        leftGX = rightGX = GRID_CX;
-        leftGY = rightGY = GRID_CY;
-        leftDirX = -1; leftDirY = 0;
-        rightDirX = 1; rightDirY = 0;
-        leftUpNext = true;
-        rightDownNext = true;
 
         if (round == 1) {
             chooseStarter();
@@ -272,140 +272,108 @@ public final class DominoGame {
         return true;
     }
 
-    private boolean occupied(int x, int y) {
-        for (Pos p : boardCoords) if (p.x == x && p.y == y) return true;
-        return false;
-    }
+    /** Сколько клеток занимает кость вдоль линии: обычная 2:1 — две, дубль — одну. */
+    private static int cells(Tile t) { return t.isDouble() ? 1 : 2; }
 
-    private Pos nextLeftPos() {
-        int nx = leftGX + leftDirX;
-        int ny = leftGY + leftDirY;
-        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
-        if (out) {
-            int vy = leftUpNext ? -1 : 1;
-            int candX = leftGX;
-            int candY = leftGY + vy;
-            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            if (!candOk) {
-                vy = -vy;
-                candY = leftGY + vy;
-                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            }
-            if (candOk) {
-                nx = candX; ny = candY;
-                leftUpNext = !leftUpNext;
-                leftDirX = -leftDirX;
-                leftDirY = 0;
+    /**
+     * Раскладываем цепочку по дорожке-змейке: ряды идут вплотную, поэтому на повороте
+     * кость ложится вертикально и цепочка остаётся непрерывной.
+     *
+     * Дорожка всегда одна и та же (фиксированные сетка и длина ряда), а цепочка
+     * едет по ней так, чтобы её середина оставалась у центра сукна. Поэтому кости
+     * не «прыгают» по столу при ходе с любого конца и не вылезают за поле.
+     *
+     * Кость 2:1 занимает две клетки дорожки подряд, дубль — одну и торчит поперёк.
+     */
+    private void layout() {
+        boardCoords.clear();
+        boardSpan.clear();
+        boardOrient.clear();
+        if (board.isEmpty()) return;
+
+        int total = 0;
+        for (Tile t : board) total += cells(t);
+        int pathLen = GRID_W * GRID_H;
+        if (total > pathLen) total = pathLen;
+
+        // середина цепочки — у центра сукна, лишнее упирается в край дорожки
+        int start = Math.max(0, Math.min(pathLen - total, pathLen / 2 - total / 2));
+        // клетки дорожки разбиты на пары (x, x+1); кость 2:1 не должна «перегнуться»
+        // через поворот ряда, поэтому начало сдвигаем на чётную клетку
+        if (start % 2 != 0 && start + total < pathLen) start++;
+
+        int cell = start;
+        for (int i = 0; i < board.size(); i++) {
+            Tile t = board.get(i);
+            int row = cell / GRID_W;
+            int col = cell % GRID_W;
+            int x = row % 2 == 0 ? col : GRID_W - 1 - col;
+            int y = Math.min(GRID_H - 1, row);
+            boardCoords.add(new Pos(x, y));
+
+            if (t.isDouble()) {
+                // дубль лежит поперёк линии и второй клетки вдоль ряда не занимает
+                boardSpan.add(DOUBLE);
+                boardOrient.add(0);
             } else {
-                // крайний случай — просто разворачиваемся
-                leftDirX = -leftDirX;
-                nx = leftGX + leftDirX;
-                ny = leftGY;
+                // вторая половина — следующая клетка дорожки
+                int next = Math.min(pathLen - 1, cell + 1);
+                int nrow = next / GRID_W;
+                int ncol = next % GRID_W;
+                int nx = nrow % 2 == 0 ? ncol : GRID_W - 1 - ncol;
+                int ny = Math.min(GRID_H - 1, nrow);
+                if (ny > y) {
+                    boardSpan.add(-2);          // половина снизу
+                    boardOrient.add(2);         // a сверху
+                } else if (nx > x) {
+                    boardSpan.add(-1);          // половина справа
+                    boardOrient.add(0);         // a слева
+                } else {
+                    boardSpan.add(1);           // половина слева
+                    boardOrient.add(1);         // a справа
+                }
             }
+            cell += cells(t);
         }
-        return new Pos(nx, ny);
     }
 
-    private Pos nextRightPos() {
-        int nx = rightGX + rightDirX;
-        int ny = rightGY + rightDirY;
-        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
-        if (out) {
-            int vy = rightDownNext ? 1 : -1;
-            int candX = rightGX;
-            int candY = rightGY + vy;
-            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            if (!candOk) {
-                vy = -vy;
-                candY = rightGY + vy;
-                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            }
-            if (candOk) {
-                nx = candX; ny = candY;
-                rightDownNext = !rightDownNext;
-                rightDirX = -rightDirX;
-                rightDirY = 0;
-            } else {
-                rightDirX = -rightDirX;
-                nx = rightGX + rightDirX;
-                ny = rightGY;
-            }
-        }
-        return new Pos(nx, ny);
-    }
-
+    /**
+     * Крайние кости цепочки — их и подсвечиваем: сюда кладут следующую.
+     * Возвращаем клетку первой кости слева и последней справа.
+     */
     private Pos peekLeftPlace() {
-        if (board.isEmpty()) return new Pos(GRID_CX, GRID_CY);
-        int nx = leftGX + leftDirX;
-        int ny = leftGY + leftDirY;
-        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
-        if (out) {
-            int vy = leftUpNext ? -1 : 1;
-            int candX = leftGX;
-            int candY = leftGY + vy;
-            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            if (!candOk) {
-                vy = -vy;
-                candY = leftGY + vy;
-                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            }
-            if (candOk) { nx = candX; ny = candY; }
-            else { nx = leftGX - leftDirX; ny = leftGY; }
-        }
-        return new Pos(nx, ny);
+        if (board.isEmpty() || boardCoords.isEmpty()) return new Pos(GRID_CX, GRID_CY);
+        Pos head = boardCoords.get(0);
+        return new Pos(head.x, head.y);
     }
 
     private Pos peekRightPlace() {
-        if (board.isEmpty()) return new Pos(GRID_CX, GRID_CY);
-        int nx = rightGX + rightDirX;
-        int ny = rightGY + rightDirY;
-        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
-        if (out) {
-            int vy = rightDownNext ? 1 : -1;
-            int candX = rightGX;
-            int candY = rightGY + vy;
-            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            if (!candOk) {
-                vy = -vy;
-                candY = rightGY + vy;
-                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
-            }
-            if (candOk) { nx = candX; ny = candY; }
-            else { nx = rightGX - rightDirX; ny = rightGY; }
-        }
-        return new Pos(nx, ny);
+        if (board.isEmpty() || boardCoords.isEmpty()) return new Pos(GRID_CX, GRID_CY);
+        Pos tail = boardCoords.get(boardCoords.size() - 1);
+        return new Pos(tail.x, tail.y);
     }
 
     private void placeInternal(Player me, int index, boolean leftSide) {
         Tile t = me.hand.get(index);
         if (board.isEmpty()) {
             board.add(new Tile(t.a, t.b));
-            boardCoords.add(new Pos(GRID_CX, GRID_CY));
-            leftGX = rightGX = GRID_CX;
-            leftGY = rightGY = GRID_CY;
             left = t.a;
             right = t.b;
         } else if (leftSide) {
-            Tile placed = t.b == left ? new Tile(t.a, t.b) : new Tile(t.b, t.a);
-            Pos np = nextLeftPos();
+            // b — половина, которая примыкает к цепочке, a — внешняя
+            Tile placed = t.a == left ? new Tile(t.b, t.a) : new Tile(t.a, t.b);
             board.add(0, placed);
-            boardCoords.add(0, np);
-            // обновляем направление после фактической вставки (peek уже перевернул)
-            // nextLeftPos уже переключил leftDir при обходе края, нужно зафиксировать новый конец
-            leftGX = np.x; leftGY = np.y;
             left = placed.a;
         } else {
-            Tile placed = t.a == right ? new Tile(t.a, t.b) : new Tile(t.b, t.a);
-            Pos np = nextRightPos();
+            Tile placed = t.b == right ? new Tile(t.a, t.b) : new Tile(t.b, t.a);
             board.add(placed);
-            boardCoords.add(np);
-            rightGX = np.x; rightGY = np.y;
             right = placed.b;
         }
 
         me.hand.remove(index);
         forcedFirst = null;
         passCount = 0;
+        layout();
 
         if (me.hand.isEmpty()) {
             endRound(players.indexOf(me));
@@ -655,6 +623,8 @@ public final class DominoGame {
         for (Tile t : me.hand) d.hand.add(new Panel.Tile(t.a, t.b));
         for (Tile t : board) d.board.add(new Panel.Tile(t.a, t.b));
         for (Pos pc : boardCoords) d.boardPos.add(new Panel.Pos(pc.x, pc.y));
+        d.boardSpan.addAll(boardSpan);
+        d.boardOrient.addAll(boardOrient);
         d.gridW = GRID_W;
         d.gridH = GRID_H;
         if (board.isEmpty()) {
