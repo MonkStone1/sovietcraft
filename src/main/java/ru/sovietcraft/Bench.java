@@ -19,7 +19,6 @@ import java.util.UUID;
  */
 public final class Bench {
     private static final int SEEDS = 1, PAPER = 2, DOMINO = 4;
-    private static final int GAME_RANGE = 6;
 
     private static final Map<UUID, Long> DAY = new HashMap<>();
     private static final Map<UUID, Integer> USED = new HashMap<>();
@@ -154,18 +153,6 @@ public final class Bench {
     public static void disconnected(ServerPlayer p) {
         DominoGame g = SESSION.remove(p.getUUID());
         if (g != null) g.disconnected(p.getUUID());
-    }
-
-    private static boolean nearTable(ServerPlayer p) {
-        BlockPos c = p.blockPosition();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int dx = -GAME_RANGE; dx <= GAME_RANGE; dx++)
-            for (int dy = -2; dy <= 2; dy++)
-                for (int dz = -GAME_RANGE; dz <= GAME_RANGE; dz++) {
-                    var b = p.level().getBlockState(m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz)).getBlock();
-                    if (b == ModBlocks.DOMINO_TABLE || b == ModBlocks.BENCH) return true;
-                }
-        return false;
     }
 
     // --------------------------------------------------------------- сохранение

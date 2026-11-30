@@ -6,14 +6,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import ru.sovietcraft.blocks.BenchBlock;
-import ru.sovietcraft.blocks.MailboxBlock;
 import ru.sovietcraft.blocks.RadioBlock;
 import ru.sovietcraft.blocks.SodaBlock;
 
@@ -32,32 +31,32 @@ final class CityBuild {
 
     /** Общественное здание: школа, университет, отдел кадров. Фасад — на стороне z = d-1. */
     static final class Inst {
-        final String id, label;
+        final String label;
         final int bx, bz, w, d, floors, h;
         final Block wall;
         final boolean wings, pillars, tower;
 
-        Inst(String id, String label, int bx, int bz, int w, int d, int floors, int h,
+        Inst(String label, int bx, int bz, int w, int d, int floors, int h,
              Block wall, boolean wings, boolean pillars, boolean tower) {
-            this.id = id; this.label = label; this.bx = bx; this.bz = bz; this.w = w; this.d = d;
+            this.label = label; this.bx = bx; this.bz = bz; this.w = w; this.d = d;
             this.floors = floors; this.h = h; this.wall = wall;
             this.wings = wings; this.pillars = pillars; this.tower = tower;
         }
         int cx() { return w / 2; }
     }
 
-    static final Inst SCHOOL = new Inst("school", "ШКОЛА №1", -48, -28, 29, 21, 2, 5,
+    static final Inst SCHOOL = new Inst("ШКОЛА №1", -48, -28, 29, 21, 2, 5,
         Blocks.SMOOTH_SANDSTONE, true, false, false);
-    static final Inst UNIVERSITY = new Inst("university", "УНИВЕРСИТЕТ", 20, -30, 31, 23, 3, 5,
+    static final Inst UNIVERSITY = new Inst("УНИВЕРСИТЕТ", 20, -30, 31, 23, 3, 5,
         Blocks.WHITE_CONCRETE, true, true, true);
-    static final Inst HR = new Inst("hr", "ОТДЕЛ КАДРОВ", -8, -24, 17, 13, 1, 5,
+    static final Inst HR = new Inst("ОТДЕЛ КАДРОВ", -8, -24, 17, 13, 1, 5,
         Blocks.BRICKS, false, false, false);
     /** Цех: приёмка изделий и рацпредложения. Стоит в центре, между хрущёвками и площадью. */
-    static final Inst SHOP = new Inst("shop", "ЦЕХ", -12, 20, 10, 13, 1, 5,
+    static final Inst SHOP = new Inst("ЦЕХ", -12, 20, 10, 13, 1, 5,
         Blocks.STONE_BRICKS, false, false, false);
     static final Inst[] INSTITUTIONS = { SCHOOL, UNIVERSITY, HR, SHOP };
     /** Столовая: x −19..−10, z −20..−11 — между школой (x ≤ −20) и отделом кадров (x ≥ −8), лицом к площади. */
-    static final Inst CANTEEN = new Inst("canteen", "СТОЛОВАЯ", -19, -20, 10, 10, 1, 5,
+    static final Inst CANTEEN = new Inst("СТОЛОВАЯ", -19, -20, 10, 10, 1, 5,
         Blocks.SMOOTH_SANDSTONE, false, false, false);
 
     // ---- палитра ----
@@ -79,12 +78,9 @@ final class CityBuild {
     private static final BlockState BLUE = s(Blocks.BLUE_CONCRETE);
     private static final BlockState LIGHT_BLUE = s(Blocks.LIGHT_BLUE_CONCRETE);
     private static final BlockState YELLOW = s(Blocks.YELLOW_CONCRETE);
-    private static final BlockState LIME = s(Blocks.LIME_CONCRETE);
     private static final BlockState GREEN = s(Blocks.GREEN_CONCRETE);
     private static final BlockState ORANGE = s(Blocks.ORANGE_CONCRETE);
-    private static final BlockState BROWN = s(Blocks.BROWN_CONCRETE);
     private static final BlockState OAK_LEAVES_B = s(Blocks.OAK_LEAVES);
-    private static final BlockState BIRCH_LEAVES_B = s(Blocks.BIRCH_LEAVES);
     private static final BlockState IRON_BARS_B = s(Blocks.IRON_BARS);
     private static final BlockState CHAIN_B = s(Blocks.CHAIN);
     private static final BlockState DESK = s(Blocks.SPRUCE_SLAB);
@@ -152,6 +148,7 @@ final class CityBuild {
 
     // ---- тестовые хелперы: координаты дворовых площадок для проверки наложений ----
     static record YardPlacement(String name, int x, int z, int w, int d) {}
+    @SuppressWarnings("unused") // вычитывается тестами tests/test_city_geometry.py и CityOverlapTest.java
     static java.util.List<YardPlacement> yardPlacementsForTest() {
         return java.util.List.of(
             new YardPlacement("sandbox", -44, 26, 5, 5),
@@ -171,6 +168,7 @@ final class CityBuild {
             new YardPlacement("swing", 34, 27, 4, 1)
         );
     }
+    @SuppressWarnings("unused") // вычитывается тестами tests/test_city_geometry.py и CityOverlapTest.java
     static java.util.List<YardPlacement> townHousePlacementsForTest(int cx, int cz) {
         // координаты домов посёлка относительно центра (cx,cz)
         return java.util.List.of(
@@ -596,10 +594,9 @@ final class CityBuild {
         for (Inst in : INSTITUTIONS) {
             if (x >= in.bx - 2 && x <= in.bx + in.w + 1 && z >= in.bz - 2 && z <= in.bz + in.d + 1) return true;
         }
-        // привокзальная площадка и дорога к ней
-        if (Math.abs(x) <= 12 && z >= 38 && z <= 52) return true;
-        if (Math.abs(x) <= 4 && z >= 8 && z <= 38) return true;
-        return false;
+        // привокзальная площадка и дорога к ней, главная улица
+        return Math.abs(x) <= 12 && z >= 38 && z <= 52
+            || (Math.abs(x) <= 4 && z >= 8 && z <= 38);
     }
 
     private static void tryPlantTree(Pen c, int x, int z) {
@@ -667,13 +664,13 @@ final class CityBuild {
             if ((h % 4) == 0 && c.level.getBlockState(c.pos(x, 1, z)).isAir()) {
                 int v = (h >> 8) % 10;
                 if (v < 4) c.set(x, 1, z, s(Blocks.SHORT_GRASS));
-                else if (v < 6) c.set(x, 1, z, s(Blocks.TALL_GRASS).setValue(net.minecraft.world.level.block.TallGrassBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+                else if (v < 6) c.set(x, 1, z, s(Blocks.TALL_GRASS).setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));
                 else if (v < 7) c.set(x, 1, z, OAK_LEAVES_B);
                 else if (v < 8) c.set(x, 1, z, s(Blocks.FERN));
                 else c.set(x, 1, z, s(Blocks.DEAD_BUSH));
                 // высокая трава занимает 2 блока
                 if (c.level.getBlockState(c.pos(x, 1, z)).is(s(Blocks.TALL_GRASS).getBlock()) && c.level.getBlockState(c.pos(x, 2, z)).isAir()) {
-                    c.set(x, 2, z, s(Blocks.TALL_GRASS).setValue(net.minecraft.world.level.block.TallGrassBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+                    c.set(x, 2, z, s(Blocks.TALL_GRASS).setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER));
                 }
             }
         }
@@ -709,7 +706,6 @@ final class CityBuild {
         // кусты вдоль домов (живая изгородь)
         for (int[] kh : KHRUSH) {
             for (int sec = 0; sec < KH_SECTIONS; sec++) {
-                int xs = kh[0] + sec * KH_PITCH;
                 if (sec == 0) bushLine(c, kh[0] - 3, kh[1] + 1, kh[0] - 3, kh[1] + KH_DEPTH + 2);
                 if (sec == KH_SECTIONS - 1) bushLine(c, kh[0] + KH_LEN + 2, kh[1] + 1, kh[0] + KH_LEN + 2, kh[1] + KH_DEPTH + 2);
             }
@@ -768,10 +764,6 @@ final class CityBuild {
     private static void dome(Pen c, int ox, int oz) {
         // полусфера из железных прутьев радиусом ~2.5 блока, высотой 4
         // основание 5x5
-        // расчистим площадку
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            for (int y = 1; y <= 4; y++) if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && y == 1) continue; // внутри
-        }
         // строим каркас как сферу: точки где dist ~ 6-9
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 4; dy++) {
             int dist = dx * dx + dz * dz + (dy - 1) * (dy - 1);
@@ -876,13 +868,8 @@ final class CityBuild {
         int w = 0;
         for (int i = 0; i < s.length(); i++) {
             char ch = Character.toUpperCase(s.charAt(i));
-            int[] rows = FONT.get(ch);
-            if (rows == null) rows = FONT.get(' ');
-            int cw = 3;
-            if (ch == 'Ш' || ch == 'Щ' || ch == 'М' || ch == 'Ж') cw = 3; // всё 3 для простоты
-            if (ch == ' ') cw = 2;
-            w += cw;
-            if (i < s.length() - 1) w += 1; // зазор
+            w += ch == ' ' ? 2 : 3;           // все буквы 3 блока шириной, пробел 2
+            if (i < s.length() - 1) w += 1;   // зазор между буквами
         }
         return w;
     }
@@ -932,7 +919,10 @@ final class CityBuild {
                 b.fill(0, baseY, z, in.w - 1, baseY + 4, z, letterCol.getBlock() == Blocks.RED_CONCRETE ? WHITE : RED); // очистить?
                 // первая строка уже нарисована, перерисуем двумя строками
                 // очистим предыдущее (перекроем воздухом)
-                for (int dx = 0; dx < in.w; dx++) for (int dy = 0; dy < 5; dy++) if (cityPen.level.getBlockState(cityPen.pos(in.bx + dx, baseY + dy, in.bz + z)).isSolid()) cityPen.level.setBlock(cityPen.pos(in.bx + dx, baseY + dy, in.bz + z), AIR, 2);
+                for (int dx = 0; dx < in.w; dx++) for (int dy = 0; dy < 5; dy++) {
+                    BlockPos p = cityPen.pos(in.bx + dx, baseY + dy, in.bz + z);
+                    if (!cityPen.level.getBlockState(p).isAir()) cityPen.level.setBlock(p, AIR, 2);
+                }
                 drawBlockText(b, in.w / 2 - textWidth("УНИВЕР") / 2, baseY + 3, z, "УНИВЕР", letterCol);
                 drawBlockText(b, in.w / 2 - textWidth("СИТЕТ") / 2, baseY, z, "СИТЕТ", letterCol);
             }

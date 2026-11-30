@@ -19,12 +19,10 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import ru.sovietcraft.Bench;
-import ru.sovietcraft.blocks.BenchBlock.BenchPart;
 
 /** Лавочка у подъезда: теперь двойная (2 блока как кровать/дверь), сесть, семечки, газета. */
 public class BenchBlock extends HorizontalDirectionalBlock {

@@ -160,7 +160,7 @@ public final class Brigade {
     /** Вызывается из FivePlan.settle: общий план бригады. */
     public static void settle(MinecraftServer server, int need) {
         for (B b : MAP.values()) {
-            int online = 0, done = 0, half = 0, sum = 0;
+            int online = 0, done = 0, sum = 0;
             for (String s : b.members) {
                 UUID id = UUID.fromString(s);
                 ServerPlayer p = server.getPlayerList().getPlayer(id);
@@ -169,7 +169,6 @@ public final class Brigade {
                 int pr = FivePlan.progressOf(id);
                 sum += pr;
                 if (pr >= need) done++;
-                if (pr >= need / 2) half++;
             }
             if (online < 2) continue;   // бригада должна работать вместе
             int avg = sum / online;

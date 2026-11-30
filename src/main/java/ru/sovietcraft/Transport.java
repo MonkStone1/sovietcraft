@@ -286,7 +286,6 @@ public final class Transport {
         BlockState road = Blocks.GRAVEL.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState wall = Blocks.WHITE_CONCRETE.defaultBlockState();
-        BlockState roofOak = Blocks.SPRUCE_PLANKS.defaultBlockState();
         BlockState glass = Blocks.GLASS.defaultBlockState();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
@@ -587,8 +586,7 @@ public final class Transport {
             disp.setBillboardConstraints(net.minecraft.world.entity.Display.BillboardConstraints.CENTER);
             disp.setBackgroundColor(0x88000000);
             disp.setLineWidth(200);
-            disp.setSeeThrough(false);
-            disp.setShadow(false);
+            // тень и «видно сквозь стены» выключены по умолчанию (флаги стиля TextDisplay = 0)
             disp.addTag(City.LABEL_TAG);
             disp.setInvulnerable(true);
             ow.addFreshEntity(disp);

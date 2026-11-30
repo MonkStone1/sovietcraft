@@ -11,6 +11,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 
+/** Предметы мода: талоны, рубли, медаль, виза, джинсы, пропуск, еда, картина. */
 public final class ModItems {
     public static final Item TALON = register("talon", new Item(new Item.Properties().stacksTo(64)));
     /** Промтоварный талон: инструменты, уголь, дефицит в промтоварном магазине. */

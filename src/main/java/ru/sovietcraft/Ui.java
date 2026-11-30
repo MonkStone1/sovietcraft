@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
 
+/** Отправка серверных панелей и «Личного дела» на клиент (или подсказка, если клиента нет). */
 public final class Ui {
     public static void send(ServerPlayer p, Panel panel) {
         if (ServerPlayNetworking.canSend(p, Net.PanelPayload.TYPE)) {

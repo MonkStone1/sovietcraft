@@ -109,6 +109,36 @@ Jar: build/libs/sovietcraft-0.1.0.jar → в папку mods вместе с Fab
 Медали (30 шт., 32x32, цветные и «пустые»): assets/sovietcraft/textures/gui/medals/, генератор — gen_medals.py.
 Иконка мода: assets/sovietcraft/icon.png. Генератор: gen_textures.py (Pillow >= 9).
 
+## Тесты
+
+```bash
+python3 tests/run_all.py         # все тесты (без JDK, Gradle и Minecraft)
+python3 tests/run_all.py city    # только модули, в имени которых есть «city»
+./gradlew checkOverlap           # то же из Gradle; ./gradlew check зависит от него
+./gradlew checkOverlapJava       # тот же тест раскладки одной Java-программой
+pytest tests                     # если удобнее pytest
+```
+
+Тесты не запускают игру: они читают `src/main/java` и `src/main/resources` как текст,
+поэтому работают на любой машине с python3 (3.9+) и за секунду ловят то, что иначе
+видно только в игре.
+
+| Файл | Что проверяет |
+|---|---|
+| `tests/test_city_geometry.py` | раскладка города и посёлка: здания и площадки в границах и без наложений, площадки на газоне, столбы подъездов вне стен; тестовый список площадок сверяется с реальными вызовами `sandbox()/dome()/archRainbow()/…` |
+| `tests/test_resources.py` | регистрации ↔ ресурсы: модели, blockstates, текстуры, лут-таблицы, `sounds.json` и .ogg, `painting_variant`, локали ru/en, entrypoints `fabric.mod.json` |
+| `tests/test_education.py` | банки вопросов и конспекты: 4 разных варианта, пул не короче `QUESTIONS`, ответы сверяются с конспектом и с константами (цены, стаж, разряды) |
+| `tests/test_constants.py` | согласованность экономики: премии за выслугу растут, дефицит дороже обычной еды, пайка хватает на дневной лимит талонов, цены аспирантуры/курсов не противоречат друг другу, «грабительский курс» фарцовщика в коридоре 7–9 р. за изумруд, числа в README и docs совпадают с кодом |
+| `tests/test_code_hygiene.py` | неиспользуемые импорты и приватные члены, `package` по пути, javadoc у публичных типов, отсутствие `System.out`/TODO, запрет API, которого нет в 1.21.1 (`TextDisplay.setSeeThrough`, `TallGrassBlock.HALF`, устаревший `isSolid()`) |
+
+| `CityOverlapTest.java` (`src/test/java`) | тот же тест раскладки без python; координаты в нём скопированы руками, поэтому `test_city_geometry.py` сверяет их с `CityBuild.java` |
+
+Логика раскладки не переписывается в тестах вручную: `tests/javasrc.py` вытаскивает
+из исходников константы, массивы и вызовы, а `tests/javapred.py` транслирует простые
+предикаты (`CityBuild.surface()`, `CityBuild.isNearBuilding()`) в python и исполняет их.
+Если метод станет сложнее, чем умеет транслятор, тест упадёт с понятным сообщением —
+устаревшая копия логики проверяться не будет.
+
 ## Звуки
 assets/sovietcraft/sounds/*.ogg (моно, 48 кГц, Ogg Vorbis), генератор — gen_sounds.py (numpy + soundfile):
 шуршание бумаги `paper_rustle` (+ два варианта), шелест страницы `page_flip` (+ вариант) и удар печати

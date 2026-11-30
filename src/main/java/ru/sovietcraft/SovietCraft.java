@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
+/** Точка входа мода: регистрация блоков, предметов, звуков и серверных событий. */
 public class SovietCraft implements ModInitializer {
     public static final String MOD_ID = "sovietcraft";
 

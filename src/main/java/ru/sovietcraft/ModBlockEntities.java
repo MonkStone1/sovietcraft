@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import ru.sovietcraft.blocks.RadioBlockEntity;
 
+/** BlockEntity радиоточки: {@link ru.sovietcraft.Radio} помнит поставленные приёмники без сканирования мира. */
 public final class ModBlockEntities {
     public static final BlockEntityType<RadioBlockEntity> RADIO = Registry.register(
         BuiltInRegistries.BLOCK_ENTITY_TYPE,
