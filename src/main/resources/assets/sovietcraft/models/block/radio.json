@@ -1,8 +1,46 @@
 {
-  "parent": "minecraft:block/orientable",
   "textures": {
-    "top": "sovietcraft:block/radio_top",
     "front": "sovietcraft:block/radio_front",
-    "side": "sovietcraft:block/radio_side"
-  }
+    "side": "sovietcraft:block/radio_side",
+    "top": "sovietcraft:block/radio_top",
+    "particle": "sovietcraft:block/radio_side"
+  },
+  "elements": [
+    {
+      "from": [3, 3, 12],
+      "to": [13, 11, 16],
+      "faces": {
+        "north": {"texture": "#front", "uv": [0, 0, 10, 8]},
+        "east": {"texture": "#side", "uv": [0, 0, 4, 8]},
+        "south": {"texture": "#side", "uv": [0, 0, 10, 8]},
+        "west": {"texture": "#side", "uv": [0, 0, 4, 8]},
+        "up": {"texture": "#top", "uv": [0, 0, 10, 4]},
+        "down": {"texture": "#top", "uv": [0, 0, 10, 4]}
+      }
+    },
+    {
+      "from": [4, 5, 11.8],
+      "to": [9, 9, 12],
+      "faces": {
+        "north": {"texture": "#front", "uv": [1, 2, 6, 6]},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"},
+        "down": {"texture": "#side"}
+      }
+    },
+    {
+      "from": [10, 6, 11.5],
+      "to": [12, 8, 12],
+      "faces": {
+        "north": {"texture": "#front"},
+        "east": {"texture": "#side"},
+        "south": {"texture": "#side"},
+        "west": {"texture": "#side"},
+        "up": {"texture": "#side"},
+        "down": {"texture": "#side"}
+      }
+    }
+  ]
 }

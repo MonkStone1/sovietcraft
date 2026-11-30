@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import ru.sovietcraft.blocks.BenchBlock;
 import ru.sovietcraft.blocks.MailboxBlock;
 import ru.sovietcraft.blocks.RadioBlock;
@@ -180,7 +181,6 @@ final class CityBuild {
         );
     }
 
-    private static BlockState stair(Direction facing) {
     private static BlockState stair(Direction facing) {
         return s(Blocks.STONE_BRICK_STAIRS).setValue(StairBlock.FACING, facing);
     }
@@ -429,6 +429,25 @@ final class CityBuild {
         return block.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, d);
     }
 
+    /** Поставить двойную лавочку (2 блока как кровать): LEFT + RIGHT */
+    private static void placeDoubleBench(Pen c, int x, int z, Direction facing) {
+        BlockState left = ModBlocks.BENCH.defaultBlockState().setValue(BenchBlock.FACING, facing).setValue(BenchBlock.PART, BenchBlock.BenchPart.LEFT);
+        Direction toRight = BenchBlock.getNeighbourDirection(left);
+        BlockPos leftPos = c.pos(x, 1, z);
+        BlockPos rightPos = leftPos.relative(toRight);
+        c.level.setBlock(leftPos, left, 2);
+        BlockState right = left.setValue(BenchBlock.PART, BenchBlock.BenchPart.RIGHT);
+        c.level.setBlock(rightPos, right, 2);
+    }
+
+    /** Поставить двойной автомат газировки (2 блока высотой как дверь) */
+    private static void placeSodaMachine(Pen b, int x, int y, int z, Direction facing) {
+        BlockState lower = ModBlocks.SODA_MACHINE.defaultBlockState().setValue(SodaBlock.FACING, facing).setValue(SodaBlock.HALF, DoubleBlockHalf.LOWER);
+        BlockState upper = lower.setValue(SodaBlock.HALF, DoubleBlockHalf.UPPER);
+        b.set(x, y, z, lower);
+        b.level.setBlock(b.pos(x, y + 1, z), upper, 2);
+    }
+
     /** Повесить картину; если не влезает или стена занята — молча пропустить. */
     private static void hang(Pen b, int x, int y, int z, Direction facing, String name) {
         Posters.hang(b.level, b.pos(x, y, z), facing, name);
@@ -476,7 +495,7 @@ final class CityBuild {
         b.fill(2, 1, 2, 7, 1, 2, s(Blocks.OAK_PLANKS));           // стойка
         b.fill(1, 1, 1, 1, 2, 1, s(Blocks.BOOKSHELF));             // полки за стойкой
         b.fill(8, 1, 1, 8, 2, 1, s(Blocks.BOOKSHELF));
-        b.set(8, 1, 3, facing(ModBlocks.SODA_MACHINE, Direction.WEST));
+        placeSodaMachine(b, 8, 1, 3, Direction.WEST);
         for (int tx : new int[] { 3, 6 }) {
             b.set(tx, 1, 6, s(Blocks.OAK_FENCE));
             b.set(tx, 2, 6, s(Blocks.OAK_PRESSURE_PLATE));
@@ -500,20 +519,20 @@ final class CityBuild {
         c.fill(4, 1, 6, 5, 3, 6, RED);
         c.fill(4, 3, 6, 5, 3, 6, s(Blocks.BLACK_CONCRETE));
 
-        // две лавочки у каждого подъезда — во дворе, спинкой к дому
+        // две двойные лавочки у каждого подъезда — во дворе, спинкой к дому (2 блока каждая)
         for (int[] kh : KHRUSH) {
             for (int sec = 0; sec < KH_SECTIONS; sec++) {
                 int xs = kh[0] + sec * KH_PITCH;
                 int z = kh[1] + KH_DEPTH + 1;
-                c.set(xs + 5, 1, z, facing(ModBlocks.BENCH, Direction.SOUTH));
-                c.set(xs + 8, 1, z, facing(ModBlocks.BENCH, Direction.SOUTH));
+                placeDoubleBench(c, xs + 4, z, Direction.SOUTH);
+                placeDoubleBench(c, xs + 8, z, Direction.SOUTH);
             }
         }
-        // доминошные столы во дворе и лавочки у школы и университета
+        // доминошные столы во дворе и лавочки у школы и университета (двойные)
         c.set(-6, 1, 16, ModBlocks.DOMINO_TABLE.defaultBlockState());
         c.set(6, 1, 16, ModBlocks.DOMINO_TABLE.defaultBlockState());
-        c.set(-27, 1, -6, facing(ModBlocks.BENCH, Direction.SOUTH));
-        c.set(27, 1, -6, facing(ModBlocks.BENCH, Direction.SOUTH));
+        placeDoubleBench(c, -28, -6, Direction.SOUTH);
+        placeDoubleBench(c, 26, -6, Direction.SOUTH);
         // дворовые площадки — лазалки, качели, песочницы, заросшие сорняками
         yardPlaygrounds(c);
         // зелень — после площадок, чтобы не перекрывать снаряды

@@ -1,18 +1,34 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,part=left": {
       "model": "sovietcraft:block/bench",
       "y": 0
     },
-    "facing=east": {
+    "facing=north,part=right": {
+      "model": "sovietcraft:block/bench",
+      "y": 0
+    },
+    "facing=east,part=left": {
       "model": "sovietcraft:block/bench",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,part=right": {
+      "model": "sovietcraft:block/bench",
+      "y": 90
+    },
+    "facing=south,part=left": {
       "model": "sovietcraft:block/bench",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,part=right": {
+      "model": "sovietcraft:block/bench",
+      "y": 180
+    },
+    "facing=west,part=left": {
+      "model": "sovietcraft:block/bench",
+      "y": 270
+    },
+    "facing=west,part=right": {
       "model": "sovietcraft:block/bench",
       "y": 270
     }
