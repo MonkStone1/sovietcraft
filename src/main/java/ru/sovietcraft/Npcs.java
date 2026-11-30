@@ -157,7 +157,11 @@ public final class Npcs {
         else if (school) Education.open(sp, "school");
         else if (uni) Education.open(sp, "university");
         else if (hr) Jobs.openHr(sp);
-        else if (shop) Production.open(sp);
+        else if (shop) {
+            // присесть + клик по приёмщику с предметом — сдать сырьё государству; пустой рукой — про талоны
+            if (sp.isShiftKeyDown()) Currency.shopInteraction(sp);
+            else Production.open(sp);
+        }
         else Transport.open(sp);
         return InteractionResult.SUCCESS;
     }

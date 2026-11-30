@@ -394,6 +394,8 @@ static final Inst CANTEEN = new Inst("canteen", "СТОЛОВАЯ", -19, -20, 10
 - «Бутерброд с докторской — 2 р.» → `ModItems.SANDWICH`;
 - «Газировка — 1 р.» → `ModItems.SODA`;
 - «Уйти».
+- Присесть + клик с пустой рукой по буфетчице — купить талон за 2 р. (не больше 4 в сутки);
+  с предметом в руке — подсказка, что сырьё принимают на приёмке в цеху.
 
 `Actions`: `canteen_buy` (arg = `cutlet|compote|sandwich|soda`).
 

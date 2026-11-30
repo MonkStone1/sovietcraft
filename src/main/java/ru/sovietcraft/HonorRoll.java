@@ -51,9 +51,10 @@ public final class HonorRoll {
             var disp = EntityType.TEXT_DISPLAY.create(ow);
             if (disp == null) return;
             BlockPos at = City.local(LOCAL_X, LOCAL_Y, LOCAL_Z);
+            // доска висит на фасаде: смотрим в сторону площади (+Z), без поворота к игроку
             disp.moveTo(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 0f, 0f);
             disp.setText(text);
-            disp.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+            disp.setBillboardConstraints(Display.BillboardConstraints.FIXED);
             disp.setBackgroundColor(0xCC1E3A24);
             disp.setLineWidth(160);
             disp.addTag(TAG);
@@ -68,10 +69,11 @@ public final class HonorRoll {
         List<Careers.Career> top = Careers.topByLessons(3);
         StringBuilder sb = new StringBuilder("ДОСКА ОТЛИЧНИКОВ");
         if (top.isEmpty()) {
-            sb.append('\n').append('—').append('—').append('—').append('—').append('—').append('—').append('—').append('—').append('—');
+            sb.append('\n').append("———————");
             sb.append('\n').append("Пока пусто.");
-            sb.append('\n').append("Отличись — и твою фамилию");
-            sb.append('\n').append("выбьют на фасаде.");
+            sb.append('\n').append("Отличись — и твою");
+            sb.append('\n').append("фамилию выбьют");
+            sb.append('\n').append("на фасаде.");
             return Component.literal(sb.toString()).withStyle(ChatFormatting.WHITE);
         }
         int place = 1;
@@ -97,8 +99,11 @@ public final class HonorRoll {
         var displays = ow.getEntities(EntityType.TEXT_DISPLAY, e -> e.getTags().contains(TAG));
         if (displays.size() > 1) for (int i = 1; i < displays.size(); i++) displays.get(i).discard();
         if (displays.isEmpty()) return false;
-        displays.get(0).setText(text);
-        displays.get(0).setBackgroundColor(0xCC1E3A24);
+        var first = displays.get(0);   // TextDisplay: setText/setBackgroundColor живут в нём, не в Display
+        first.setText(text);
+        first.setBackgroundColor(0xCC1E3A24);
+        // самолечение старых миров: фиксируем ориентацию существующей доски
+        first.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         return true;
     }
 }

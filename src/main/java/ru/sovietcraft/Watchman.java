@@ -35,7 +35,8 @@ public final class Watchman {
         for (ModEntities.SovietNpc old : level.getEntities(ModEntities.WATCHMAN, e -> true)) old.discard();
         ModEntities.SovietNpc npc = ModEntities.WATCHMAN.create(level);
         if (npc == null) return;
-        npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0f, 0f);
+        // лицом к проходу (красной дорожке и двери), а не к стене
+        npc.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 270f, 0f);
         npc.addTag(TAG);
         npc.setCustomName(Component.literal("Вахтёр").withStyle(ChatFormatting.GOLD));
         npc.setCustomNameVisible(true);
