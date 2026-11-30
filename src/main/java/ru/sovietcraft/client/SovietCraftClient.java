@@ -14,6 +14,7 @@ import ru.sovietcraft.ModEntities;
 import ru.sovietcraft.Net;
 import ru.sovietcraft.Panel;
 
+/** Клиентская точка входа: клавиша «Личного дела», экраны панелей, HUD и рендер NPC. */
 public class SovietCraftClient implements ClientModInitializer {
     static KeyMapping journalKey;
 

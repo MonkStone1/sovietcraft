@@ -148,7 +148,7 @@ final class CityBuild {
 
     // ---- тестовые хелперы: координаты дворовых площадок для проверки наложений ----
     static record YardPlacement(String name, int x, int z, int w, int d) {}
-    @SuppressWarnings("unused") // вычитывается python-тестом tests/test_city_overlap.py
+    @SuppressWarnings("unused") // вычитывается тестами tests/test_city_geometry.py и CityOverlapTest.java
     static java.util.List<YardPlacement> yardPlacementsForTest() {
         return java.util.List.of(
             new YardPlacement("sandbox", -44, 26, 5, 5),
@@ -168,7 +168,7 @@ final class CityBuild {
             new YardPlacement("swing", 34, 27, 4, 1)
         );
     }
-    @SuppressWarnings("unused") // вычитывается python-тестом tests/test_city_overlap.py
+    @SuppressWarnings("unused") // вычитывается тестами tests/test_city_geometry.py и CityOverlapTest.java
     static java.util.List<YardPlacement> townHousePlacementsForTest(int cx, int cz) {
         // координаты домов посёлка относительно центра (cx,cz)
         return java.util.List.of(

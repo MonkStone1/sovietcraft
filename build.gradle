@@ -34,17 +34,23 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-// тест на наложения — не требует Minecraft-сервера, проверяет только координаты
-// Java-тест (CityOverlapTest.java) читает CityBuild.java как текст, поэтому не нужен Minecraft на classpath
-tasks.register('checkOverlapJava', JavaExec) {
-    dependsOn 'compileJava', 'compileTestJava'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'ru.sovietcraft.CityOverlapTest'
-}
+// Тесты мода: python3, без JDK, Gradle-плагинов и Minecraft.
+// Читают исходники и ресурсы как текст — см. tests/ и README (раздел «Тесты»).
 tasks.register('checkOverlap', Exec) {
-    // быстрый Python-тест — работает без Minecraft и без компиляции
-    commandLine 'python3', 'tests/test_city_overlap.py'
+    description = 'Все тесты проекта (python3 tests/run_all.py)'
+    group = 'verification'
+    commandLine 'python3', 'tests/run_all.py'
 }
 tasks.named('check') {
     dependsOn 'checkOverlap'
+}
+
+// То же самое одной Java-программой (без python): читает CityBuild.java как текст.
+// Требует компиляции, поэтому запускается отдельно, а не из check.
+tasks.register('checkOverlapJava', JavaExec) {
+    description = 'Тест раскладки города на Java (src/test/java/.../CityOverlapTest.java)'
+    group = 'verification'
+    dependsOn 'compileJava', 'compileTestJava'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ru.sovietcraft.CityOverlapTest'
 }
