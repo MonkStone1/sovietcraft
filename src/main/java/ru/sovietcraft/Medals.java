@@ -40,7 +40,9 @@ public final class Medals {
         SPEC("Спекулянт", "Перепродать дефицит государству.", 1),
         QUEUE("Очередник", "Получить жильё по очереди.", 1),
         UTIL("Аккуратный плательщик", "Оплатить коммуналку 30 раз.", 30),
-        TRAM("Пассажир", "Совершить 5 поездок на поезде.", 5);
+        TRAM("Пассажир", "Совершить 5 поездок на поезде.", 5),
+        EXCELLENT("Отличник", "Сдать все 44 урока реформы с первой попытки.", 44),
+        POLYGLOT("Полиглот", "Получить дипломы всех трёх факультетов.", 3);
 
         public final String title, desc;
         public final int goal;
@@ -81,6 +83,12 @@ public final class Medals {
             case QUEUE -> c.counters.getOrDefault("queue", 0);
             case UTIL -> c.counters.getOrDefault("utilities", 0);
             case TRAM -> c.counters.getOrDefault("train", 0);
+            case EXCELLENT -> {
+                int first = 0;
+                for (String id : c.lessons) if (c.attempts.getOrDefault(id, 1) == 1) first++;
+                yield first;
+            }
+            case POLYGLOT -> c.degrees.size();
         };
         return Math.max(0, v);
     }

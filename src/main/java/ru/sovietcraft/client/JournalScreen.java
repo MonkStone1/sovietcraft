@@ -444,11 +444,11 @@ public class JournalScreen extends Screen {
         }
     }
 
-    // --------------------------------------------------------------- конспекты
+    // --------------------------------------------------------------- зачётка
 
     private void notes(GuiGraphics g, int cx, int cy) {
         paper(g, NX, NY, NW, NH);
-        label(g, "КОНСПЕКТЫ", NX + 5, NY + 4);
+        label(g, "ЗАЧЁТКА", NX + 5, NY + 4);
         int visible = (NH - 18) / 13;
         int maxScroll = Math.max(0, d.notes.size() - visible);
         noteScroll = Math.max(0, Math.min(noteScroll, maxScroll));
@@ -464,7 +464,7 @@ public class JournalScreen extends Screen {
             scaled(g, clip(n.shortTitle, NW - 20, 0.9f), NX + 15, y + 1, 0.9f, n.status > 0 ? INK : GRAY_INK);
             if (hover) {
                 setTip(Component.literal(n.title).withStyle(ChatFormatting.GOLD),
-                       Component.literal(n.status == 2 ? "Этап пройден" : n.status == 1 ? "Изучается сейчас" : "Ещё не открыт")
+                       Component.literal(n.status == 2 ? "Зачёт стоит" : n.status == 1 ? "Изучается сейчас" : "Ещё не открыт")
                            .withStyle(n.status > 0 ? ChatFormatting.GREEN : ChatFormatting.RED),
                        Component.literal(n.status > 0 ? "Нажмите, чтобы прочитать" : "").withStyle(ChatFormatting.GRAY));
             }

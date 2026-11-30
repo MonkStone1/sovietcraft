@@ -153,7 +153,7 @@ public final class Persistence {
     public static void save(MinecraftServer server) {
         if (!loaded) return;
         Data d = new Data();
-        d.version = 7;
+        d.version = 8;   // v8: уроки в Career (реформа образования); v7 загружается миграцией в Careers.load
         Party.save(d);
         Housing.save(d);
         Economy.save(d);

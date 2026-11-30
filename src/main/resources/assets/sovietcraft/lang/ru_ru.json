@@ -23,5 +23,8 @@
   "entity.sovietcraft.canteen_worker": "Буфетчица",
   "subtitles.sovietcraft.paper_rustle": "Шуршание бумаги",
   "subtitles.sovietcraft.stamp_hit": "Удар печати",
-  "subtitles.sovietcraft.page_flip": "Шелест страницы"
+  "subtitles.sovietcraft.page_flip": "Шелест страницы",
+  "subtitles.sovietcraft.bell": "Школьный звонок",
+  "item.sovietcraft.cheatsheet": "Шпаргалка",
+  "entity.sovietcraft.watchman": "Вахтёр"
 }

@@ -12,6 +12,7 @@ import java.util.UUID;
 public final class Careers {
     public static final class Career {
         public int stage = 0;                 // 0..3 — школа, 4 — пройден общий курс университета
+        public String name;                   // ник игрока (для доски отличников), обновляется при входе
         public String faculty;                // факультет, на котором учится сейчас (или null)
         public List<String> degrees = new ArrayList<>();   // полученные дипломы
         public String job;
@@ -29,6 +30,12 @@ public final class Careers {
         public int postgrad;                  // 0 нет, 1 аспирантура, 2 кандидат, 3 доктор
         public int postgradStudy;             // уровень, который изучает сейчас (0 — не учится)
         public String brigade;                // название бригады или null
+
+        // --- реформа образования: уроки (v8) ---
+        public List<String> lessons = new ArrayList<>();   // id пройденных уроков (sch101-1, uni-core-2, …)
+        public Map<String, Integer> attempts = new HashMap<>();   // id урока → число попыток
+        public List<String> labs = new ArrayList<>();      // факультеты, лабораторная сдана (одноразово)
+        public List<String> diplomaWorks = new ArrayList<>();   // факультеты, дипломная работа сдана
     }
 
     private static final Map<UUID, Career> MAP = new HashMap<>();
@@ -41,6 +48,17 @@ public final class Careers {
     public static void ensureCase(ServerPlayer p) {
         Career c = get(p);
         if (c.caseNo == 0) c.caseNo = nextCase++;
+        c.name = p.getGameProfile().getName();
+    }
+
+    /** Лучшие по числу сданных уроков (для доски отличников и статистики). */
+    public static List<Career> topByLessons(int limit) {
+        return MAP.values().stream()
+            .filter(c -> c != null && c.lessons != null && !c.lessons.isEmpty())
+            .sorted(java.util.Comparator.comparingInt((Career c) -> c.lessons.size()).reversed()
+                .thenComparingInt(c -> c.caseNo))
+            .limit(Math.max(0, limit))
+            .toList();
     }
 
     static void save(Persistence.Data d) {
@@ -54,6 +72,11 @@ public final class Careers {
         for (Map.Entry<String, Career> e : d.careers.entrySet()) {
             Career c = e.getValue() == null ? new Career() : e.getValue();
             if (c.degrees == null) c.degrees = new ArrayList<>();
+            boolean freshLessons = c.lessons == null;
+            if (c.lessons == null) c.lessons = new ArrayList<>();
+            if (c.attempts == null) c.attempts = new HashMap<>();
+            if (c.labs == null) c.labs = new ArrayList<>();
+            if (c.diplomaWorks == null) c.diplomaWorks = new ArrayList<>();
             if (c.medals == null) c.medals = new ArrayList<>();
             if (c.counters == null) c.counters = new HashMap<>();
             // миграция: разряд и стаж появились в v7 (этап 3)
@@ -66,6 +89,18 @@ public final class Careers {
                 c.stage = 4;
                 if (c.faculty != null && !c.degrees.contains(c.faculty)) c.degrees.add(c.faculty);
                 c.faculty = null;
+            }
+            // миграция v7 → v8: старые этапы и дипломы засчитываем как пройденные уроки
+            if (freshLessons) {
+                List<String> migrated = new ArrayList<>();
+                for (int st = 1; st <= Math.min(c.stage, 3); st++)
+                    migrated.addAll(Exams.idsOf(Exams.schoolStageLessons(st)));
+                if (c.stage >= 4) migrated.addAll(Exams.idsOf(Exams.coreLessons()));
+                for (String d : c.degrees) {
+                    Education.Faculty f = Education.Faculty.of(d);
+                    if (f != null) migrated.addAll(Exams.idsOf(Exams.facultyLessons(f)));
+                }
+                for (String id : migrated) if (!c.lessons.contains(id)) c.lessons.add(id);
             }
             maxCase = Math.max(maxCase, c.caseNo);
             MAP.put(UUID.fromString(e.getKey()), c);

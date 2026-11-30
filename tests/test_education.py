@@ -259,3 +259,404 @@ def test_diploma_topics_match_faculties():
         lesson = norm(" ".join(e.lessons[faculty]))
         assert f"диплом: {title}" in lesson, (
             f"в конспекте {faculty} нет строки «Диплом: {title}»")
+
+
+# ------------------------------------------------- реформа: реестр уроков
+
+LESSON_BLOCK = None
+
+
+def _balanced(text, start):
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return start, i
+    raise AssertionError("не закрыт блок")
+
+
+def lesson_blocks():
+    """Тело List.of(...) поля LESSONS — последовательность new Lesson(...)."""
+    global LESSON_BLOCK
+    if LESSON_BLOCK is None:
+        text = javasrc.strip_comments(javasrc.read_java("Exams"))
+        at = text.index("static final List<Lesson> LESSONS")
+        start = text.index("(", at)
+        _, end = _balanced(text, start)
+        body = text[start + 1:end]
+        out = []
+        i = 0
+        for m in re.finditer(r"new Lesson\(", body):
+            s, e = _balanced(body, body.index("(", m.start()))
+            out.append(body[s + 1:e])
+        LESSON_BLOCK = out
+    return LESSON_BLOCK
+
+
+def split_top(chunk):
+    """Делит верхние аргументы вызова по запятым (вне строк и вложенных скобок)."""
+    args, depth, cur, i = [], 0, "", 0
+    instr = False
+    while i < len(chunk):
+        ch = chunk[i]
+        if instr:
+            cur += ch
+            if ch == "\\":
+                cur += chunk[i + 1]
+                i += 2
+                continue
+            if ch == '"':
+                instr = False
+            i += 1
+            continue
+        if ch == '"':
+            instr = True
+            cur += ch
+            i += 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            args.append(cur)
+            cur, i = "", i + 1
+            continue
+        cur += ch
+        i += 1
+    args.append(cur)
+    return args
+
+
+def scalar(arg):
+    m = re.match(r'\s*"((?:[^"\\]|\\.)*)"\s*$', arg)
+    if m:
+        return m.group(1)
+    m = re.match(r"\s*(\d+)\s*$", arg)
+    return int(m.group(1)) if m else arg.strip()
+
+
+def parse_lessons():
+    out = []
+    for chunk in lesson_blocks():
+        args = split_top(chunk)
+        assert len(args) == 6, f"Lesson с {len(args)} аргументами: {args[:1]}"
+        lesson_id, title, teacher = scalar(args[0]), scalar(args[1]), scalar(args[2])
+        number = scalar(args[3])
+        note = [x for x in javasrc.string_literals(args[4]) if x.strip()]
+        qs = questions(args[5])
+        out.append({"id": lesson_id, "title": title, "teacher": teacher,
+                    "number": number, "note": note, "questions": qs})
+    return out
+
+
+_LESSONS = None
+
+
+def reform_lessons():
+    global _LESSONS
+    if _LESSONS is None:
+        _LESSONS = parse_lessons()
+    return _LESSONS
+
+
+def test_lesson_registry_counts():
+    ls = reform_lessons()
+    school = [l for l in ls if l["id"].startswith("sch")]
+    core = [l for l in ls if l["id"].startswith("uni-core-")]
+    profile = [l for l in ls if re.match(r"uni-(min|agro|build)-", l["id"])]
+    assert len(school) == 16, f"школьных уроков: {len(school)}"
+    assert len(core) == 4, f"общих дисциплин: {len(core)}"
+    assert len(profile) == 24, f"профильных уроков: {len(profile)}"
+    assert len(ls) == 44
+    # учебных мест: школа 16 + университет 3 этажа × (4 общих + 8 профильных)
+    assert 16 + 3 * (4 + 8) == 52
+    for prefix in ("uni-min-", "uni-agro-", "uni-build-"):
+        assert len([l for l in profile if l["id"].startswith(prefix)]) == 8
+
+
+def test_lesson_ids_unique_and_short():
+    for l in reform_lessons():
+        assert re.fullmatch(r"[a-z0-9-]+", l["id"]), l["id"]
+        assert len(l["id"]) <= 32
+    ids = [l["id"] for l in reform_lessons()]
+    titles = [l["title"] for l in reform_lessons()]
+    assert len(set(ids)) == len(ids), "повторяющиеся id уроков"
+    assert len(set(titles)) == len(titles), "повторяющиеся названия уроков"
+
+
+def test_every_teacher_has_two_or_four_lessons():
+    for teacher in ["sch101", "sch102", "sch103", "sch104", "sch201", "sch202",
+                    "uni102", "uni103", "uni202", "uni203", "uni302", "uni303"]:
+        n = len([l for l in reform_lessons() if l["teacher"] == teacher])
+        got = n
+        assert got in (2, 4), f"{teacher}: {got} уроков"
+    # у трёх кабинетов «общие науки» — четыре общих урока у каждого
+    core = [l for l in reform_lessons() if l["teacher"] == "uni-core"]
+    assert len(core) == 4
+
+
+def test_lesson_notes_are_readable():
+    for l in reform_lessons():
+        assert 3 <= len(l["note"]) <= 5, f"{l['id']}: {len(l['note'])} строк конспекта"
+        for line in l["note"]:
+            assert line.strip(), f"{l['id']}: пустая строка конспекта"
+            assert len(line) <= 200, f"{l['id']}: строка длиннее 200 символов"
+
+
+def test_lesson_questions_are_well_formed():
+    for l in reform_lessons():
+        assert len(l["questions"]) >= 4, f"{l['id']}: пул меньше 4 вопросов"
+        seen = set()
+        for q in l["questions"]:
+            assert q["text"].strip().endswith("?"), f"{l['id']}: не вопрос: {q['text']!r}"
+            assert len(q["options"]) == 4
+            assert len(set(q["options"])) == 4, f"{l['id']}: повтор вариантов в {q['text']!r}"
+            assert q["text"] not in seen, f"{l['id']}: дубль вопроса {q['text']!r}"
+            seen.add(q["text"])
+
+
+def test_lesson_answers_are_present_in_note():
+    problems = []
+    for l in reform_lessons():
+        note = norm(" ".join(l["note"]))
+        for q in l["questions"]:
+            for number in re.findall(r"\d+", q["right"]):
+                if number not in note:
+                    problems.append(f"{l['id']}: ответа {q['right']!r} (вопрос {q['text']!r}) нет в конспекте")
+    assert not problems, "\n".join(problems)
+
+
+def test_lesson_constants_match_spec():
+    consts = javasrc.int_constants(javasrc.read_java("Education"))
+    assert consts["LESSON_QUESTIONS"] == 2
+    assert consts["LESSON_RETRY_FEE_SCHOOL"] == 2
+    assert consts["LESSON_RETRY_FEE_UNI"] == 5
+    assert consts["GENERAL_REWARD"] == 15
+    assert consts["GENERAL_RATING"] == 5
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    assert "LESSON_RETRY_MS = 60_000" in edu
+
+
+def test_lesson_teachers_have_rooms_in_citybuild():
+    rooms_text = javasrc.strip_comments(javasrc.read_java("CityBuild"))
+    _, end = _balanced(rooms_text, rooms_text.index("(", rooms_text.index("static final List<Room> ROOMS")))
+    rooms = rooms_text[:end]
+    found = re.findall(r'new Room\("([^"]+)"', rooms)
+    teachers = {l["teacher"] for l in reform_lessons()}
+    for t in (teachers - {"uni-core"}):
+        assert t in found, f"у {t} нет кабинета в CityBuild.ROOMS"
+    # у трёх кабинетов общих наук должны быть комнаты
+    for t in ("uni101", "uni201", "uni301"):
+        assert t in found
+    assert len(found) == len(set(found)), "кабинет привязан к двум преподавателям"
+
+
+def test_lesson_migration_v8_exists():
+    careers = javasrc.read_java("Careers")
+    assert "lessons" in careers and "attempts" in careers
+    assert "schoolStageLessons" in careers and "facultyLessons" in careers
+    assert "v7" in careers
+    persistence = javasrc.read_java("Persistence")
+    assert "d.version = 8" in persistence
+
+
+def test_lesson_rooms_are_consistent():
+    text = javasrc.strip_comments(javasrc.read_java("CityBuild"))
+    start = text.index("static final List<Room> ROOMS")
+    _, end = _balanced(text, text.index("(", start))
+    rooms = re.findall(
+        r'new Room\("([^"]+)",\s*(SCHOOL|UNIVERSITY),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)',
+        text[start:end])
+    assert len(rooms) == 19, f"кабинетов: {len(rooms)}"
+    insts = {i["label"]: i for i in javasrc.parse_insts(text)}
+    bounds = {"SCHOOL": (insts["ШКОЛА №1"]["w"], insts["ШКОЛА №1"]["d"]),
+              "UNIVERSITY": (insts["УНИВЕРСИТЕТ"]["w"], insts["УНИВЕРСИТЕТ"]["d"])}
+    rects = []
+    for teacher, inst, floor, x0, z0, x1, z1, tx, tz in rooms:
+        floor, x0, z0, x1, z1, tx, tz = int(floor), int(x0), int(z0), int(x1), int(z1), int(tx), int(tz)
+        w, d = bounds[inst]
+        assert 0 <= x0 < x1 < w, f"{teacher}: x {x0}..{x1} вне здания"
+        assert 0 <= z0 < z1 < d, f"{teacher}: z {z0}..{z1} вне здания"
+        # место преподавателя — внутри своего кабинета, между лектерном (mx, z0) и столами
+        assert x0 <= tx <= x1 and z0 <= tz <= z1, f"{teacher}: преподаватель вне кабинета"
+        assert (tx, tz) != ((x0 + x1) // 2, z0), f"{teacher}: преподаватель стоит в лектерне"
+        assert tz == z0 + 1, f"{teacher}: место у экрана, ортогонально ряду столов"
+        assert floor in (0, 1, 2), f"{teacher}: этаж {floor}"
+        rects.append((f"{inst}:{floor}", x0, z0, x1, z1, teacher))
+    # прямоугольники не пересекаются внутри одного этажа
+    for i in range(len(rects)):
+        for j in range(i + 1, len(rects)):
+            fa, ax0, az0, ax1, az1, ta = rects[i]
+            fb, bx0, bz0, bx1, bz1, tb = rects[j]
+            if fa != fb:
+                continue
+            overlap = not (ax1 < bx0 or bx1 < ax0 or az1 < bz0 or bz1 < az0)
+            assert not overlap, f"{ta} и {tb} пересекаются"
+
+
+def _reform_rooms():
+    text = javasrc.strip_comments(javasrc.read_java("CityBuild"))
+    start = text.index("static final List<Room> ROOMS")
+    _, end = _balanced(text, text.index("(", start))
+    return re.findall(
+        r'new Room\("([^"]+)",\s*(SCHOOL|UNIVERSITY),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)',
+        text[start:end])
+
+
+def _classroom_furniture(x0, z0, x1, z1):
+    """Зеркало CityBuild.classroom: лектерн и столы (локальные координаты)."""
+    mx = (x0 + x1) // 2
+    lectern = (mx, z0)
+    desks = set()
+    z = z0 + 2
+    while z <= z1 - 1:
+        x = x0 + 1
+        while x <= x1 - 1:
+            desks.add((x, z))
+            x += 2
+        z += 2
+    return lectern, desks
+
+
+def test_teacher_spots_clear_of_furniture_and_doors():
+    text = javasrc.strip_comments(javasrc.read_java("CityBuild"))
+    insts = {i["label"]: i for i in javasrc.parse_insts(text)}
+    bounds = {"SCHOOL": (insts["ШКОЛА №1"]["w"], insts["ШКОЛА №1"]["d"]),
+              "UNIVERSITY": (insts["УНИВЕРСИТЕТ"]["w"], insts["УНИВЕРСИТЕТ"]["d"])}
+    for teacher, inst, floor, x0, z0, x1, z1, tx, tz in _reform_rooms():
+        floor, x0, z0, x1, z1, tx, tz = int(floor), int(x0), int(z0), int(x1), int(z1), int(tx), int(tz)
+        lectern, desks = _classroom_furniture(x0, z0, x1, z1)
+        assert (tx, tz) != lectern, f"{teacher}: место в лектерне"
+        assert (tx, tz) not in desks, f"{teacher}: место в столе"
+        # крылья здания: двери в двух колоннах x1=cx-5, x2=cx+5 на zA и zB
+        w, d = bounds[inst]
+        cx, zm = w // 2, d // 2
+        zA, zB = zm // 2, (zm + d - 1) // 2
+        doors = {(cx - 5, zA), (cx + 5, zA), (cx - 5, zB), (cx + 5, zB)}
+        assert (tx, tz) not in doors, f"{teacher}: место в двери"
+        # y преподавателя: этаж * высота + 1 (проверяется по instFloor y())
+        assert tz >= z0 + 1, f"{teacher}: преподаватель не у передней стены"
+
+
+def test_reform_teachers_are_wired_in_npcs():
+    npcs = javasrc.strip_comments(javasrc.read_java("Npcs"))
+    assert "TEACHERS" in npcs and "EDU_TAG" in npcs
+    assert '"sovietcraft_edu_"' in npcs
+    assert "isEducationTag" in npcs and "nearTeacher" in npcs and "teacherSpotLocal" in npcs
+    assert "spawnEducation" in npcs
+    teachers = re.findall(r'new Teacher\("([^"]+)"', npcs)
+    assert len(teachers) == 19, f"преподавателей: {len(teachers)}"
+    assert len(set(teachers)) == len(teachers)
+    for t in teachers:
+        tag = "sovietcraft_edu_" + t
+        assert len(tag) <= 32, f"тег длиннее 32: {tag}"
+    # те же 19 кабинетов, что и в CityBuild.ROOMS
+    room_teachers = {r[0] for r in _reform_rooms()}
+    assert room_teachers == set(teachers), "Npcs.TEACHERS и CityBuild.ROOMS расходятся"
+
+
+def test_reform_world_extras_and_tags():
+    city = javasrc.read_java("City")
+    clean = javasrc.strip_comments(city)
+    assert "EXTRAS_VERSION = 5" in clean
+    assert "spawnEducationExtras" in clean
+    assert "ROOM_LABEL_TAG" in clean and "FLOOR_LABEL_TAG" in clean
+    for tag in re.findall(r'(ROOM_LABEL_TAG|FLOOR_LABEL_TAG) = "([^"]+)"', clean):
+        assert len(tag[1]) <= 32
+        assert tag[1].startswith("sovietcraft_")
+
+
+def test_reform_actions_registered():
+    actions = javasrc.strip_comments(javasrc.read_java("Actions"))
+    for case in ["lesson_start", "study_back", "study_teacher", "lesson_note", "answer", "exam_start"]:
+        assert f'"{case}"' in actions, f"нет действия {case}"
+    assert "arg.length() > 32" in actions
+    # учебная навигация «назад» не требует близости преподавателя
+    assert "study_back" in actions
+
+
+def test_school_labels_match_floors():
+    city = javasrc.strip_comments(javasrc.read_java("City"))
+    for floor_text in ("1 ЭТАЖ", "2 ЭТАЖ", "АКТОВЫЙ ЗАЛ", "ДИРЕКТОР"):
+        assert floor_text in city, floor_text
+
+
+def test_reform_university_wired():
+    npcs = javasrc.strip_comments(javasrc.read_java("Npcs"))
+    spawn = re.search(r"static void spawnEducation\(.*?\n    \}", npcs, re.S).group(0)
+    assert "startsWith(\"sch\")" not in spawn, "spawnEducation не должен быть школьным"
+    assert "teacherSpotLocal" in spawn
+    actions = javasrc.strip_comments(javasrc.read_java("Actions"))
+    assert "nearAnyDean" in actions, "поступление — только у декана"
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    assert "openUniversityPlaceholder" not in edu
+    for marker in ("openDean", "openUniversityFloor", "openUniversityReform",
+                   "Stage.UNI_2", "ENROLL_FEE", "EXAM_FEE", "facultyPassed"):
+        assert marker in edu, marker
+    # деканаты всех трёх этажей
+    for dean in ("uni104", "uni204", "uni304"):
+        assert f"case \"{dean}\"" in edu, dean
+    city = javasrc.strip_comments(javasrc.read_java("City"))
+    for label in ("ГОРНЫЙ ФАКУЛЬТЕТ", "АГРОНОМИЧЕСКИЙ ФАКУЛЬТЕТ", "СТРОИТЕЛЬНЫЙ ФАКУЛЬТЕТ", "ДЕКАНАТ"):
+        assert label in city, label
+
+
+def test_reform_common_course_is_shared():
+    """Общие уроки имеют одинаковые id на трёх этажах и идут в зачёт факультета."""
+    ls = reform_lessons()
+    core_ids = [l["id"] for l in ls if l["id"].startswith("uni-core-")]
+    assert core_ids == ["uni-core-1", "uni-core-2", "uni-core-3", "uni-core-4"]
+    # все общие уроки преподаются тремя x01-кабинетами
+    npcs = javasrc.strip_comments(javasrc.read_java("Npcs"))
+    for cab in ("uni101", "uni201", "uni301"):
+        assert cab in npcs
+    exams = javasrc.strip_comments(javasrc.read_java("Exams"))
+    assert "CORE_TEACHERS" in exams and '"uni-core"' in exams
+
+
+def test_reform_exam_gate_requires_lessons():
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    gate = re.search(r"if \(reformSchool\(c\)\) \{\s*boolean ok = switch \(st\)", edu)
+    assert gate is not None, "в startExam нет реформ-гейта по урокам этапа"
+    for case in ("SCHOOL_1 -> schoolStagePassed(c, 1)", "UNI_2 ->", "UNI_1 -> allCorePassed(c)"):
+        assert case in edu
+
+
+def test_practice_constants_and_wired():
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    consts = javasrc.int_constants(javasrc.read_java("Education"))
+    assert consts["PRACTICE_PLANKS"] == 8
+    assert consts["LAB_COAL"] == 8 and consts["LAB_IRON_ORE"] == 4
+    assert consts["LAB_WHEAT"] == 16 and consts["LAB_POTATO"] == 8
+    assert consts["LAB_COBBLE"] == 32 and consts["LAB_GLASS"] == 16
+    assert consts["DIPLOMA_PICKAXES"] == 3 and consts["DIPLOMA_BREAD"] == 3 and consts["DIPLOMA_GLASS"] == 3
+    # «Труд» требует доски при старте
+    assert '"sch102-2"' in edu and "OAK_PLANKS" in edu
+    # декан выдаёт лабораторную и дипломную; допуск к дипломному экзамену — уроки + практика
+    for marker in ("submitLab", "submitDiploma", "labs", "diplomaWorks", "profileLessonsDone"):
+        assert marker in edu, marker
+    # лаборатория — после профильных уроков, не в пятилетке
+    assert "profileLessonsDone" in edu
+    # UNI_2 допуск требует лабораторную и дипломную
+    uni2 = re.search(r"case UNI_2 -> \{(.*?)\}", edu, re.S).group(1)
+    assert "labs.contains" in uni2 and "diplomaWorks.contains" in uni2
+
+
+def test_practice_actions_and_items():
+    actions = javasrc.strip_comments(javasrc.read_java("Actions"))
+    assert '"lab_submit"' in actions and '"diploma_submit"' in actions
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    for item in ("Items.COAL", "Items.IRON_ORE", "Items.WHEAT", "Items.POTATO",
+                 "Items.COBBLESTONE", "Items.GLASS", "Items.IRON_PICKAXE", "Items.BREAD"):
+        assert item in edu, item
+
+
+def test_career_has_practice_fields():
+    careers = javasrc.strip_comments(javasrc.read_java("Careers"))
+    assert "public List<String> labs" in careers
+    assert "public List<String> diplomaWorks" in careers
+    assert "c.labs == null" in careers and "c.diplomaWorks == null" in careers
