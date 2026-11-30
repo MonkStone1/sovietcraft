@@ -1,35 +1,88 @@
 {
   "paper_rustle": {
-    "category": "master",
+    "category": "player",
+    "subtitle": "subtitles.sovietcraft.paper_rustle",
     "sounds": [
       {
         "name": "sovietcraft:paper_rustle",
-        "stream": false
+        "stream": false,
+        "volume": 1.0,
+        "pitch": 1.0,
+        "weight": 4
+      },
+      {
+        "name": "sovietcraft:paper_rustle2",
+        "stream": false,
+        "volume": 0.95,
+        "pitch": 1.05,
+        "weight": 3
+      },
+      {
+        "name": "sovietcraft:paper_rustle3",
+        "stream": false,
+        "volume": 0.9,
+        "pitch": 0.94,
+        "weight": 3
+      }
+    ]
+  },
+  "page_flip": {
+    "category": "player",
+    "subtitle": "subtitles.sovietcraft.page_flip",
+    "sounds": [
+      {
+        "name": "sovietcraft:page_flip",
+        "stream": false,
+        "pitch": 1.0,
+        "weight": 2
+      },
+      {
+        "name": "sovietcraft:page_flip2",
+        "stream": false,
+        "pitch": 1.04
       }
     ]
   },
   "stamp_hit": {
-    "category": "master",
+    "category": "player",
+    "subtitle": "subtitles.sovietcraft.stamp_hit",
     "sounds": [
       {
         "name": "sovietcraft:stamp_hit",
-        "stream": false
+        "stream": false,
+        "pitch": 1.0,
+        "volume": 1.0,
+        "weight": 3
+      },
+      {
+        "name": "sovietcraft:stamp_hit2",
+        "stream": false,
+        "pitch": 0.97,
+        "volume": 1.0,
+        "weight": 2
       }
     ]
   },
   "stamp": {
-    "category": "master",
+    "category": "blocks",
+    "subtitle": "subtitles.sovietcraft.stamp_hit",
     "sounds": [
       {
-        "name": "minecraft:block.anvil.land",
-        "type": "event",
-        "volume": 0.5,
-        "pitch": 1.4
+        "name": "sovietcraft:stamp_hit",
+        "stream": false,
+        "volume": 0.8,
+        "pitch": 1.06
+      },
+      {
+        "name": "sovietcraft:stamp_hit2",
+        "stream": false,
+        "volume": 0.8,
+        "pitch": 1.0
       }
     ]
   },
   "queue_call": {
-    "category": "master",
+    "category": "blocks",
     "sounds": [
       {
         "name": "minecraft:block.bell.use",
