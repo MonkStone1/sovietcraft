@@ -562,7 +562,7 @@ def test_reform_teachers_are_wired_in_npcs():
 def test_reform_world_extras_and_tags():
     city = javasrc.read_java("City")
     clean = javasrc.strip_comments(city)
-    assert "EXTRAS_VERSION = 3" in clean
+    assert "EXTRAS_VERSION = 4" in clean
     assert "spawnEducationExtras" in clean
     assert "ROOM_LABEL_TAG" in clean and "FLOOR_LABEL_TAG" in clean
     for tag in re.findall(r'(ROOM_LABEL_TAG|FLOOR_LABEL_TAG) = "([^"]+)"', clean):
@@ -583,3 +583,44 @@ def test_school_labels_match_floors():
     city = javasrc.strip_comments(javasrc.read_java("City"))
     for floor_text in ("1 ЭТАЖ", "2 ЭТАЖ", "АКТОВЫЙ ЗАЛ", "ДИРЕКТОР"):
         assert floor_text in city, floor_text
+
+
+def test_reform_university_wired():
+    npcs = javasrc.strip_comments(javasrc.read_java("Npcs"))
+    spawn = re.search(r"static void spawnEducation\(.*?\n    \}", npcs, re.S).group(0)
+    assert "startsWith(\"sch\")" not in spawn, "spawnEducation не должен быть школьным"
+    assert "teacherSpotLocal" in spawn
+    actions = javasrc.strip_comments(javasrc.read_java("Actions"))
+    assert "nearAnyDean" in actions, "поступление — только у декана"
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    assert "openUniversityPlaceholder" not in edu
+    for marker in ("openDean", "openUniversityFloor", "openUniversityReform",
+                   "Stage.UNI_2", "ENROLL_FEE", "EXAM_FEE", "facultyPassed"):
+        assert marker in edu, marker
+    # деканаты всех трёх этажей
+    for dean in ("uni104", "uni204", "uni304"):
+        assert f"case \"{dean}\"" in edu, dean
+    city = javasrc.strip_comments(javasrc.read_java("City"))
+    for label in ("ГОРНЫЙ ФАКУЛЬТЕТ", "АГРОНОМИЧЕСКИЙ ФАКУЛЬТЕТ", "СТРОИТЕЛЬНЫЙ ФАКУЛЬТЕТ", "ДЕКАНАТ"):
+        assert label in city, label
+
+
+def test_reform_common_course_is_shared():
+    """Общие уроки имеют одинаковые id на трёх этажах и идут в зачёт факультета."""
+    ls = reform_lessons()
+    core_ids = [l["id"] for l in ls if l["id"].startswith("uni-core-")]
+    assert core_ids == ["uni-core-1", "uni-core-2", "uni-core-3", "uni-core-4"]
+    # все общие уроки преподаются тремя x01-кабинетами
+    npcs = javasrc.strip_comments(javasrc.read_java("Npcs"))
+    for cab in ("uni101", "uni201", "uni301"):
+        assert cab in npcs
+    exams = javasrc.strip_comments(javasrc.read_java("Exams"))
+    assert "CORE_TEACHERS" in exams and '"uni-core"' in exams
+
+
+def test_reform_exam_gate_requires_lessons():
+    edu = javasrc.strip_comments(javasrc.read_java("Education"))
+    gate = re.search(r"if \(reformSchool\(c\)\) \{\s*boolean ok = switch \(st\)", edu)
+    assert gate is not None, "в startExam нет реформ-гейта по урокам этапа"
+    for case in ("SCHOOL_1 -> schoolStagePassed(c, 1)", "UNI_2 ->", "UNI_1 -> allCorePassed(c)"):
+        assert case in edu

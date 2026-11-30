@@ -36,8 +36,9 @@ public final class Actions {
             }
             case "study_back" -> Education.studyBack(p, arg);
             case "faculty" -> {
-                if (Npcs.near(p, Npcs.UNIVERSITY)) Education.chooseFaculty(p, arg);
-                else Party.say(p, "Вы отошли от университета.", ChatFormatting.RED);
+                boolean near = Npcs.nearAnyDean(p) || (City.isLegacy() && Npcs.near(p, Npcs.UNIVERSITY));
+                if (near) Education.chooseFaculty(p, arg);
+                else Party.say(p, "Зачисление проводит декан в своём деканате (каб. x04).", ChatFormatting.RED);
             }
             case "exam_start" -> Education.startExam(p, arg);
             case "lesson_start" -> Education.startLesson(p, arg);

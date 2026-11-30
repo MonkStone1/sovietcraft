@@ -127,6 +127,12 @@ public final class Npcs {
 
     /** Место сдачи экзамена: школа, университет или отдел кадров (курсы). */
     public static boolean nearPlace(ServerPlayer p, String place) {
+        if (!City.isLegacy()) {
+            if (place.equals("hr")) return near(p, HR);
+            String prefix = place.equals("school") ? "sch" : "uni";
+            for (Teacher t : TEACHERS) if (t.id().startsWith(prefix) && near(p, t.tag())) return true;
+            return false;
+        }
         return switch (place) {
             case "school" -> near(p, SCHOOL);
             case "hr" -> near(p, HR);
@@ -156,10 +162,9 @@ public final class Npcs {
         return InteractionResult.SUCCESS;
     }
 
-    /** Поставить преподавателей реформы по их кабинетам (дубли сносят вызывающие). Этап B: только школа. */
+    /** Поставить преподавателей реформы по их кабинетам (дубли сносят вызывающие). */
     public static void spawnEducation(ServerLevel level) {
         for (Teacher t : TEACHERS) {
-            if (!t.id().startsWith("sch")) continue;
             BlockPos local = CityBuild.teacherSpotLocal(t.id());
             if (local == null) continue;
             BlockPos w = City.local(local.getX(), local.getY(), local.getZ());

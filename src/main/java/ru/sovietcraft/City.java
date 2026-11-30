@@ -236,7 +236,7 @@ public final class City {
 
     // ------------------------------------------------ достройка существующих миров
 
-    private static final int EXTRAS_VERSION = 3;
+    private static final int EXTRAS_VERSION = 4;
     private static int extras = 0;
     private static List<Runnable> extraSteps = null;
     private static int extraStep = 0;

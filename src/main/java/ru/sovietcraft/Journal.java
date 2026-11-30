@@ -13,7 +13,7 @@ public final class Journal {
         public int progress, goal;
     }
 
-    /** Конспект: status 0 — закрыт, 1 — изучается, 2 — этап пройден. */
+    /** Конспект зачётки: status 0 — закрыт, 1 — изучается, 2 — зачёт стоит. */
     public static final class Note {
         public String title, shortTitle;
         public int status;

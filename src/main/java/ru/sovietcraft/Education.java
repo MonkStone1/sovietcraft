@@ -1020,26 +1020,113 @@ public final class Education {
     }
 
     private static void openUniversityReform(ServerPlayer p, Careers.Career c) {
-        openUniversityPlaceholder(p, c);
+        Panel pan = new Panel("УНИВЕРСИТЕТ");
+        if (c.stage < 3) {
+            pan.text("Без аттестата зрелости вас не примут. Сначала закончите школу.");
+            pan.button("В школу", "study", "school");
+            pan.close(); Ui.send(p, pan); return;
+        }
+        if (!c.degrees.isEmpty()) {
+            List<String> t = new ArrayList<>();
+            for (String d : c.degrees) t.add(facultyTitle(d));
+            pan.text("Ваши дипломы: " + String.join(", ", t) + ".");
+        }
+        int rating = Party.get(p.getUUID());
+        pan.text("Приём: аттестат зрелости и рейтинг не ниже " + REQUIRED_RATING + " (сейчас " + rating + ").",
+                 "Общий курс одинаковый на всех факультетах: сдал один раз — зачёт стоит на всех.", "");
+        if (c.postgradStudy > 0) {
+            Postgrad pg = Postgrad.ofLevel(c.postgradStudy);
+            pan.text("Вы учитесь: " + pg.title + ". Экзамен у декана: " + QUESTIONS + " вопросов, нужно верных: "
+                     + PASS_MARK + ". Попытка стоит " + feeForPost(c) + " р.", "");
+            examButton(pan, p, c, null, pg, KIND_POST);
+        } else if (c.faculty != null) {
+            Faculty f = Faculty.of(c.faculty);
+            pan.text("Вы учитесь: " + facultyTitle(c.faculty) + " · " + countPassed(c, Exams.facultyLessons(f)) + "/12.",
+                     "Диплом защищают у декана своего этажа (каб. 104, 204 или 304).", "");
+        }
+        pan.button("1 этаж · Горный · " + facultyProgress(c, 0), "study_back", "uni:1");
+        pan.button("2 этаж · Агрономический · " + facultyProgress(c, 1), "study_back", "uni:2");
+        pan.button("3 этаж · Строительный · " + facultyProgress(c, 2), "study_back", "uni:3");
+        postgradButtons(pan, p, c);
+        pan.close();
+        Ui.send(p, pan);
     }
 
-    private static void openUniversityPlaceholder(ServerPlayer p, Careers.Career c) {
-        Panel pan = new Panel("УНИВЕРСИТЕТ");
-        pan.text("Реформа образования: университет открывается после школы.",
-                 "Три факультета — по этажу каждый: Горный, Агрономический, Строительный.", "");
-        if (c.stage < 3) pan.text("Нужен аттестат зрелости (школа).");
-        else pan.text("Приём ведут деканаты на каждом этаже: каб. 104, 204, 304.");
-        pan.button("Назад", "study", "school");
+    private static String facultyProgress(Careers.Career c, int index) {
+        Faculty f = Faculty.values()[index];
+        return countPassed(c, Exams.facultyLessons(f)) + "/12";
+    }
+
+    private static void openUniversityFloor(ServerPlayer p, String arg) {
+        int floor = "2".equals(arg) ? 2 : "3".equals(arg) ? 3 : 1;
+        Faculty fac = Faculty.values()[floor - 1];
+        Careers.Career c = Careers.get(p);
+        Panel pan = new Panel("УНИВЕРСИТЕТ · " + floor + " ЭТАЖ · " + fac.shortTitle.toUpperCase(java.util.Locale.ROOT));
+        pan.progress = switch (floor) { case 1 -> "Красный цвет этажа"; case 2 -> "Зелёный цвет этажа"; default -> "Синий цвет этажа"; }
+                       + " · деканат — каб. " + floor + "04";
+        for (Npcs.Teacher t : Npcs.TEACHERS) {
+            if (!t.id().startsWith("uni" + floor)) continue;
+            if (t.id().endsWith("04")) {
+                pan.button("КАБ. " + t.cabinet() + " · Деканат · " + t.shortName(), "study_teacher", t.id());
+                continue;
+            }
+            List<Exams.Lesson> ls = Exams.lessonsOfTeacher(t.id());
+            String name = t.id().substring(3).endsWith("01") ? "Общественные науки" : t.shortName();
+            pan.button("КАБ. " + t.cabinet() + " · " + name + " · " + countPassed(c, ls) + "/" + ls.size(),
+                       "study_teacher", t.id());
+        }
+        pan.button("Назад", "study", "university");
         pan.close();
         Ui.send(p, pan);
     }
 
     private static void openDean(ServerPlayer p, Npcs.Teacher t) {
-        openUniversityPlaceholder(p, Careers.get(p));
-    }
-
-    private static void openUniversityFloor(ServerPlayer p, String arg) {
-        openUniversityPlaceholder(p, Careers.get(p));
+        Faculty f = switch (t.id()) {
+            case "uni104" -> Faculty.MINING;
+            case "uni204" -> Faculty.AGRO;
+            case "uni304" -> Faculty.BUILD;
+            default -> Faculty.BUILD;
+        };
+        Careers.Career c = Careers.get(p);
+        Panel pan = new Panel("УНИВЕРСИТЕТ · КАБ. " + t.cabinet() + " · ДЕКАН " + t.shortName().toUpperCase(java.util.Locale.ROOT));
+        if (c.stage < 3) {
+            pan.text("Без аттестата зрелости вас не примут. Сначала закончите школу.");
+        } else if (c.degrees.contains(f.name())) {
+            pan.text("Вы окончили этот факультет: диплом уже стоит у вас дома на полке.",
+                     "Два высших подряд — и тогда аспирантура (приём у любого декана).");
+        } else if (c.faculty == null) {
+            int rating = Party.get(p.getUUID());
+            if (rating < REQUIRED_RATING) {
+                pan.text("Нужна положительная характеристика: рейтинг не ниже " + REQUIRED_RATING + ". Сейчас: " + rating + ".");
+            } else {
+                boolean extra = extra(c);
+                if (extra) {
+                    pan.text("Дополнительное образование платное: поступление — " + ENROLL_FEE
+                             + " р., попытка дипломного экзамена — " + EXAM_FEE + " р.",
+                             "Общий курс повторять не нужно: зачёт уже стоит на всех факультетах.");
+                } else {
+                    pan.text("Первое высшее образование бесплатное.",
+                             "Выбор окончателен до получения диплома. Общий курс — один на все факультеты.");
+                }
+                boolean canPay = !extra || Currency.balance(p) >= ENROLL_FEE;
+                pan.button(extra ? "Поступить на «" + f.title + "» · " + ENROLL_FEE + " р." : "Поступить на «" + f.title + "»",
+                           "faculty", f.name(), canPay, canPay ? null : "Не хватает денег: поступление — " + ENROLL_FEE + " р.");
+            }
+        } else if (c.faculty.equals(f.name())) {
+            int done = countPassed(c, Exams.facultyLessons(f));
+            boolean ready = facultyPassed(c, f);
+            pan.text("Вы учитесь на «" + facultyTitle(c.faculty) + "» · " + done + "/12 уроков.",
+                     ready ? "Все уроки сданы: допускаетесь к дипломному экзамену (" + QUESTIONS
+                             + " вопросов, нужно верных: " + PASS_MARK + ")."
+                           : "Нужны все 12 уроков (4 общих + 8 профильных).");
+            examButton(pan, p, c, Stage.UNI_2, null, KIND_REGULAR);
+        } else {
+            pan.text("Вы уже учитесь на «" + facultyTitle(c.faculty) + "».",
+                     "Сначала получите диплом там — второе высшее открывается после выпуска.");
+        }
+        pan.button("Назад", "study_back", floorArg(t.id()));
+        pan.close();
+        Ui.send(p, pan);
     }
 
     private static Journal.Note groupNote(String title, String shortTitle, Careers.Career c, List<Exams.Lesson> ls) {
