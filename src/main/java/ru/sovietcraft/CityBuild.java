@@ -64,7 +64,7 @@ final class CityBuild {
     private static final BlockState AIR = s(Blocks.AIR);
     private static final BlockState GLASS = s(Blocks.GLASS);
     private static final BlockState SMOOTH_STONE = s(Blocks.SMOOTH_STONE);
-    private static final BlockState GRASS = s(Blocks.GRASS_BLOCK);
+    static final BlockState GRASS = s(Blocks.GRASS_BLOCK);
     private static final BlockState DIRT = s(Blocks.DIRT);
     private static final BlockState STONE = s(Blocks.STONE);
     private static final BlockState ROAD = s(Blocks.BLACK_CONCRETE);
@@ -148,6 +148,39 @@ final class CityBuild {
     }
     private static void put(char ch, int[] rows) { FONT.put(ch, rows); FONT.put(Character.toLowerCase(ch), rows); }
 
+
+    // ---- тестовые хелперы: координаты дворовых площадок для проверки наложений ----
+    static record YardPlacement(String name, int x, int z, int w, int d) {}
+    static java.util.List<YardPlacement> yardPlacementsForTest() {
+        return java.util.List.of(
+            new YardPlacement("sandbox", -44, 26, 5, 5),
+            new YardPlacement("sandbox", 19, 27, 5, 5),
+            new YardPlacement("dome", -33, 27, 5, 5),
+            new YardPlacement("dome", 48, 27, 5, 5),
+            new YardPlacement("dome", -19, 24, 5, 5),
+            new YardPlacement("dome", 25, 23, 5, 5),
+            new YardPlacement("arch", 34, 23, 7, 3),
+            new YardPlacement("arch", 32, 31, 7, 3),
+            new YardPlacement("arch", -24, 31, 7, 3),
+            new YardPlacement("ladder", 17, 22, 6, 3),
+            new YardPlacement("ladder", 42, 22, 6, 3),
+            new YardPlacement("ladder", -27, 23, 6, 3),
+            new YardPlacement("ladder", 40, 27, 6, 3),
+            new YardPlacement("swing", -35, 22, 4, 1),
+            new YardPlacement("swing", 34, 27, 4, 1)
+        );
+    }
+    static java.util.List<YardPlacement> townHousePlacementsForTest(int cx, int cz) {
+        // координаты домов посёлка относительно центра (cx,cz)
+        return java.util.List.of(
+            new YardPlacement("house_brick", cx + 10, cz + 7, 7, 8),
+            new YardPlacement("house_wood", cx - 16, cz + 7, 7, 8),
+            new YardPlacement("house_panel", cx + 10, cz - 6, 7, 8),
+            new YardPlacement("house_wood_old", cx - 16, cz - 6, 7, 8)
+        );
+    }
+
+    private static BlockState stair(Direction facing) {
     private static BlockState stair(Direction facing) {
         return s(Blocks.STONE_BRICK_STAIRS).setValue(StairBlock.FACING, facing);
     }
@@ -165,7 +198,7 @@ final class CityBuild {
 
     // ------------------------------------------------------------ земля
 
-    private static BlockState surface(int x, int z) {
+    static BlockState surface(int x, int z) {
         int ax = Math.abs(x), az = Math.abs(z);
         if (ax <= 10 && az <= 10) return ((x + z) & 1) == 0 ? s(Blocks.POLISHED_ANDESITE) : s(Blocks.STONE_BRICKS);
         if (az <= 2) return (z == 0 && Math.floorMod(x, 4) == 0) ? LINE : ROAD;          // главная улица
@@ -537,7 +570,7 @@ final class CityBuild {
         oakTree(c, 48, 48);
     }
 
-    private static boolean isNearBuilding(int x, int z) {
+    static boolean isNearBuilding(int x, int z) {
         for (int[] kh : KHRUSH) {
             if (x >= kh[0] - 2 && x <= kh[0] + KH_LEN + 1 && z >= kh[1] - 2 && z <= kh[1] + KH_DEPTH + 1) return true;
         }
