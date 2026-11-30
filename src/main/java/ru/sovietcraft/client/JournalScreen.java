@@ -79,6 +79,7 @@ public class JournalScreen extends Screen {
     private int noteOpen = -1;
     private int logScroll = 0;
     private int noteScroll = 0;
+    private int noteTextScroll = 0;
     private int medalPage = 0;
     private int page = 0;   // 0 — досье, 1 — доска почёта
     private List<Component> tip;
@@ -471,6 +472,20 @@ public class JournalScreen extends Screen {
         }
     }
 
+    private List<FormattedCharSequence> noteBodyLines(Journal.Note n, int maxW) {
+        List<FormattedCharSequence> out = new ArrayList<>();
+        for (int i = 0; i < n.lines.size(); i++) {
+            String line = n.lines.get(i);
+            if (line == null || line.isBlank()) {
+                out.add(FormattedCharSequence.EMPTY);
+            } else {
+                out.addAll(font.split(Component.literal(line), maxW));
+            }
+            if (i + 1 < n.lines.size()) out.add(FormattedCharSequence.EMPTY);
+        }
+        return out;
+    }
+
     private void noteOverlay(GuiGraphics g) {
         PoseStack ps = g.pose();
         ps.pushPose();
@@ -481,12 +496,27 @@ public class JournalScreen extends Screen {
         Journal.Note n = d.notes.get(noteOpen);
         scaled(g, n.title, x + 12, y + 10, 1.3f, RED_INK);
         g.fill(x + 10, y + 28, x + w - 10, y + 29, 0xFFB9A57A);
-        int yy = y + 36;
-        for (String line : n.lines) {
-            int used = wrapped(g, line, x + 14, yy, w - 28, 1f, INK, 4);
-            yy += Math.max(1, used) * 9 + 3;
+        List<FormattedCharSequence> all = noteBodyLines(n, w - 34);
+        int topY = y + 36;
+        int visibleRows = (y + h - 18 - topY) / 9;
+        int maxScroll = Math.max(0, all.size() - visibleRows);
+        noteTextScroll = Math.max(0, Math.min(noteTextScroll, maxScroll));
+        int end = Math.min(all.size(), noteTextScroll + visibleRows);
+        int yy = topY;
+        for (int i = noteTextScroll; i < end; i++) {
+            g.drawString(font, all.get(i), x + 14, yy, INK, false);
+            yy += 9;
         }
-        centered(g, "Нажмите, чтобы закрыть", x + w / 2, y + h - 12, 0.85f, GRAY_INK);
+        if (maxScroll > 0) {
+            int trackH = visibleRows * 9;
+            int barX = x + w - 12;
+            g.fill(barX, topY, barX + 3, topY + trackH, 0x337A6E5A);
+            int barH = Math.max(10, trackH * visibleRows / all.size());
+            int barY = topY + (trackH - barH) * noteTextScroll / maxScroll;
+            g.fill(barX, barY, barX + 3, barY + barH, 0xFF7A6E5A);
+        }
+        String hint = maxScroll > 0 ? "Колёсико — листать · Нажмите, чтобы закрыть" : "Нажмите, чтобы закрыть";
+        centered(g, hint, x + w / 2, y + h - 12, 0.85f, GRAY_INK);
         ps.popPose();
     }
 
@@ -841,6 +871,7 @@ public class JournalScreen extends Screen {
                 int y = NY + 16 + i * 13;
                 if (d.notes.get(idx).status > 0 && in(cx, cy, NX + 2, y - 2, NW - 4, 13)) {
                     noteOpen = idx;
+                    noteTextScroll = 0;
                     playFlip(0.5f, 1.0f);   // вытащили заметку из конспекта
                     return true;
                 }
@@ -851,6 +882,16 @@ public class JournalScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        if (noteOpen >= 0) {
+            int step = (int) Math.signum(scrollY);
+            if (step != 0) {
+                int visibleRows = (218 - 36 - 18) / 9;
+                int total = noteBodyLines(d.notes.get(noteOpen), 344 - 34).size();
+                int maxScroll = Math.max(0, total - visibleRows);
+                noteTextScroll = Math.max(0, Math.min(maxScroll, noteTextScroll - step));
+            }
+            return true;
+        }
         if (in(cx(mx), cy(my), LX, LY, LW, LH)) {
             logScroll = Math.max(0, logScroll - (int) Math.signum(scrollY));
             return true;
