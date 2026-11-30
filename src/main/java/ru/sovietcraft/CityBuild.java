@@ -6,10 +6,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import ru.sovietcraft.blocks.BenchBlock;
 import ru.sovietcraft.blocks.MailboxBlock;
 import ru.sovietcraft.blocks.RadioBlock;
@@ -63,7 +65,7 @@ final class CityBuild {
     private static final BlockState AIR = s(Blocks.AIR);
     private static final BlockState GLASS = s(Blocks.GLASS);
     private static final BlockState SMOOTH_STONE = s(Blocks.SMOOTH_STONE);
-    private static final BlockState GRASS = s(Blocks.GRASS_BLOCK);
+    static final BlockState GRASS = s(Blocks.GRASS_BLOCK);
     private static final BlockState DIRT = s(Blocks.DIRT);
     private static final BlockState STONE = s(Blocks.STONE);
     private static final BlockState ROAD = s(Blocks.BLACK_CONCRETE);
@@ -74,7 +76,110 @@ final class CityBuild {
     private static final BlockState PANEL = s(Blocks.LIGHT_GRAY_CONCRETE);
     private static final BlockState PILLAR = s(Blocks.QUARTZ_PILLAR);
     private static final BlockState RED = s(Blocks.RED_CONCRETE);
+    private static final BlockState BLUE = s(Blocks.BLUE_CONCRETE);
+    private static final BlockState LIGHT_BLUE = s(Blocks.LIGHT_BLUE_CONCRETE);
+    private static final BlockState YELLOW = s(Blocks.YELLOW_CONCRETE);
+    private static final BlockState LIME = s(Blocks.LIME_CONCRETE);
+    private static final BlockState GREEN = s(Blocks.GREEN_CONCRETE);
+    private static final BlockState ORANGE = s(Blocks.ORANGE_CONCRETE);
+    private static final BlockState BROWN = s(Blocks.BROWN_CONCRETE);
+    private static final BlockState OAK_LEAVES_B = s(Blocks.OAK_LEAVES);
+    private static final BlockState BIRCH_LEAVES_B = s(Blocks.BIRCH_LEAVES);
+    private static final BlockState IRON_BARS_B = s(Blocks.IRON_BARS);
+    private static final BlockState CHAIN_B = s(Blocks.CHAIN);
     private static final BlockState DESK = s(Blocks.SPRUCE_SLAB);
+
+    // ---------- пиксельный кириллический шрифт 3x5 для объёмных вывесок ----------
+    private static final java.util.Map<Character, int[]> FONT = new java.util.HashMap<>();
+    static {
+        // каждая буква — 5 строк, каждая строка — 3 бита (bit2=левый, bit0=правый)
+        put('А', new int[]{2,5,7,5,5});
+        put('Б', new int[]{7,4,7,5,7});
+        put('В', new int[]{6,5,6,5,6});
+        put('Г', new int[]{7,4,4,4,4});
+        put('Д', new int[]{7,5,5,5,7});
+        put('Е', new int[]{7,4,7,4,7});
+        put('Ё', new int[]{7,4,7,4,7});
+        put('Ж', new int[]{5,5,7,5,5});
+        put('З', new int[]{6,1,2,1,6});
+        put('И', new int[]{5,6,5,3,5});
+        put('Й', new int[]{5,6,5,3,5});
+        put('К', new int[]{5,5,6,5,5});
+        put('Л', new int[]{2,5,5,5,5});
+        put('М', new int[]{5,7,7,5,5});
+        put('Н', new int[]{5,5,7,5,5});
+        put('О', new int[]{2,5,5,5,2});
+        put('П', new int[]{7,5,5,5,5});
+        put('Р', new int[]{6,5,6,4,4});
+        put('С', new int[]{2,4,4,4,2});
+        put('Т', new int[]{7,2,2,2,2});
+        put('У', new int[]{5,5,2,2,2});
+        put('Ф', new int[]{2,5,7,5,2});
+        put('Х', new int[]{5,5,2,5,5});
+        put('Ц', new int[]{5,5,5,5,7});
+        put('Ч', new int[]{5,5,7,1,1});
+        put('Ш', new int[]{5,5,5,5,7});
+        put('Щ', new int[]{5,5,5,5,7});
+        put('Ъ', new int[]{6,4,6,5,6});
+        put('Ы', new int[]{5,5,6,5,6});
+        put('Ь', new int[]{4,4,6,5,6});
+        put('Э', new int[]{7,1,7,1,7});
+        put('Ю', new int[]{5,3,6,3,5});
+        put('Я', new int[]{6,5,6,5,5});
+        // цифры
+        put('0', new int[]{2,5,5,5,2});
+        put('1', new int[]{2,6,2,2,7});
+        put('2', new int[]{6,1,2,4,7});
+        put('3', new int[]{7,1,3,1,7});
+        put('4', new int[]{5,5,7,1,1});
+        put('5', new int[]{7,4,7,1,7});
+        put('6', new int[]{2,4,7,5,2});
+        put('7', new int[]{7,1,2,2,2});
+        put('8', new int[]{2,5,2,5,2});
+        put('9', new int[]{2,5,3,1,2});
+        put(' ', new int[]{0,0,0,0,0});
+        put('-', new int[]{0,0,7,0,0});
+        put('—', new int[]{0,0,7,0,0});
+        put('№', new int[]{7,5,7,5,7});
+        put('«', new int[]{2,1,1,1,2});
+        put('»', new int[]{1,2,2,2,1});
+        // латиница на всякий
+        for (char c='A'; c<='Z'; c++) if (!FONT.containsKey(c)) FONT.put(c, new int[]{7,5,7,5,5});
+        for (char c='0'; c<='9'; c++) if (!FONT.containsKey(c)) FONT.put(c, FONT.get('0'));
+    }
+    private static void put(char ch, int[] rows) { FONT.put(ch, rows); FONT.put(Character.toLowerCase(ch), rows); }
+
+
+    // ---- тестовые хелперы: координаты дворовых площадок для проверки наложений ----
+    static record YardPlacement(String name, int x, int z, int w, int d) {}
+    static java.util.List<YardPlacement> yardPlacementsForTest() {
+        return java.util.List.of(
+            new YardPlacement("sandbox", -44, 26, 5, 5),
+            new YardPlacement("sandbox", 19, 27, 5, 5),
+            new YardPlacement("dome", -33, 27, 5, 5),
+            new YardPlacement("dome", 48, 27, 5, 5),
+            new YardPlacement("dome", -19, 24, 5, 5),
+            new YardPlacement("dome", 25, 23, 5, 5),
+            new YardPlacement("arch", 34, 23, 7, 3),
+            new YardPlacement("arch", 32, 31, 7, 3),
+            new YardPlacement("arch", -24, 31, 7, 3),
+            new YardPlacement("ladder", 17, 22, 6, 3),
+            new YardPlacement("ladder", 42, 22, 6, 3),
+            new YardPlacement("ladder", -27, 23, 6, 3),
+            new YardPlacement("ladder", 40, 27, 6, 3),
+            new YardPlacement("swing", -35, 22, 4, 1),
+            new YardPlacement("swing", 34, 27, 4, 1)
+        );
+    }
+    static java.util.List<YardPlacement> townHousePlacementsForTest(int cx, int cz) {
+        // координаты домов посёлка относительно центра (cx,cz)
+        return java.util.List.of(
+            new YardPlacement("house_brick", cx + 10, cz + 7, 7, 8),
+            new YardPlacement("house_wood", cx - 16, cz + 7, 7, 8),
+            new YardPlacement("house_panel", cx + 10, cz - 6, 7, 8),
+            new YardPlacement("house_wood_old", cx - 16, cz - 6, 7, 8)
+        );
+    }
 
     private static BlockState stair(Direction facing) {
         return s(Blocks.STONE_BRICK_STAIRS).setValue(StairBlock.FACING, facing);
@@ -93,7 +198,7 @@ final class CityBuild {
 
     // ------------------------------------------------------------ земля
 
-    private static BlockState surface(int x, int z) {
+    static BlockState surface(int x, int z) {
         int ax = Math.abs(x), az = Math.abs(z);
         if (ax <= 10 && az <= 10) return ((x + z) & 1) == 0 ? s(Blocks.POLISHED_ANDESITE) : s(Blocks.STONE_BRICKS);
         if (az <= 2) return (z == 0 && Math.floorMod(x, 4) == 0) ? LINE : ROAD;          // главная улица
@@ -324,6 +429,25 @@ final class CityBuild {
         return block.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, d);
     }
 
+    /** Поставить двойную лавочку (2 блока как кровать): LEFT + RIGHT */
+    private static void placeDoubleBench(Pen c, int x, int z, Direction facing) {
+        BlockState left = ModBlocks.BENCH.defaultBlockState().setValue(BenchBlock.FACING, facing).setValue(BenchBlock.PART, BenchBlock.BenchPart.LEFT);
+        Direction toRight = BenchBlock.getNeighbourDirection(left);
+        BlockPos leftPos = c.pos(x, 1, z);
+        BlockPos rightPos = leftPos.relative(toRight);
+        c.level.setBlock(leftPos, left, 2);
+        BlockState right = left.setValue(BenchBlock.PART, BenchBlock.BenchPart.RIGHT);
+        c.level.setBlock(rightPos, right, 2);
+    }
+
+    /** Поставить двойной автомат газировки (2 блока высотой как дверь) */
+    private static void placeSodaMachine(Pen b, int x, int y, int z, Direction facing) {
+        BlockState lower = ModBlocks.SODA_MACHINE.defaultBlockState().setValue(SodaBlock.FACING, facing).setValue(SodaBlock.HALF, DoubleBlockHalf.LOWER);
+        BlockState upper = lower.setValue(SodaBlock.HALF, DoubleBlockHalf.UPPER);
+        b.set(x, y, z, lower);
+        b.level.setBlock(b.pos(x, y + 1, z), upper, 2);
+    }
+
     /** Повесить картину; если не влезает или стена занята — молча пропустить. */
     private static void hang(Pen b, int x, int y, int z, Direction facing, String name) {
         Posters.hang(b.level, b.pos(x, y, z), facing, name);
@@ -371,7 +495,7 @@ final class CityBuild {
         b.fill(2, 1, 2, 7, 1, 2, s(Blocks.OAK_PLANKS));           // стойка
         b.fill(1, 1, 1, 1, 2, 1, s(Blocks.BOOKSHELF));             // полки за стойкой
         b.fill(8, 1, 1, 8, 2, 1, s(Blocks.BOOKSHELF));
-        b.set(8, 1, 3, facing(ModBlocks.SODA_MACHINE, Direction.WEST));
+        placeSodaMachine(b, 8, 1, 3, Direction.WEST);
         for (int tx : new int[] { 3, 6 }) {
             b.set(tx, 1, 6, s(Blocks.OAK_FENCE));
             b.set(tx, 2, 6, s(Blocks.OAK_PRESSURE_PLATE));
@@ -395,23 +519,458 @@ final class CityBuild {
         c.fill(4, 1, 6, 5, 3, 6, RED);
         c.fill(4, 3, 6, 5, 3, 6, s(Blocks.BLACK_CONCRETE));
 
-        // две лавочки у каждого подъезда — во дворе, спинкой к дому
+        // две двойные лавочки у каждого подъезда — во дворе, спинкой к дому (2 блока каждая)
         for (int[] kh : KHRUSH) {
             for (int sec = 0; sec < KH_SECTIONS; sec++) {
                 int xs = kh[0] + sec * KH_PITCH;
                 int z = kh[1] + KH_DEPTH + 1;
-                c.set(xs + 5, 1, z, facing(ModBlocks.BENCH, Direction.SOUTH));
-                c.set(xs + 8, 1, z, facing(ModBlocks.BENCH, Direction.SOUTH));
+                placeDoubleBench(c, xs + 4, z, Direction.SOUTH);
+                placeDoubleBench(c, xs + 8, z, Direction.SOUTH);
             }
         }
-        // доминошные столы во дворе и лавочки у школы и университета
+        // доминошные столы во дворе и лавочки у школы и университета (двойные)
         c.set(-6, 1, 16, ModBlocks.DOMINO_TABLE.defaultBlockState());
         c.set(6, 1, 16, ModBlocks.DOMINO_TABLE.defaultBlockState());
-        c.set(-27, 1, -6, facing(ModBlocks.BENCH, Direction.SOUTH));
-        c.set(27, 1, -6, facing(ModBlocks.BENCH, Direction.SOUTH));
+        placeDoubleBench(c, -28, -6, Direction.SOUTH);
+        placeDoubleBench(c, 26, -6, Direction.SOUTH);
+        // дворовые площадки — лазалки, качели, песочницы, заросшие сорняками
+        yardPlaygrounds(c);
+        // зелень — после площадок, чтобы не перекрывать снаряды
+        cityGreenery(c);
+    }
+
+
+    // ---------------------------------------------------- зелень и дворы
+
+    /** Заполнение всех газонов деревьями, кустами и сорняками. Вызывается из decor(). */
+    private static void cityGreenery(Pen c) {
+        // детерминированный шум по координатам, чтобы перезапуск не менял картинку
+        for (int x = X0; x <= X1; x++) {
+            for (int z = Z0; z <= Z1; z++) {
+                // только газон — не дороги, не площадь, не тротуары
+                if (surface(x, z) != GRASS) continue;
+                // не ставим деревья вплотную к домам и монументу
+                if (Math.abs(x) <= 3 && Math.abs(z) <= 3) continue;
+                if (isNearBuilding(x, z)) continue;
+                int h = (x * 374761393 + z * 668265263) ^ (x * z * 951313);
+                h = h & 0x7fffffff;
+                int r = h % 100;
+                if (r == 0) {
+                    // большое дерево 1% газонов
+                    oakTree(c, x, z);
+                } else if (r == 1) {
+                    birchTree(c, x, z);
+                } else if (r == 2 || r == 3) {
+                    // куст
+                    bush(c, x, z);
+                } else if (r < 12) {
+                    // сорняк — короткая трава / цветок
+                    weed(c, x, z, h);
+                }
+            }
+        }
+        // аллея вдоль проспекта к вокзалу и вдоль главной улицы — берёзки
+        for (int z = 10; z <= 50; z += 6) {
+            if (z == 34 || z == 35 || z == 6 || z == 7) continue;
+            tryPlantTree(c, -7, z);
+            tryPlantTree(c, 7, z);
+        }
+        for (int x = -50; x <= 50; x += 6) {
+            if (x >= -12 && x <= 12) continue;
+            tryPlantTree(c, x, -7);
+            tryPlantTree(c, x, 7);
+        }
+        // отдельные крупные деревья у школ и за домами
+        oakTree(c, -40, -15);
+        oakTree(c, 40, -15);
+        birchTree(c, -45, 30);
+        birchTree(c, 45, 30);
+        oakTree(c, -48, 48);
+        oakTree(c, 48, 48);
+    }
+
+    static boolean isNearBuilding(int x, int z) {
+        for (int[] kh : KHRUSH) {
+            if (x >= kh[0] - 2 && x <= kh[0] + KH_LEN + 1 && z >= kh[1] - 2 && z <= kh[1] + KH_DEPTH + 1) return true;
+        }
+        for (Inst in : INSTITUTIONS) {
+            if (x >= in.bx - 2 && x <= in.bx + in.w + 1 && z >= in.bz - 2 && z <= in.bz + in.d + 1) return true;
+        }
+        // привокзальная площадка и дорога к ней
+        if (Math.abs(x) <= 12 && z >= 38 && z <= 52) return true;
+        if (Math.abs(x) <= 4 && z >= 8 && z <= 38) return true;
+        return false;
+    }
+
+    private static void tryPlantTree(Pen c, int x, int z) {
+        if (surface(x, z) != GRASS) return;
+        if (isNearBuilding(x, z)) return;
+        if (c.level.getBlockState(c.pos(x, 1, z)).isAir()) oakTree(c, x, z);
+    }
+
+    private static void oakTree(Pen c, int x, int z) {
+        if (!c.level.getBlockState(c.pos(x, 1, z)).isAir()) return;
+        int h = 5;
+        for (int y = 1; y <= h; y++) c.set(x, y, z, s(Blocks.OAK_LOG));
+        // крона
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = h - 1; dy <= h + 1; dy++) {
+            if (dx == 0 && dz == 0 && dy <= h) continue;
+            if (Math.abs(dx) == 2 && Math.abs(dz) == 2) continue;
+            BlockPos p = c.pos(x + dx, dy, z + dz);
+            if (c.level.getBlockState(p).isAir()) c.set(x + dx, dy, z + dz, s(Blocks.OAK_LEAVES));
+        }
+        c.set(x, h + 1, z, s(Blocks.OAK_LEAVES));
+    }
+
+    private static void birchTree(Pen c, int x, int z) {
+        if (!c.level.getBlockState(c.pos(x, 1, z)).isAir()) return;
+        int h = 5;
+        for (int y = 1; y <= h; y++) c.set(x, y, z, s(Blocks.BIRCH_LOG));
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = h - 1; dy <= h + 1; dy++) {
+            if (dx == 0 && dz == 0 && dy <= h) continue;
+            BlockPos p = c.pos(x + dx, dy, z + dz);
+            if (c.level.getBlockState(p).isAir()) c.set(x + dx, dy, z + dz, s(Blocks.BIRCH_LEAVES));
+        }
+        c.set(x, h + 2, z, s(Blocks.BIRCH_LEAVES));
+    }
+
+    private static void bush(Pen c, int x, int z) {
+        if (!c.level.getBlockState(c.pos(x, 1, z)).isAir()) return;
+        // 1-2 блока листвы как куст
+        c.set(x, 1, z, OAK_LEAVES_B);
+        int h = (x * 17 + z * 31) & 1;
+        if (h == 0 && c.level.getBlockState(c.pos(x + 1, 1, z)).isAir()) c.set(x + 1, 1, z, OAK_LEAVES_B);
+        if (h == 1 && c.level.getBlockState(c.pos(x, 1, z + 1)).isAir()) c.set(x, 1, z + 1, OAK_LEAVES_B);
+    }
+
+    private static void weed(Pen c, int x, int z, int rnd) {
+        if (!c.level.getBlockState(c.pos(x, 1, z)).isAir()) return;
+        int v = rnd % 12;
+        if (v < 6) c.set(x, 1, z, s(Blocks.SHORT_GRASS));
+        else if (v < 8) c.set(x, 1, z, s(Blocks.FERN));
+        else if (v == 8) c.set(x, 1, z, s(Blocks.POPPY));
+        else if (v == 9) c.set(x, 1, z, s(Blocks.DANDELION));
+        else if (v == 10) c.set(x, 1, z, s(Blocks.OXEYE_DAISY));
+        else {
+            c.set(x, 1, z, s(Blocks.DEAD_BUSH));
+            // иногда рядом ещё кустик сухой травы
+            if ((rnd & 1) == 0 && c.level.getBlockState(c.pos(x + 1, 1, z)).isAir()) c.set(x + 1, 1, z, s(Blocks.SHORT_GRASS));
+        }
+    }
+
+    /** Заросший сорняками участок вокруг точки. */
+    private static void weedPatch(Pen c, int ox, int oz, int rx, int rz) {
+        for (int dx = -rx; dx <= rx; dx++) for (int dz = -rz; dz <= rz; dz++) {
+            int x = ox + dx, z = oz + dz;
+            if (surface(x, z) != GRASS) continue;
+            int h = (x * 374761393 ^ z * 668265263) & 0x7fffffff;
+            if ((h % 4) == 0 && c.level.getBlockState(c.pos(x, 1, z)).isAir()) {
+                int v = (h >> 8) % 10;
+                if (v < 4) c.set(x, 1, z, s(Blocks.SHORT_GRASS));
+                else if (v < 6) c.set(x, 1, z, s(Blocks.TALL_GRASS).setValue(net.minecraft.world.level.block.TallGrassBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+                else if (v < 7) c.set(x, 1, z, OAK_LEAVES_B);
+                else if (v < 8) c.set(x, 1, z, s(Blocks.FERN));
+                else c.set(x, 1, z, s(Blocks.DEAD_BUSH));
+                // высокая трава занимает 2 блока
+                if (c.level.getBlockState(c.pos(x, 1, z)).is(s(Blocks.TALL_GRASS).getBlock()) && c.level.getBlockState(c.pos(x, 2, z)).isAir()) {
+                    c.set(x, 2, z, s(Blocks.TALL_GRASS).setValue(net.minecraft.world.level.block.TallGrassBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+                }
+            }
+        }
+    }
+
+    /** Дворовые площадки с советскими лазалками — по референсам. Проверено: без наложений на дома/дороги/ЦЕХ. */
+    private static void yardPlaygrounds(Pen c) {
+        // песочницы
+        sandbox(c, -44, 26);
+        sandbox(c, 19, 27);
+        // купола-паутинки
+        dome(c, -33, 27);
+        dome(c, 48, 27);
+        dome(c, -19, 24);
+        dome(c, 25, 23);
+        // дуговые лесенки-радуги
+        archRainbow(c, 34, 23);
+        archRainbow(c, 32, 31);
+        archRainbow(c, -24, 31);
+        // шведские стенки / рукоходы
+        ladderFrame(c, 17, 22);
+        ladderFrame(c, 42, 22);
+        ladderFrame(c, -27, 23);
+        ladderFrame(c, 40, 27);
+        // качели
+        swingSet(c, -35, 22);
+        swingSet(c, 34, 27);
+        // заросшие сорняками углы дворов
+        weedPatch(c, -48, 22, 5, 4);
+        weedPatch(c, 48, 22, 5, 4);
+        weedPatch(c, -48, 32, 5, 4);
+        weedPatch(c, 48, 32, 5, 4);
+        // кусты вдоль домов (живая изгородь)
+        for (int[] kh : KHRUSH) {
+            for (int sec = 0; sec < KH_SECTIONS; sec++) {
+                int xs = kh[0] + sec * KH_PITCH;
+                if (sec == 0) bushLine(c, kh[0] - 3, kh[1] + 1, kh[0] - 3, kh[1] + KH_DEPTH + 2);
+                if (sec == KH_SECTIONS - 1) bushLine(c, kh[0] + KH_LEN + 2, kh[1] + 1, kh[0] + KH_LEN + 2, kh[1] + KH_DEPTH + 2);
+            }
+            int zLine = kh[1] == 8 ? kh[1] - 2 : kh[1] + KH_DEPTH + 2;
+            bushLine(c, kh[0] + 2, zLine, kh[0] + KH_LEN - 3, zLine);
+        }
+        // деревья во дворе — заросший вид
+        oakTree(c, -42, 30);
+        birchTree(c, -26, 20);
+        oakTree(c, 42, 30);
+        birchTree(c, 26, 20);
+        // грибки у школы/универа
+        mushroom(c, -40, -6);
+        mushroom(c, 40, -6);
+    }
+
+    private static void bushLine(Pen c, int x1, int z1, int x2, int z2) {
+        int dx = Integer.compare(x2, x1), dz = Integer.compare(z2, z1);
+        int x = x1, z = z1;
+        while (true) {
+            if (surface(x, z) == GRASS && c.level.getBlockState(c.pos(x, 1, z)).isAir() && (x + z) % 2 == 0) {
+                c.set(x, 1, z, OAK_LEAVES_B);
+            }
+            if (x == x2 && z == z2) break;
+            if (x != x2) x += dx;
+            if (z != z2) z += dz;
+        }
+    }
+
+    // ---- конкретные снаряды
+
+    private static void sandbox(Pen c, int ox, int oz) {
+        // 5x5 песочница: песок внутри, брёвна по периметру
+        for (int dx = 0; dx < 5; dx++) for (int dz = 0; dz < 5; dz++) {
+            int x = ox + dx, z = oz + dz;
+            boolean edge = dx == 0 || dx == 4 || dz == 0 || dz == 4;
+            if (edge) {
+                // бортик из досок
+                if (c.level.getBlockState(c.pos(x, 1, z)).isAir()) c.set(x, 1, z, s(Blocks.OAK_LOG));
+            } else {
+                // внутри — песок на уровне газона
+                c.set(x, 0, z, s(Blocks.SAND));
+                // очистить над песком
+                if (c.level.getBlockState(c.pos(x, 1, z)) != s(Blocks.AIR)) c.set(x, 1, z, AIR);
+                if (c.level.getBlockState(c.pos(x, 2, z)) != s(Blocks.AIR)) c.set(x, 2, z, AIR);
+            }
+        }
+        // зонтик-грибок иногда в углу (столбик)
+        if (((ox + oz) & 1) == 0) {
+            c.set(ox + 2, 1, oz + 2, s(Blocks.OAK_FENCE));
+            c.set(ox + 2, 2, oz + 2, s(Blocks.OAK_FENCE));
+            c.set(ox + 2, 3, oz + 2, s(Blocks.RED_CONCRETE));
+        }
+    }
+
+    private static void dome(Pen c, int ox, int oz) {
+        // полусфера из железных прутьев радиусом ~2.5 блока, высотой 4
+        // основание 5x5
+        // расчистим площадку
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            for (int y = 1; y <= 4; y++) if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1 && y == 1) continue; // внутри
+        }
+        // строим каркас как сферу: точки где dist ~ 6-9
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 4; dy++) {
+            int dist = dx * dx + dz * dz + (dy - 1) * (dy - 1);
+            if (dist >= 4 && dist <= 9 && dy >= 0) {
+                // вертикальная полусфера, оставляем проёмы внизу
+                if (dy == 0 && (Math.abs(dx) == 2 || Math.abs(dz) == 2)) continue; // низ открыт для входа
+                c.set(ox + dx, dy + 1, oz + dz, IRON_BARS_B);
+            }
+        }
+        // низ — кольцо основания
+        for (int dx = -2; dx <= 2; dx++) {
+            c.set(ox + dx, 1, oz - 2, IRON_BARS_B);
+            c.set(ox + dx, 1, oz + 2, IRON_BARS_B);
+        }
+        for (int dz = -1; dz <= 1; dz++) {
+            c.set(ox - 2, 1, oz + dz, IRON_BARS_B);
+            c.set(ox + 2, 1, oz + dz, IRON_BARS_B);
+        }
+        // сорняки вокруг купола
+        weedPatch(c, ox, oz, 3, 3);
+    }
+
+    private static void archRainbow(Pen c, int ox, int oz) {
+        // радужная дуга-радуга: 7 блоков длиной, 2 рельса, перекладины
+        int len = 7;
+        int[] hs = {1, 2, 3, 4, 3, 2, 1};
+        BlockState[] cols = {RED, ORANGE, YELLOW, GREEN, LIGHT_BLUE, BLUE, RED};
+        for (int i = 0; i < len; i++) {
+            int h = hs[i];
+            BlockState col = cols[i % cols.length];
+            // две стойки
+            for (int y = 1; y <= h; y++) {
+                c.set(ox + i, y, oz, col);
+                c.set(ox + i, y, oz + 2, col);
+            }
+            // перекладина наверху
+            c.set(ox + i, h, oz + 1, IRON_BARS_B);
+        }
+        // сорняки под аркой
+        weedPatch(c, ox + 3, oz + 1, 4, 2);
+    }
+
+    private static void ladderFrame(Pen c, int ox, int oz) {
+        // шведская стенка + рукоход: две вертикальные рамы 4 блока высотой, сверху горизонтальная лесенка 6х2
+        int w = 5;
+        // передняя рама
+        for (int y = 1; y <= 4; y++) {
+            c.set(ox, y, oz, IRON_BARS_B);
+            c.set(ox, y, oz + 2, IRON_BARS_B);
+            c.set(ox + w, y, oz, IRON_BARS_B);
+            c.set(ox + w, y, oz + 2, IRON_BARS_B);
+            // перекладины шведской стенки каждые 1 блок по высоте
+            if (y <= 3) {
+                c.set(ox, y, oz + 1, IRON_BARS_B);
+                c.set(ox + w, y, oz + 1, IRON_BARS_B);
+            }
+        }
+        // верх — две боковые балки
+        for (int i = 0; i <= w; i++) {
+            c.set(ox + i, 4, oz, IRON_BARS_B);
+            c.set(ox + i, 4, oz + 2, IRON_BARS_B);
+            // поперечные перекладины рукохода
+            c.set(ox + i, 4, oz + 1, IRON_BARS_B);
+        }
+        // цепи-свесы
+        if (c.level.getBlockState(c.pos(ox + 2, 3, oz + 1)).isAir()) c.set(ox + 2, 3, oz + 1, CHAIN_B);
+        weedPatch(c, ox + 2, oz + 1, 3, 2);
+    }
+
+    private static void swingSet(Pen c, int ox, int oz) {
+        // простые качели: П-образная рама и две цепи с сиденьями
+        for (int y = 1; y <= 4; y++) {
+            c.set(ox, y, oz, s(Blocks.OAK_LOG));
+            c.set(ox + 3, y, oz, s(Blocks.OAK_LOG));
+        }
+        c.set(ox, 4, oz, s(Blocks.OAK_LOG));
+        c.set(ox + 1, 4, oz, s(Blocks.OAK_LOG));
+        c.set(ox + 2, 4, oz, s(Blocks.OAK_LOG));
+        c.set(ox + 3, 4, oz, s(Blocks.OAK_LOG));
+        // цепи
+        c.set(ox + 1, 3, oz, CHAIN_B);
+        c.set(ox + 1, 2, oz, s(Blocks.OAK_SLAB));
+        c.set(ox + 2, 3, oz, CHAIN_B);
+        c.set(ox + 2, 2, oz, s(Blocks.OAK_SLAB));
+        weedPatch(c, ox + 1, oz, 2, 2);
+    }
+
+    private static void mushroom(Pen c, int ox, int oz) {
+        // грибок-карусель: столб и шляпка
+        c.set(ox, 1, oz, s(Blocks.OAK_FENCE));
+        c.set(ox, 2, oz, s(Blocks.OAK_FENCE));
+        c.set(ox, 3, oz, s(Blocks.OAK_FENCE));
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) c.set(ox + dx, 4, oz + dz, RED);
+        c.set(ox, 5, oz, s(Blocks.LANTERN));
+    }
+
+
+
+    // ---- объёмные вывески из блоков (пиксельный шрифт 3x5, высота 5 блоков) ----
+
+    private static int textWidth(String s) {
+        int w = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char ch = Character.toUpperCase(s.charAt(i));
+            int[] rows = FONT.get(ch);
+            if (rows == null) rows = FONT.get(' ');
+            int cw = 3;
+            if (ch == 'Ш' || ch == 'Щ' || ch == 'М' || ch == 'Ж') cw = 3; // всё 3 для простоты
+            if (ch == ' ') cw = 2;
+            w += cw;
+            if (i < s.length() - 1) w += 1; // зазор
+        }
+        return w;
+    }
+
+    private static void drawBlockText(Pen pen, int startX, int baseY, int z, String text, BlockState col) {
+        int x = startX;
+        for (int i = 0; i < text.length(); i++) {
+            char ch = Character.toUpperCase(text.charAt(i));
+            if (ch == ' ') { x += 3; continue; } // пробел 2 + зазор 1 =3
+            int[] rows = FONT.get(ch);
+            if (rows == null) { x += 4; continue; }
+            int cw = 3;
+            if (ch == ' ') cw = 2;
+            // 5 строк, row0 — верх
+            for (int r = 0; r < 5; r++) {
+                int mask = rows[r];
+                int y = baseY + (4 - r);
+                for (int colIdx = 0; colIdx < cw; colIdx++) {
+                    int bit = (mask >> (cw - 1 - colIdx)) & 1;
+                    if (bit == 1) pen.set(x + colIdx, y, z, col);
+                }
+            }
+            x += cw + 1;
+        }
+    }
+
+    /** Вывеска на парапете учреждения: красные буквы на белом / белые на красном. */
+    static void instBlockLabel(Pen cityPen, Inst in, BlockState letterCol) {
+        Pen b = cityPen.at(in.bx, in.bz);
+        int top = in.floors * in.h;
+        int parapetY = top + 1; // парапет
+        int baseY = parapetY + 1; // буквы стоят на парапете
+        int z = in.d - 1; // южная стена (парапет)
+        // для 1-этажных — чуть выше, чтобы не утонуть
+        if (in.floors == 1) baseY = top + 2;
+        int tw = textWidth(in.label);
+        int startX = in.w / 2 - tw / 2;
+        // подложка под буквы — полоса контрастного цвета для читаемости (опционально)
+        // буквы
+        drawBlockText(b, startX, baseY, z, in.label, letterCol);
+        // для длинных имён — вторая строка если не влезает
+        if (tw > in.w - 2) {
+            // разбиваем пополам (для УНИВЕРСИТЕТ)
+            String label = in.label;
+            if (label.equals("УНИВЕРСИТЕТ")) {
+                // две строки: УНИВЕР / СИТЕТ
+                b.fill(0, baseY, z, in.w - 1, baseY + 4, z, letterCol.getBlock() == Blocks.RED_CONCRETE ? WHITE : RED); // очистить?
+                // первая строка уже нарисована, перерисуем двумя строками
+                // очистим предыдущее (перекроем воздухом)
+                for (int dx = 0; dx < in.w; dx++) for (int dy = 0; dy < 5; dy++) if (cityPen.level.getBlockState(cityPen.pos(in.bx + dx, baseY + dy, in.bz + z)).isSolid()) cityPen.level.setBlock(cityPen.pos(in.bx + dx, baseY + dy, in.bz + z), AIR, 2);
+                drawBlockText(b, in.w / 2 - textWidth("УНИВЕР") / 2, baseY + 3, z, "УНИВЕР", letterCol);
+                drawBlockText(b, in.w / 2 - textWidth("СИТЕТ") / 2, baseY, z, "СИТЕТ", letterCol);
+            }
+        }
+    }
+
+    /** Кумачовый транспарант над площадью: красное полотно на стойках + TextDisplay с лозунгом. */
+    static void plazaBanner(Pen c) {
+        // стойки
+        for (int y = 1; y <= 9; y++) {
+            c.set(-7, y, -10, PILLAR);
+            c.set(7, y, -10, PILLAR);
+        }
+        // полотно 15x3 из красного бетона
+        for (int x = -7; x <= 7; x++) for (int y = 10; y <= 12; y++) c.set(x, y, -10, RED);
+        for (int x = -7; x <= 7; x++) c.set(x, 13, -10, s(Blocks.GOLD_BLOCK)); // кайма
+        // TextDisplay повесим в City.spawnExtras / finish — там есть доступ к ServerLevel
+    }
+
+    /** Столб-указатель у подъезда: стойка + стрелка-табличка. */
+    static void entrancePillar(Pen cityPen, int worldX, int worldZ, int entranceIndex, BlockState post) {
+        // cityPen — центральный Pen города, worldX/worldZ — мировые? Нет, локальные
+        // локальные координаты подъезда уже переведены в cityPen.at
+        // делаем столб высотой 3 из забора/столба
+        int x = worldX - cityPen.ox;
+        int z = worldZ - cityPen.oz;
+        // стойка
+        for (int y = 1; y <= 3; y++) cityPen.set(x, y, z, post);
+        cityPen.set(x, 4, z, hangingLantern());
+        // стрелка — табличка (блок бетона с буквами или TextDisplay)
+        // для простоты — маленький козырёк из бетона
+        cityPen.set(x + 1, 2, z, s(Blocks.WHITE_CONCRETE));
+        // текст на столбе будет через TextDisplay (создаётся в City.finish)
     }
 
     static void instRoof(Pen b, Inst in) {
+
+
         int top = in.floors * in.h, w = in.w, d = in.d, cx = in.cx();
         b.fill(0, top, 0, w - 1, top, d - 1, SLAB_ROOF);
         b.fill(0, top + 1, 0, w - 1, top + 1, 0, PARAPET);

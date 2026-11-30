@@ -86,7 +86,7 @@ public final class Persistence {
         int lastReform;                // сутки последних реформ (этап 6)
         int townVersion;               // версия постройки посёлка (этап 5)
         int stationVersion;            // версия постройки вокзала
-        int trainX, trainZ;
+        int trainX, trainY, trainZ;
     }
 
     private static Path file(MinecraftServer server) {

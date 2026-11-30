@@ -2,6 +2,7 @@ package ru.sovietcraft;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -9,6 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -32,11 +35,11 @@ public final class Transport {
     public static final int STATION_Z = 40;
 
     private static final Map<UUID, Long> RETURN_AT = new HashMap<>();
-    private static final int TOWN_VERSION = 3;
-    private static final int STATION_VERSION = 3;
+    private static final int TOWN_VERSION = 4;
+    private static final int STATION_VERSION = 4;
     private static int townVersion;
     private static int stationVersion;
-    private static int trainX, trainZ;
+    private static int trainX, trainY, trainZ;
 
     private Transport() { }
 
@@ -82,7 +85,7 @@ public final class Transport {
             if (RETURN_AT.containsKey(p.getUUID())) goHome(p);   // только тем, кто уже в другом городе
             return;
         }
-        if (!Npcs.near(p, Npcs.STATION)) {
+        if (!Npcs.nearStation(p)) {
             Party.say(p, "Билеты продаёт касса вокзала: подойдите к кассиру.", ChatFormatting.RED);
             return;
         }
@@ -102,7 +105,14 @@ public final class Transport {
         if (!pay(p)) return;
         ensureTown(server);
         ServerLevel ow = server.overworld();
-        int y = ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, trainX, trainZ);
+        ow.getChunk(trainX >> 4, trainZ >> 4);
+        int y = trainY != 0 ? trainY : ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, trainX, trainZ);
+        if (y < ow.getMinBuildHeight() + 2) y = ow.getMinBuildHeight() + 2;
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int dy = 0; dy < 6; dy++) {
+            BlockPos chk = mp.set(trainX, y + dy, trainZ);
+            if (ow.getBlockState(chk).isAir() && ow.getBlockState(chk.above()).isAir()) { y = y + dy; break; }
+        }
         p.teleportTo(ow, trainX + 0.5, y, trainZ + 0.5, 0f, 0f);
         RETURN_AT.put(p.getUUID(), server.getTickCount() + TRAIN_STAY_TICKS);
         Medals.inc(p, "train");
@@ -179,7 +189,14 @@ public final class Transport {
         BlockPos plaza = City.isDone() || City.state() == City.BUILDING ? City.plazaSpawn() : ow.getSharedSpawnPos();
         int x = plaza.getX();
         int z = plaza.getZ() + STATION_Z;
+        ow.getChunk(x >> 4, z >> 4);
         int y = ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        // station may be built, find air above floor
+        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+        for (int dy = -2; dy < 4; dy++) {
+            BlockPos chk = mp.set(x, y + dy, z);
+            if (ow.getBlockState(chk).isAir() && ow.getBlockState(chk.above()).isAir()) return new BlockPos(x, y + dy, z);
+        }
         return new BlockPos(x, y, z);
     }
 
@@ -189,24 +206,34 @@ public final class Transport {
         ServerLevel ow = server.overworld();
         BlockPos plaza = City.plazaSpawn();
         int cx = plaza.getX(), cz = plaza.getZ() + STATION_Z;
-        // ground — верхний сплошной блок; пол вокзала кладётся на него, всё вровень с городом
         int ground = surfaceY(ow, cx, cz);
         BlockState floor = Blocks.STONE_BRICKS.defaultBlockState();
         BlockState road = Blocks.BLACK_CONCRETE.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
-        // ровная площадка 21×21 на уровне города
+        // ровная площадка 21×21 на уровне города (с подсыпкой и расчисткой)
         for (int dx = -10; dx <= 10; dx++) {
             for (int dz = -10; dz <= 10; dz++) {
-                for (int dy = 1; dy <= 8; dy++) ow.setBlock(m.set(cx + dx, ground + dy, cz + dz), air, 2);
-                ow.setBlock(m.set(cx + dx, ground, cz + dz), floor, 2);
+                ow.getChunk((cx + dx) >> 4, (cz + dz) >> 4);
+                int x = cx + dx, z = cz + dz;
+                for (int dy = 1; dy <= 10; dy++) ow.setBlock(m.set(x, ground + dy, z), air, 2);
+                // подсыпаем под пол если пусто
+                for (int dy = -1; dy >= -6; dy--) {
+                    BlockPos bp = m.set(x, ground + dy, z);
+                    var st = ow.getBlockState(bp);
+                    if (st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty()) {
+                        ow.setBlock(bp, dy >= -2 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2);
+                    } else break;
+                }
+                ow.setBlock(m.set(x, ground, z), floor, 2);
             }
         }
-        // дорога от площади (с севера) до северной стены вокзала — без ступеньки в один блок
+        // дорога от площади (с севера) до северной стены вокзала — без ступеньки
         for (int dz = plaza.getZ() - cz; dz <= -7; dz++) {
-            for (int dx = -2; dx <= 2; dx++) {   // шире нельзя: восточная стена ЦЕХа стоит на x = -3
-                for (int dy = 1; dy <= 3; dy++) ow.setBlock(m.set(cx + dx, ground + dy, cz + dz), air, 2);
+            for (int dx = -2; dx <= 2; dx++) {
+                ow.getChunk((cx + dx) >> 4, (cz + dz) >> 4);
+                for (int dy = 1; dy <= 4; dy++) ow.setBlock(m.set(cx + dx, ground + dy, cz + dz), air, 2);
                 ow.setBlock(m.set(cx + dx, ground, cz + dz), road, 2);
             }
         }
@@ -215,8 +242,10 @@ public final class Transport {
             Blocks.SPRUCE_SLAB.defaultBlockState(), Blocks.GLASS.defaultBlockState(), Side.NORTH);
         stationInterior(ow, cx, ground, cz);
         label(ow, cx + 0.5, ground + 5, cz + 3, "ВОКЗАЛ");
-        for (net.minecraft.world.entity.npc.Villager v : ow.getEntities(EntityType.VILLAGER,
-                x -> x.getTags().contains(Npcs.STATION))) v.discard();
+        // удалить только вокзального кассира главного города (рядом), чтобы не стирать дальний вокзал
+        for (var v : ow.getEntities(EntityType.VILLAGER, e -> e.getTags().contains(Npcs.STATION))) {
+            if (Math.abs(v.getX() - cx) < 30 && Math.abs(v.getZ() - cz) < 30) v.discard();
+        }
         Npcs.spawnAt(ow, new BlockPos(cx, ground + 1, cz), "station");
         stationVersion = STATION_VERSION;
     }
@@ -224,7 +253,7 @@ public final class Transport {
     /** Обстановка вокзала: касса, скамьи, фонари — чтобы внутри было не пусто. */
     private static void stationInterior(ServerLevel ow, int cx, int ground, int cz) {
         BlockState counter = Blocks.SPRUCE_SLAB.defaultBlockState();
-        BlockState bench = Blocks.STONE_BRICK_STAIRS.defaultBlockState();
+        BlockState bench = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
         BlockState lamp = Blocks.LANTERN.defaultBlockState();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         // касса вдоль южной стены
@@ -233,89 +262,267 @@ public final class Transport {
         for (int dx : new int[] { -5, 4 }) {
             for (int dz = -3; dz <= 0; dz++) ow.setBlock(m.set(cx + dx, ground + 1, cz + dz), bench, 2);
         }
-        // фонари у входа
+        // фонари у входа и внутри
         ow.setBlock(m.set(cx - 6, ground + 1, cz - 4), lamp, 2);
         ow.setBlock(m.set(cx + 6, ground + 1, cz - 4), lamp, 2);
+        ow.setBlock(m.set(cx - 3, ground + 1, cz), lamp, 2);
+        ow.setBlock(m.set(cx + 3, ground + 1, cz), lamp, 2);
     }
 
     /** Посёлок строится заранее, чтобы игрок не приехал в пустое поле. */
     public static void ensureTownReady(MinecraftServer server) {
-        if (townVersion == TOWN_VERSION && trainX != 0) return;
+        if (townVersion == TOWN_VERSION && trainX != 0 && trainY != 0) return;
         ensureTown(server);
     }
 
-    /** Посёлок «Другой город»: вокзал, дома, водонапорная башня, дороги. */
+    /** Посёлок «Другой город»: вокзал, дома, водонапорная башня, дороги, зелень. */
     private static void ensureTown(MinecraftServer server) {
-        if (townVersion == TOWN_VERSION && trainX != 0) return;
+        if (townVersion == TOWN_VERSION && trainX != 0 && trainY != 0) return;
         ServerLevel ow = server.overworld();
         BlockPos spawn = ow.getSharedSpawnPos();
         int cx = spawn.getX() + TRAIN_DISTANCE, cz = spawn.getZ();
-        // ground — верхний сплошной блок; постройки и дороги кладём на него ровно, без «0» и без ступенек
         int ground = surfaceY(ow, cx, cz);
         BlockState floor = Blocks.STONE_BRICKS.defaultBlockState();
         BlockState road = Blocks.GRAVEL.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState wall = Blocks.WHITE_CONCRETE.defaultBlockState();
-        BlockState roof = Blocks.SPRUCE_PLANKS.defaultBlockState();
+        BlockState roofOak = Blocks.SPRUCE_PLANKS.defaultBlockState();
         BlockState glass = Blocks.GLASS.defaultBlockState();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
 
-        for (int dx = -20; dx <= 20; dx++) {
-            for (int dz = -20; dz <= 20; dz++) {
-                for (int dy = 1; dy <= 8; dy++) ow.setBlock(m.set(cx + dx, ground + dy, cz + dz), air, 2);
-                ow.setBlock(m.set(cx + dx, ground, cz + dz), floor, 2);
+        int R = 24;
+        // плоская площадка с фундаментом
+        for (int dx = -R; dx <= R; dx++) {
+            for (int dz = -R; dz <= R; dz++) {
+                int x = cx + dx, z = cz + dz;
+                ow.getChunk(x >> 4, z >> 4);
+                // расчистить над землёй
+                for (int dy = 1; dy <= 12; dy++) ow.setBlock(m.set(x, ground + dy, z), air, 2);
+                // подсыпать под землю до твёрдого
+                for (int dy = -1; dy >= -8; dy--) {
+                    BlockPos bp = m.set(x, ground + dy, z);
+                    var st = ow.getBlockState(bp);
+                    if (st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty()) {
+                        ow.setBlock(bp, dy >= -3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2);
+                    } else break;
+                }
+                ow.setBlock(m.set(x, ground, z), floor, 2);
             }
         }
-        for (int d = -20; d <= 20; d++) {
+        // крестовые дороги из гравия
+        for (int d = -R; d <= R; d++) {
             ow.setBlock(m.set(cx + d, ground, cz), road, 2);
             ow.setBlock(m.set(cx, ground, cz + d), road, 2);
             ow.setBlock(m.set(cx + d, ground, cz + 1), road, 2);
             ow.setBlock(m.set(cx + 1, ground, cz + d), road, 2);
         }
+        // тротуар вокруг центра из гладкого камня
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                if (Math.abs(dx) == 6 || Math.abs(dz) == 6) {
+                    ow.setBlock(m.set(cx + dx, ground, cz + dz), Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+                }
+            }
+        }
 
         // вокзал севернее центра, вход с южной стены — лицом к площади посёлка
         building(ow, cx - 7, ground + 1, cz - 16, cx + 7, ground + 3, cz - 8, wall,
-            roof, glass, Side.SOUTH);
+            Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), glass, Side.SOUTH);
+        stationInterior(ow, cx, ground, cz - 12);
+        // кассир обратного рейса
+        for (var v : ow.getEntities(EntityType.VILLAGER, e -> e.getTags().contains(Npcs.TOWN_STATION))) {
+            if (Math.abs(v.getX() - cx) < 30 && Math.abs(v.getZ() - (cz - 12)) < 30) v.discard();
+        }
+        Npcs.spawnAt(ow, new BlockPos(cx, ground + 1, cz - 12), "town_station");
         label(ow, cx + 0.5, ground + 6, cz - 7, "ВОКЗАЛ «ДРУГОЙ ГОРОД»");
-        house(ow, cx + 10, ground + 1, cz + 6, wall, roof, glass, air);
-        house(ow, cx - 16, ground + 1, cz + 6, Blocks.SPRUCE_PLANKS.defaultBlockState(), roof, glass, air);
-        house(ow, cx + 10, ground + 1, cz - 6, Blocks.COBBLESTONE.defaultBlockState(), roof, glass, air);
-        for (int dy = 1; dy <= 8; dy++) ow.setBlock(m.set(cx - 12, ground + dy, cz - 12), Blocks.OAK_FENCE.defaultBlockState(), 2);
-        ow.setBlock(m.set(cx - 12, ground + 9, cz - 12), Blocks.WATER.defaultBlockState(), 2);
+
+        // красивые дома посёлка — разные типы, с крышами, окнами, трубами, огородами
+        niceHouse(ow, cx + 10, ground + 1, cz + 7, HouseType.BRICK, Direction.SOUTH);
+        niceHouse(ow, cx - 16, ground + 1, cz + 7, HouseType.WOOD, Direction.SOUTH);
+        niceHouse(ow, cx + 10, ground + 1, cz - 6, HouseType.PANEL, Direction.NORTH);
+        niceHouse(ow, cx - 16, ground + 1, cz - 6, HouseType.WOOD_OLD, Direction.NORTH);
+
+        // водонапорная башня более детальная
+        buildWaterTower(ow, cx - 12, ground + 1, cz - 12);
+
+        // фонари на площади
         for (int[] p : new int[][] { { 4, 4 }, { -4, 4 }, { 4, -4 }, { -4, -4 } }) {
             ow.setBlock(m.set(cx + p[0], ground + 1, cz + p[1]), Blocks.OAK_FENCE.defaultBlockState(), 2);
             ow.setBlock(m.set(cx + p[0], ground + 2, cz + p[1]), Blocks.LANTERN.defaultBlockState(), 2);
         }
-        label(ow, cx + 0.5, ground + 4, cz + 4, "ДРУГОЙ ГОРОД");
-        townVersion = TOWN_VERSION;
-        trainX = cx;
-        trainZ = cz;
-    }
-
-    private static void house(ServerLevel ow, int x, int y, int z, BlockState wall, BlockState roof,
-                              BlockState glass, BlockState air) {
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int dx = 0; dx < 6; dx++) {
-            for (int dz = 0; dz < 6; dz++) {
-                for (int dy = 0; dy <= 3; dy++) ow.setBlock(m.set(x + dx, y + dy, z + dz), air, 2);
-                ow.setBlock(m.set(x + dx, y - 1, z + dz), Blocks.COBBLESTONE.defaultBlockState(), 2);
-            }
-        }
-        for (int dx = 0; dx < 6; dx++) {
-            for (int dz = 0; dz < 6; dz++) {
-                boolean edge = dx == 0 || dx == 5 || dz == 0 || dz == 5;
-                if (!edge) continue;
-                for (int dy = 0; dy <= 2; dy++) {
-                    BlockState st = wall;
-                    if (dy == 1 && ((dx == 2 && dz == 0) || (dx == 3 && dz == 0))) st = air;
-                    else if (dy == 1 && (dx == 0 || dx == 5) && (dz == 2 || dz == 3)) st = glass;
-                    ow.setBlock(m.set(x + dx, y + dy, z + dz), st, 2);
+        // деревья и зелень вокруг посёлка
+        for (int dx = -R; dx <= R; dx++) {
+            for (int dz = -R; dz <= R; dz++) {
+                if (Math.abs(dx) < 10 && Math.abs(dz) < 10) continue;
+                int x = cx + dx, z = cz + dz;
+                if ((x + z) % 7 == 0 && ow.getBlockState(m.set(x, ground + 1, z)).isAir()) {
+                    // куст
+                    if ((x * 31 + z * 17) % 11 == 0) {
+                        ow.setBlock(m.set(x, ground + 1, z), Blocks.OAK_LEAVES.defaultBlockState(), 2);
+                    } else if ((x * 13 + z * 29) % 13 == 0) {
+                        ow.setBlock(m.set(x, ground + 1, z), Blocks.SHORT_GRASS.defaultBlockState(), 2);
+                    }
+                }
+                // деревья по углам
+                if ((dx == -18 && dz == 18) || (dx == 18 && dz == -18)) {
+                    smallTree(ow, x, ground + 1, z);
                 }
             }
         }
-        for (int dx = -1; dx <= 6; dx++)
-            for (int dz = -1; dz <= 6; dz++)
-                ow.setBlock(m.set(x + dx, y + 3, z + dz), roof, 2);
+        // отдельные деревья
+        smallTree(ow, cx + 15, ground + 1, cz + 15);
+        smallTree(ow, cx - 15, ground + 1, cz - 15);
+        smallTree(ow, cx - 15, ground + 1, cz + 15);
+
+        label(ow, cx + 0.5, ground + 4, cz + 4, "ДРУГОЙ ГОРОД");
+        townVersion = TOWN_VERSION;
+        trainX = cx;
+        trainY = ground + 1;
+        trainZ = cz;
+    }
+
+    // ------- красивые дома посёлка
+
+    private enum HouseType { BRICK, WOOD, PANEL, WOOD_OLD }
+
+    private static void niceHouse(ServerLevel ow, int x, int y, int z, HouseType type, Direction facing) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState wall, log, roof, window;
+        switch (type) {
+            case BRICK -> {
+                wall = Blocks.BRICKS.defaultBlockState();
+                log = Blocks.BRICKS.defaultBlockState();
+                roof = Blocks.RED_CONCRETE.defaultBlockState();
+                window = Blocks.GLASS.defaultBlockState();
+            }
+            case WOOD -> {
+                wall = Blocks.SPRUCE_PLANKS.defaultBlockState();
+                log = Blocks.SPRUCE_LOG.defaultBlockState();
+                roof = Blocks.SPRUCE_SLAB.defaultBlockState();
+                window = Blocks.GLASS_PANE.defaultBlockState();
+            }
+            case PANEL -> {
+                wall = Blocks.WHITE_CONCRETE.defaultBlockState();
+                log = Blocks.SMOOTH_QUARTZ.defaultBlockState();
+                roof = Blocks.GRAY_CONCRETE.defaultBlockState();
+                window = Blocks.GLASS.defaultBlockState();
+            }
+            default -> { // WOOD_OLD
+                wall = Blocks.OAK_PLANKS.defaultBlockState();
+                log = Blocks.OAK_LOG.defaultBlockState();
+                roof = Blocks.BROWN_CONCRETE.defaultBlockState();
+                window = Blocks.GLASS_PANE.defaultBlockState();
+            }
+        }
+        int w = 7, d = 8;
+        // площадка под дом — щебень/земля
+        for (int dx = -1; dx <= w; dx++) for (int dz = -1; dz <= d; dz++) {
+            ow.setBlock(m.set(x + dx, y - 1, z + dz), Blocks.COBBLESTONE.defaultBlockState(), 2);
+        }
+        // расчистить
+        for (int dx = 0; dx < w; dx++) for (int dz = 0; dz < d; dz++) for (int dy = 0; dy <= 5; dy++) ow.setBlock(m.set(x + dx, y + dy, z + dz), air, 2);
+        // стены
+        for (int dx = 0; dx < w; dx++) for (int dz = 0; dz < d; dz++) {
+            boolean edge = dx == 0 || dx == w - 1 || dz == 0 || dz == d - 1;
+            if (!edge) continue;
+            for (int dy = 0; dy <= 2; dy++) {
+                BlockState st = wall;
+                // углы — брёвна
+                if ((dx == 0 || dx == w - 1) && (dz == 0 || dz == d - 1)) st = log;
+                // дверь
+                if (dy <= 1 && dx == w / 2 && ((facing == Direction.SOUTH && dz == d - 1) || (facing == Direction.NORTH && dz == 0))) st = air;
+                // окна
+                else if (dy == 1 && edge) {
+                    boolean isLongSide = dz == 0 || dz == d - 1;
+                    boolean isShortSide = dx == 0 || dx == w - 1;
+                    if (isLongSide && (dx == 2 || dx == 4)) st = window;
+                    if (isShortSide && dz == 3) st = window;
+                }
+                ow.setBlock(m.set(x + dx, y + dy, z + dz), st, 2);
+            }
+        }
+        // дверь — настоящий блок двери
+        int doorX = x + w / 2;
+        int doorZ = facing == Direction.SOUTH ? z + d - 1 : z;
+        ow.setBlock(m.set(doorX, y, doorZ), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, facing == Direction.SOUTH ? Direction.NORTH : Direction.SOUTH), 2);
+        ow.setBlock(m.set(doorX, y + 1, doorZ), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, facing == Direction.SOUTH ? Direction.NORTH : Direction.SOUTH).setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+        // пол внутри — доски
+        for (int dx = 1; dx < w - 1; dx++) for (int dz = 1; dz < d - 1; dz++) ow.setBlock(m.set(x + dx, y - 1, z + dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+        // крыша — двухскатная из ступеней
+        for (int dz = -1; dz <= d; dz++) {
+            ow.setBlock(m.set(x - 1, y + 3, z + dz), roof, 2);
+            ow.setBlock(m.set(x + w, y + 3, z + dz), roof, 2);
+        }
+        for (int dx = 0; dx < w; dx++) {
+            ow.setBlock(m.set(x + dx, y + 3, z - 1), roof, 2);
+            ow.setBlock(m.set(x + dx, y + 3, z + d), roof, 2);
+        }
+        // конёк
+        for (int dz = 0; dz < d; dz++) ow.setBlock(m.set(x + w / 2, y + 5, z + dz), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
+        BlockState stairN = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+        BlockState stairS = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+        for (int dz = 0; dz < d; dz++) {
+            ow.setBlock(m.set(x + 1, y + 4, z + dz), stairS, 2);
+            ow.setBlock(m.set(x + w - 2, y + 4, z + dz), stairN, 2);
+        }
+        for (int dz = 0; dz < d; dz++) {
+            ow.setBlock(m.set(x + 2, y + 5, z + dz), Blocks.SPRUCE_SLAB.defaultBlockState(), 2);
+        }
+        // труба
+        ow.setBlock(m.set(x + w - 2, y + 3, z + 1), Blocks.BRICKS.defaultBlockState(), 2);
+        ow.setBlock(m.set(x + w - 2, y + 4, z + 1), Blocks.BRICKS.defaultBlockState(), 2);
+        ow.setBlock(m.set(x + w - 2, y + 5, z + 1), Blocks.BRICKS.defaultBlockState(), 2);
+        ow.setBlock(m.set(x + w - 2, y + 6, z + 1), Blocks.CAMPFIRE.defaultBlockState(), 2);
+        // крыльцо
+        BlockState porch = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, facing == Direction.SOUTH ? Direction.NORTH : Direction.SOUTH);
+        int px = x + w / 2, pz = facing == Direction.SOUTH ? z + d : z - 1;
+        ow.setBlock(m.set(px, y, pz), porch, 2);
+        // забор/огород рядом
+        BlockState fence = Blocks.OAK_FENCE.defaultBlockState();
+        for (int dx2 = -2; dx2 <= w + 1; dx2++) {
+            if (dx2 == w/2) continue;
+            ow.setBlock(m.set(x + dx2, y, z + d + 2), fence, 2);
+        }
+        // грядки
+        for (int dx2 = 1; dx2 <= 2; dx2++) for (int dz2 = 1; dz2 <= 2; dz2++) {
+            ow.setBlock(m.set(x + dx2, y, z + d + 1), Blocks.FARMLAND.defaultBlockState(), 2);
+            ow.setBlock(m.set(x + dx2, y + 1, z + d + 1), Blocks.WHEAT.defaultBlockState(), 2);
+        }
+        // фонарь у входа
+        ow.setBlock(m.set(x + w / 2 + 1, y, z + (facing == Direction.SOUTH ? d : -1)), Blocks.OAK_FENCE.defaultBlockState(), 2);
+        ow.setBlock(m.set(x + w / 2 + 1, y + 1, z + (facing == Direction.SOUTH ? d : -1)), Blocks.LANTERN.defaultBlockState(), 2);
+    }
+
+    private static void buildWaterTower(ServerLevel ow, int x, int y, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        // ножки
+        for (int dx = 0; dx <= 2; dx++) for (int dz = 0; dz <= 2; dz++) {
+            if (dx == 1 && dz == 1) continue;
+            for (int dy = 0; dy <= 7; dy++) ow.setBlock(m.set(x + dx, y + dy, z + dz), Blocks.BRICKS.defaultBlockState(), 2);
+        }
+        for (int dx = 0; dx <= 2; dx++) for (int dz = 0; dz <= 2; dz++) ow.setBlock(m.set(x + dx, y + 8, z + dz), Blocks.BRICKS.defaultBlockState(), 2);
+        // бак
+        for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 3; dz++) for (int dy = 9; dy <= 10; dy++) {
+            boolean edge = dx == -1 || dx == 3 || dz == -1 || dz == 3;
+            ow.setBlock(m.set(x + dx, y + dy, z + dz), edge ? Blocks.IRON_BLOCK.defaultBlockState() : Blocks.WATER.defaultBlockState(), 2);
+        }
+        for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 3; dz++) ow.setBlock(m.set(x + dx, y + 11, z + dz), Blocks.IRON_BLOCK.defaultBlockState(), 2);
+        // лестница
+        for (int dy = 0; dy <= 9; dy++) ow.setBlock(m.set(x + 3, y, z + 1), Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.WEST), 2);
+    }
+
+    private static void smallTree(ServerLevel ow, int x, int y, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        // ствол 4
+        for (int dy = 0; dy < 4; dy++) ow.setBlock(m.set(x, y + dy, z), Blocks.OAK_LOG.defaultBlockState(), 2);
+        // листва
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 3; dy <= 5; dy++) {
+            if (Math.abs(dx) == 2 && Math.abs(dz) == 2 && dy > 3) continue;
+            if (dx == 0 && dz == 0 && dy < 5) continue;
+            BlockPos p = m.set(x + dx, y + dy, z + dz);
+            if (ow.getBlockState(p).isAir()) ow.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState(), 2);
+        }
     }
 
     /** Сторона здания, на которой делается вход. */
@@ -371,16 +578,32 @@ public final class Transport {
     }
 
     private static void label(ServerLevel ow, double x, double y, double z, String text) {
-        ArmorStand st = EntityType.ARMOR_STAND.create(ow);
-        if (st == null) return;
-        st.moveTo(x, y, z, 0f, 0f);
-        st.setInvisible(true);
-        st.setNoGravity(true);
-        st.setInvulnerable(true);
-        st.setCustomName(Component.literal(text).withStyle(ChatFormatting.GOLD));
-        st.setCustomNameVisible(true);
-        st.addTag(City.LABEL_TAG);
-        ow.addFreshEntity(st);
+        // используем TextDisplay с фоном, чтобы не просвечивать сквозь стены
+        try {
+            var disp = EntityType.TEXT_DISPLAY.create(ow);
+            if (disp == null) return;
+            disp.moveTo(x, y, z, 0f, 0f);
+            disp.setText(Component.literal(text).withStyle(ChatFormatting.GOLD));
+            disp.setBillboardConstraints(net.minecraft.world.entity.Display.BillboardConstraints.CENTER);
+            disp.setBackgroundColor(0x88000000);
+            disp.setLineWidth(200);
+            disp.setSeeThrough(false);
+            disp.setShadow(false);
+            disp.addTag(City.LABEL_TAG);
+            disp.setInvulnerable(true);
+            ow.addFreshEntity(disp);
+        } catch (Exception e) {
+            ArmorStand st = EntityType.ARMOR_STAND.create(ow);
+            if (st == null) return;
+            st.moveTo(x, y, z, 0f, 0f);
+            st.setInvisible(true);
+            st.setNoGravity(true);
+            st.setInvulnerable(true);
+            st.setCustomName(Component.literal(text).withStyle(ChatFormatting.GOLD));
+            st.setCustomNameVisible(true);
+            st.addTag(City.LABEL_TAG);
+            ow.addFreshEntity(st);
+        }
     }
 
     /** Строки для личного дела. */
@@ -399,6 +622,7 @@ public final class Transport {
         d.townVersion = townVersion;
         d.stationVersion = stationVersion;
         d.trainX = trainX;
+        d.trainY = trainY;
         d.trainZ = trainZ;
     }
 
@@ -406,6 +630,7 @@ public final class Transport {
         townVersion = d.townVersion;
         stationVersion = d.stationVersion;
         trainX = d.trainX;
+        trainY = d.trainY;
         trainZ = d.trainZ;
     }
 }
