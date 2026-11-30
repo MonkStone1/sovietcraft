@@ -34,12 +34,12 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
-// Тесты мода: python3, без JDK, Gradle-плагинов и Minecraft.
+// Тесты мода: python, без JDK, Gradle-плагинов и Minecraft.
 // Читают исходники и ресурсы как текст — см. tests/ и README (раздел «Тесты»).
 tasks.register('checkOverlap', Exec) {
-    description = 'Все тесты проекта (python3 tests/run_all.py)'
+    description = 'Все тесты проекта (python tests/run_all.py)'
     group = 'verification'
-    commandLine 'python3', 'tests/run_all.py'
+    commandLine 'python', 'tests/run_all.py'
 }
 tasks.named('check') {
     dependsOn 'checkOverlap'
