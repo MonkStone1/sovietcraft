@@ -55,7 +55,6 @@ public final class HonorRoll {
             disp.moveTo(at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, 0f, 0f);
             disp.setText(text);
             disp.setBillboardConstraints(Display.BillboardConstraints.FIXED);
-            disp.setScale(new org.joml.Vector3f(0.8f, 0.8f, 0.8f));
             disp.setBackgroundColor(0xCC1E3A24);
             disp.setLineWidth(160);
             disp.addTag(TAG);
@@ -105,7 +104,6 @@ public final class HonorRoll {
         first.setBackgroundColor(0xCC1E3A24);
         // самолечение старых миров: фиксируем ориентацию и масштаб существующей доски
         first.setBillboardConstraints(Display.BillboardConstraints.FIXED);
-        first.setScale(new org.joml.Vector3f(0.8f, 0.8f, 0.8f));
         return true;
     }
 }
