@@ -20,6 +20,8 @@ public final class ModEntities {
     public static final EntityType<SovietNpc> INSPECTOR = register("inspector");
     /** Буфетчица в столовой. */
     public static final EntityType<SovietNpc> CANTEEN_WORKER = register("canteen_worker");
+    /** Вахтёр у входа в школу. */
+    public static final EntityType<SovietNpc> WATCHMAN = register("watchman");
     /** Невидимая сидушка для лавочки. */
     public static final EntityType<Seat> SEAT = registerSeat();
 
@@ -48,6 +50,7 @@ public final class ModEntities {
     public static void registerAttributes() {
         FabricDefaultAttributeRegistry.register(INSPECTOR, SovietNpc.createAttributes());
         FabricDefaultAttributeRegistry.register(CANTEEN_WORKER, SovietNpc.createAttributes());
+        FabricDefaultAttributeRegistry.register(WATCHMAN, SovietNpc.createAttributes());
     }
 
     /** Служебный моб: бессмертный, без ИИ и гравитации, всегда «персистится». */

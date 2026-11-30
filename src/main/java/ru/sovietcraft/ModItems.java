@@ -11,7 +11,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 
-/** Предметы мода: талоны, рубли, медаль, виза, джинсы, пропуск, еда, картина. */
+/** Предметы мода: талоны, рубли, медаль, виза, джинсы, пропуск, еда, картина, шпаргалка. */
 public final class ModItems {
     public static final Item TALON = register("talon", new Item(new Item.Properties().stacksTo(64)));
     /** Промтоварный талон: инструменты, уголь, дефицит в промтоварном магазине. */
@@ -37,6 +37,8 @@ public final class ModItems {
 
     /** Советская картина: ПКМ по стене — повесить, присесть + ПКМ — выбрать следующую. */
     public static final Item PAINTING = register("soviet_painting", new Posters.PaintingItem(new Item.Properties().stacksTo(16)));
+    /** Шпаргалка: один верный ответ на один вопрос. Продаёт вахтёр (5 р.), находка рискованная. */
+    public static final Item CHEATSHEET = register("cheatsheet", new Item(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
 
     private static Item register(String name, Item item) {
         return Registry.register(BuiltInRegistries.ITEM,
@@ -46,7 +48,7 @@ public final class ModItems {
     public static void init() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(e -> {
             e.accept(RUBLE); e.accept(TALON); e.accept(TALON_GOODS); e.accept(TALON_TRANSPORT);
-            e.accept(MEDAL); e.accept(VISA);
+            e.accept(MEDAL); e.accept(VISA); e.accept(CHEATSHEET);
             e.accept(JEANS); e.accept(NETHER_PASS);
         });
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(e -> {

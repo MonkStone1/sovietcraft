@@ -41,6 +41,7 @@ public class SovietCraftClient implements ClientModInitializer {
 
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntities.INSPECTOR, NpcRenderer::new);
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntities.CANTEEN_WORKER, NpcRenderer::new);
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntities.WATCHMAN, NpcRenderer::new);
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(ModEntities.SEAT, SeatRenderer::new);
 
         HudRenderCallback.EVENT.register((graphics, tickCounter) -> HudOverlay.render(graphics));

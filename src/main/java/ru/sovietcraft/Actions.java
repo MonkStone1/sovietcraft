@@ -13,15 +13,40 @@ public final class Actions {
         switch (action) {
             case "journal" -> Ui.journal(p);
             case "study" -> {
-                if (!arg.equals("school") && !arg.equals("university")) return;
-                if (Npcs.nearInstitution(p, arg)) Education.open(p, arg);
-                else Party.say(p, "Вы отошли от учебного заведения.", ChatFormatting.RED);
+                if (arg.equals("school") || arg.equals("university")) {
+                    if (Npcs.nearInstitution(p, arg)) Education.open(p, arg);
+                    else Party.say(p, "Вы отошли от учебного заведения.", ChatFormatting.RED);
+                    return;
+                }
+                Npcs.Teacher t = Npcs.teacher(arg);
+                if (t == null) return;
+                if (Npcs.nearTeacher(p, arg)) Education.openTeacher(p, arg);
+                else Party.say(p, "Вы отошли от преподавателя.", ChatFormatting.RED);
             }
+            case "study_teacher" -> {
+                Npcs.Teacher t = Npcs.teacher(arg);
+                if (t == null) return;
+                Education.openTeacher(p, arg);
+            }
+            case "lesson_note" -> {
+                Npcs.Teacher t = Npcs.teacher(arg);
+                if (t == null) return;
+                if (Npcs.nearTeacher(p, arg)) Education.openLessonNote(p, arg);
+                else Party.say(p, "Вы отошли от преподавателя.", ChatFormatting.RED);
+            }
+            case "study_back" -> Education.studyBack(p, arg);
+            case "lab_submit" -> Education.submitLab(p, arg);
+            case "diploma_submit" -> Education.submitDiploma(p, arg);
             case "faculty" -> {
-                if (Npcs.near(p, Npcs.UNIVERSITY)) Education.chooseFaculty(p, arg);
-                else Party.say(p, "Вы отошли от университета.", ChatFormatting.RED);
+                boolean near = Npcs.nearAnyDean(p) || (City.isLegacy() && Npcs.near(p, Npcs.UNIVERSITY));
+                if (near) Education.chooseFaculty(p, arg);
+                else Party.say(p, "Зачисление проводит декан в своём деканате (каб. x04).", ChatFormatting.RED);
             }
             case "exam_start" -> Education.startExam(p, arg);
+            case "lesson_start" -> Education.startLesson(p, arg);
+            case "cheat_buy" -> Watchman.buyCheatSheet(p);
+            case "cheat" -> Education.cheat(p);
+            case "neighbor" -> Education.neighborHint(p);
             case "answer" -> Education.answer(p, arg);
             case "hr" -> {
                 if (Npcs.near(p, Npcs.HR)) Jobs.openHr(p);
