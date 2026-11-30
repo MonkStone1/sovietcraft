@@ -148,7 +148,7 @@ final class CityBuild {
 
     // ---- тестовые хелперы: координаты дворовых площадок для проверки наложений ----
     static record YardPlacement(String name, int x, int z, int w, int d) {}
-    @SuppressWarnings("unused") // вычитывается тестами tests/test_city_geometry.py и CityOverlapTest.java
+    // Границы используются и тестами, и защитой площадок от озеленения.
     static java.util.List<YardPlacement> yardPlacementsForTest() {
         return java.util.List.of(
             new YardPlacement("sandbox", -44, 26, 5, 5),
@@ -549,7 +549,8 @@ final class CityBuild {
                 if (surface(x, z) != GRASS) continue;
                 // не ставим деревья вплотную к домам и монументу
                 if (Math.abs(x) <= 3 && Math.abs(z) <= 3) continue;
-                if (isNearBuilding(x, z)) continue;
+                if (isNearBuilding(x, z) || isNearPlayground(x, z)
+                    || (Math.abs(x - 31) <= 1 && Math.abs(z - 22) <= 1)) continue;
                 int h = (x * 374761393 + z * 668265263) ^ (x * z * 951313);
                 h = h & 0x7fffffff;
                 int r = h % 100;
@@ -594,6 +595,8 @@ final class CityBuild {
         for (Inst in : INSTITUTIONS) {
             if (x >= in.bx - 2 && x <= in.bx + in.w + 1 && z >= in.bz - 2 && z <= in.bz + in.d + 1) return true;
         }
+        if (x >= CANTEEN.bx - 2 && x <= CANTEEN.bx + CANTEEN.w + 1
+            && z >= CANTEEN.bz - 2 && z <= CANTEEN.bz + CANTEEN.d + 1) return true;
         // привокзальная площадка и дорога к ней, главная улица
         return Math.abs(x) <= 12 && z >= 38 && z <= 52
             || (Math.abs(x) <= 4 && z >= 8 && z <= 38);
@@ -605,7 +608,16 @@ final class CityBuild {
         if (c.level.getBlockState(c.pos(x, 1, z)).isAir()) oakTree(c, x, z);
     }
 
+    private static boolean isNearPlayground(int x, int z) {
+        for (YardPlacement p : yardPlacementsForTest()) {
+            if (x >= p.x() - 2 && x < p.x() + p.w() + 2
+                && z >= p.z() - 2 && z < p.z() + p.d() + 2) return true;
+        }
+        return false;
+    }
+
     private static void oakTree(Pen c, int x, int z) {
+        if (isNearBuilding(x, z) || isNearPlayground(x, z)) return;
         if (!c.level.getBlockState(c.pos(x, 1, z)).isAir()) return;
         int h = 5;
         for (int y = 1; y <= h; y++) c.set(x, y, z, s(Blocks.OAK_LOG));
@@ -620,6 +632,7 @@ final class CityBuild {
     }
 
     private static void birchTree(Pen c, int x, int z) {
+        if (isNearBuilding(x, z) || isNearPlayground(x, z)) return;
         if (!c.level.getBlockState(c.pos(x, 1, z)).isAir()) return;
         int h = 5;
         for (int y = 1; y <= h; y++) c.set(x, y, z, s(Blocks.BIRCH_LOG));
@@ -664,7 +677,7 @@ final class CityBuild {
             if ((h % 4) == 0 && c.level.getBlockState(c.pos(x, 1, z)).isAir()) {
                 int v = (h >> 8) % 10;
                 if (v < 4) c.set(x, 1, z, s(Blocks.SHORT_GRASS));
-                else if (v < 6) c.set(x, 1, z, s(Blocks.TALL_GRASS).setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));
+                else if (v < 6 && c.level.getBlockState(c.pos(x, 2, z)).isAir()) c.set(x, 1, z, s(Blocks.TALL_GRASS).setValue(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));
                 else if (v < 7) c.set(x, 1, z, OAK_LEAVES_B);
                 else if (v < 8) c.set(x, 1, z, s(Blocks.FERN));
                 else c.set(x, 1, z, s(Blocks.DEAD_BUSH));
@@ -762,6 +775,9 @@ final class CityBuild {
     }
 
     private static void dome(Pen c, int ox, int oz) {
+        // Входные координаты — северо-западный угол площадки, как и у остальных построек.
+        ox += 2;
+        oz += 2;
         // полусфера из железных прутьев радиусом ~2.5 блока, высотой 4
         // основание 5x5
         // строим каркас как сферу: точки где dist ~ 6-9
@@ -905,27 +921,15 @@ final class CityBuild {
         int z = in.d - 1; // южная стена (парапет)
         // для 1-этажных — чуть выше, чтобы не утонуть
         if (in.floors == 1) baseY = top + 2;
-        int tw = textWidth(in.label);
-        int startX = in.w / 2 - tw / 2;
-        // подложка под буквы — полоса контрастного цвета для читаемости (опционально)
-        // буквы
-        drawBlockText(b, startX, baseY, z, in.label, letterCol);
-        // для длинных имён — вторая строка если не влезает
-        if (tw > in.w - 2) {
-            // разбиваем пополам (для УНИВЕРСИТЕТ)
-            String label = in.label;
-            if (label.equals("УНИВЕРСИТЕТ")) {
-                // две строки: УНИВЕР / СИТЕТ
-                b.fill(0, baseY, z, in.w - 1, baseY + 4, z, letterCol.getBlock() == Blocks.RED_CONCRETE ? WHITE : RED); // очистить?
-                // первая строка уже нарисована, перерисуем двумя строками
-                // очистим предыдущее (перекроем воздухом)
-                for (int dx = 0; dx < in.w; dx++) for (int dy = 0; dy < 5; dy++) {
-                    BlockPos p = cityPen.pos(in.bx + dx, baseY + dy, in.bz + z);
-                    if (!cityPen.level.getBlockState(p).isAir()) cityPen.level.setBlock(p, AIR, 2);
-                }
-                drawBlockText(b, in.w / 2 - textWidth("УНИВЕР") / 2, baseY + 3, z, "УНИВЕР", letterCol);
-                drawBlockText(b, in.w / 2 - textWidth("СИТЕТ") / 2, baseY, z, "СИТЕТ", letterCol);
-            }
+        // Сокращения помещаются на крышу и не пересекают соседние здания.
+        // Университет занимает две строки с полным промежутком между ними.
+        if (in == CANTEEN || in == SHOP) return; // на узких зданиях — текстовые таблички у входа
+        if (in == UNIVERSITY) {
+            drawBlockText(b, in.w / 2 - textWidth("УНИВЕР") / 2, baseY + 6, z, "УНИВЕР", letterCol);
+            drawBlockText(b, in.w / 2 - textWidth("СИТЕТ") / 2, baseY, z, "СИТЕТ", letterCol);
+        } else {
+            String text = in == SCHOOL ? "ШКОЛА" : in == HR ? "КАДР" : in.label;
+            drawBlockText(b, in.w / 2 - textWidth(text) / 2, baseY, z, text, letterCol);
         }
     }
 
@@ -951,11 +955,8 @@ final class CityBuild {
         int z = worldZ - cityPen.oz;
         // стойка
         for (int y = 1; y <= 3; y++) cityPen.set(x, y, z, post);
-        cityPen.set(x, 4, z, hangingLantern());
-        // стрелка — табличка (блок бетона с буквами или TextDisplay)
-        // для простоты — маленький козырёк из бетона
-        cityPen.set(x + 1, 2, z, s(Blocks.WHITE_CONCRETE));
-        // текст на столбе будет через TextDisplay (создаётся в City.finish)
+        cityPen.set(x, 4, z, s(Blocks.LANTERN));
+        // Текст создаётся через TextDisplay в City.finish.
     }
 
     static void instRoof(Pen b, Inst in) {

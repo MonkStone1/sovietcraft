@@ -22,11 +22,11 @@ public final class ModBlocks {
     /** Предметы-блоки (для творческой вкладки). */
     public static final List<Item> ITEMS = new ArrayList<>();
 
-    public static final Block RADIO = block("radio", new RadioBlock(props(SoundType.WOOD, 1.0f)));
-    public static final Block MAILBOX = block("mailbox", new MailboxBlock(props(SoundType.METAL, 2.0f)));
+    public static final Block RADIO = block("radio", new RadioBlock(props(SoundType.WOOD, 1.0f).noOcclusion()));
+    public static final Block MAILBOX = block("mailbox", new MailboxBlock(props(SoundType.METAL, 2.0f).noOcclusion()));
     public static final Block BENCH = block("bench", new BenchBlock(props(SoundType.WOOD, 1.0f).noOcclusion()));
     public static final Block DOMINO_TABLE = block("domino_table", new DominoTableBlock(props(SoundType.WOOD, 1.0f).noOcclusion()));
-    public static final Block SODA_MACHINE = block("soda_machine", new SodaBlock(props(SoundType.METAL, 2.0f)));
+    public static final Block SODA_MACHINE = block("soda_machine", new SodaBlock(props(SoundType.METAL, 2.0f).noOcclusion()));
 
     private ModBlocks() { }
 

@@ -20,6 +20,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.BlockGetter;
 import ru.sovietcraft.Radio;
 
 /** Радиоточка: ПКМ — включить/выключить. Слышно только в радиусе {@link Radio#RANGE} блоков от включённой. */
@@ -39,6 +42,17 @@ public class RadioBlock extends BaseEntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, LIT);
+    }
+
+    // Модель по умолчанию обращена на север и прилегает к южной стене.
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case EAST -> Block.box(0, 3, 3, 4.0, 11, 13);
+            case SOUTH -> Block.box(3, 3, 0, 13, 11, 4.0);
+            case WEST -> Block.box(12.0, 3, 3, 16, 11, 13);
+            default -> Block.box(3, 3, 12.0, 13, 11, 16);
+        };
     }
 
     @Override

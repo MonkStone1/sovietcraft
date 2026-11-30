@@ -349,29 +349,14 @@ public final class Transport {
             ow.setBlock(m.set(cx + p[0], ground + 1, cz + p[1]), Blocks.OAK_FENCE.defaultBlockState(), 2);
             ow.setBlock(m.set(cx + p[0], ground + 2, cz + p[1]), Blocks.LANTERN.defaultBlockState(), 2);
         }
-        // деревья и зелень вокруг посёлка
-        for (int dx = -R; dx <= R; dx++) {
-            for (int dz = -R; dz <= R; dz++) {
-                if (Math.abs(dx) < 10 && Math.abs(dz) < 10) continue;
-                int x = cx + dx, z = cz + dz;
-                if ((x + z) % 7 == 0 && ow.getBlockState(m.set(x, ground + 1, z)).isAir()) {
-                    // куст
-                    if ((x * 31 + z * 17) % 11 == 0) {
-                        ow.setBlock(m.set(x, ground + 1, z), Blocks.OAK_LEAVES.defaultBlockState(), 2);
-                    } else if ((x * 13 + z * 29) % 13 == 0) {
-                        ow.setBlock(m.set(x, ground + 1, z), Blocks.SHORT_GRASS.defaultBlockState(), 2);
-                    }
-                }
-                // деревья по углам
-                if ((dx == -18 && dz == 18) || (dx == 18 && dz == -18)) {
-                    smallTree(ow, x, ground + 1, z);
-                }
-            }
+        // Деревья на отдельных газонах по краям площади, не у дверей и грядок.
+        // В прежних координатах ствол мог заменить крыльцо или стену дома.
+        for (int[] offset : new int[][] { {-20, -20}, {-20, 20}, {20, -20}, {20, 20} }) {
+            int tx = cx + offset[0], tz = cz + offset[1];
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                ow.setBlock(m.set(tx + dx, ground, tz + dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            smallTree(ow, tx, ground + 1, tz);
         }
-        // отдельные деревья
-        smallTree(ow, cx + 15, ground + 1, cz + 15);
-        smallTree(ow, cx - 15, ground + 1, cz - 15);
-        smallTree(ow, cx - 15, ground + 1, cz + 15);
 
         label(ow, cx + 0.5, ground + 4, cz + 4, "ДРУГОЙ ГОРОД");
         townVersion = TOWN_VERSION;
@@ -398,8 +383,8 @@ public final class Transport {
             case WOOD -> {
                 wall = Blocks.SPRUCE_PLANKS.defaultBlockState();
                 log = Blocks.SPRUCE_LOG.defaultBlockState();
-                roof = Blocks.SPRUCE_SLAB.defaultBlockState();
-                window = Blocks.GLASS_PANE.defaultBlockState();
+                roof = Blocks.SPRUCE_PLANKS.defaultBlockState();
+                window = Blocks.GLASS.defaultBlockState();
             }
             case PANEL -> {
                 wall = Blocks.WHITE_CONCRETE.defaultBlockState();
@@ -411,7 +396,7 @@ public final class Transport {
                 wall = Blocks.OAK_PLANKS.defaultBlockState();
                 log = Blocks.OAK_LOG.defaultBlockState();
                 roof = Blocks.BROWN_CONCRETE.defaultBlockState();
-                window = Blocks.GLASS_PANE.defaultBlockState();
+                window = Blocks.GLASS.defaultBlockState();
             }
         }
         int w = 7, d = 8;
@@ -448,7 +433,9 @@ public final class Transport {
         ow.setBlock(m.set(doorX, y + 1, doorZ), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, facing == Direction.SOUTH ? Direction.NORTH : Direction.SOUTH).setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
         // пол внутри — доски
         for (int dx = 1; dx < w - 1; dx++) for (int dz = 1; dz < d - 1; dz++) ow.setBlock(m.set(x + dx, y - 1, z + dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
-        // крыша — двухскатная из ступеней
+        // Сплошное перекрытие и симметричные скаты: без просветов в комнатах.
+        for (int dx = 0; dx < w; dx++) for (int dz = 0; dz < d; dz++)
+            ow.setBlock(m.set(x + dx, y + 3, z + dz), roof, 2);
         for (int dz = -1; dz <= d; dz++) {
             ow.setBlock(m.set(x - 1, y + 3, z + dz), roof, 2);
             ow.setBlock(m.set(x + w, y + 3, z + dz), roof, 2);
@@ -457,16 +444,17 @@ public final class Transport {
             ow.setBlock(m.set(x + dx, y + 3, z - 1), roof, 2);
             ow.setBlock(m.set(x + dx, y + 3, z + d), roof, 2);
         }
-        // конёк
-        for (int dz = 0; dz < d; dz++) ow.setBlock(m.set(x + w / 2, y + 5, z + dz), Blocks.SPRUCE_FENCE.defaultBlockState(), 2);
-        BlockState stairN = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
-        BlockState stairS = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+        BlockState stairE = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST);
+        BlockState stairW = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST);
         for (int dz = 0; dz < d; dz++) {
-            ow.setBlock(m.set(x + 1, y + 4, z + dz), stairS, 2);
-            ow.setBlock(m.set(x + w - 2, y + 4, z + dz), stairN, 2);
-        }
-        for (int dz = 0; dz < d; dz++) {
-            ow.setBlock(m.set(x + 2, y + 5, z + dz), Blocks.SPRUCE_SLAB.defaultBlockState(), 2);
+            for (int dx = 2; dx <= 4; dx++)
+                ow.setBlock(m.set(x + dx, y + 4, z + dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+            ow.setBlock(m.set(x + 1, y + 4, z + dz), stairE, 2);
+            ow.setBlock(m.set(x + 5, y + 4, z + dz), stairW, 2);
+            ow.setBlock(m.set(x + 2, y + 5, z + dz), stairE, 2);
+            ow.setBlock(m.set(x + 3, y + 5, z + dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+            ow.setBlock(m.set(x + 4, y + 5, z + dz), stairW, 2);
+            ow.setBlock(m.set(x + 3, y + 6, z + dz), Blocks.SPRUCE_SLAB.defaultBlockState(), 2);
         }
         // труба
         ow.setBlock(m.set(x + w - 2, y + 3, z + 1), Blocks.BRICKS.defaultBlockState(), 2);
@@ -481,12 +469,12 @@ public final class Transport {
         BlockState fence = Blocks.OAK_FENCE.defaultBlockState();
         for (int dx2 = -2; dx2 <= w + 1; dx2++) {
             if (dx2 == w/2) continue;
-            ow.setBlock(m.set(x + dx2, y, z + d + 2), fence, 2);
+            Pen.place(ow, m.set(x + dx2, y, z + d + 3), fence);
         }
         // грядки
         for (int dx2 = 1; dx2 <= 2; dx2++) for (int dz2 = 1; dz2 <= 2; dz2++) {
-            ow.setBlock(m.set(x + dx2, y, z + d + 1), Blocks.FARMLAND.defaultBlockState(), 2);
-            ow.setBlock(m.set(x + dx2, y + 1, z + d + 1), Blocks.WHEAT.defaultBlockState(), 2);
+            ow.setBlock(m.set(x + dx2, y, z + d + dz2), Blocks.FARMLAND.defaultBlockState(), 2);
+            ow.setBlock(m.set(x + dx2, y + 1, z + d + dz2), Blocks.WHEAT.defaultBlockState(), 2);
         }
         // фонарь у входа
         ow.setBlock(m.set(x + w / 2 + 1, y, z + (facing == Direction.SOUTH ? d : -1)), Blocks.OAK_FENCE.defaultBlockState(), 2);
@@ -513,7 +501,9 @@ public final class Transport {
 
     private static void smallTree(ServerLevel ow, int x, int y, int z) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        // ствол 4
+        // Не заменять уже построенные блоки, даже если раскладка изменится.
+        for (int dy = 0; dy < 4; dy++)
+            if (!ow.getBlockState(m.set(x, y + dy, z)).isAir()) return;
         for (int dy = 0; dy < 4; dy++) ow.setBlock(m.set(x, y + dy, z), Blocks.OAK_LOG.defaultBlockState(), 2);
         // листва
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 3; dy <= 5; dy++) {
