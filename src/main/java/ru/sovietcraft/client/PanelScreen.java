@@ -95,6 +95,7 @@ public class PanelScreen extends Screen {
         int step = dom != null ? 22 : 24;
         int buttonsH = rows * step;
         int bodyH;
+        int handRows = 1;
 
         // defaults for non-domino
         fieldSize = BASE_FIELD_SIZE;
@@ -105,7 +106,7 @@ public class PanelScreen extends Screen {
         if (dom != null) {
             if (dom.gridW > 0) gridW = dom.gridW;
             if (dom.gridH > 0) gridH = dom.gridH;
-            int handRows = Math.max(1, (dom.hand.size() + HAND_PER_ROW - 1) / HAND_PER_ROW);
+            handRows = Math.max(1, (dom.hand.size() + HAND_PER_ROW - 1) / HAND_PER_ROW);
             handH = handRows * (HAND_TILE_H + HAND_GAP) - HAND_GAP;
             playersH = ((dom.players.size() + 1) / 2) * 11;
 
