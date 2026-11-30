@@ -41,6 +41,13 @@ tasks.register('checkOverlap', Exec) {
     group = 'verification'
     commandLine 'python', 'tests/run_all.py'
 }
+// JUnit-тестов в проекте нет: src/test/java/ru/sovietcraft/CityOverlapTest.java —
+// standalone main-программа, её запускает checkOverlapJava. Поэтому стандартный
+// test-таск не находит ни одного теста и не должен валить сборку (Gradle 9+).
+tasks.named('test') {
+    failOnNoDiscoveredTests = false
+}
+
 tasks.named('check') {
     dependsOn 'checkOverlap'
 }
