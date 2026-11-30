@@ -40,6 +40,7 @@ public class PanelScreen extends Screen {
     private Panel panel;
     private List<FormattedCharSequence> lines = new ArrayList<>();
     private int px, py, pw, ph, bodyTop;
+    private int scrollOffset = 0, maxScroll = 0, visibleLines = 0;
     private final List<Button> paperButtons = new ArrayList<>();
 
     private int fx, fy, handY, handH = 0, playersY, playersH = 0;
@@ -72,6 +73,7 @@ public class PanelScreen extends Screen {
         }
         if (p.domino == null || p.domino.over || !p.domino.yourTurn) dragIndex = -1;
         this.panel = p;
+        this.scrollOffset = 0;
         rebuildWidgets();
     }
 
@@ -124,6 +126,8 @@ public class PanelScreen extends Screen {
 
             bodyH = FIELD_GAP + (cell * gridH + 6) + HAND_GAP + handH + 4 + playersH;
             lines = new ArrayList<>();
+            visibleLines = 0;
+            maxScroll = 0;
         } else {
             lines = new ArrayList<>();
             for (String para : panel.body) {
@@ -132,8 +136,10 @@ public class PanelScreen extends Screen {
             }
             int maxBodyH = Math.max(30, height - 20 - header - buttonsH - 16);
             int maxLines = Math.max(1, maxBodyH / 10);
-            if (lines.size() > maxLines) lines = new ArrayList<>(lines.subList(0, maxLines));
-            bodyH = lines.size() * 10;
+            visibleLines = Math.min(lines.size(), maxLines);
+            maxScroll = Math.max(0, lines.size() - visibleLines);
+            scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+            bodyH = visibleLines * 10;
         }
 
         ph = header + bodyH + BUTTONS_GAP + buttonsH + BOTTOM_PAD;
@@ -282,6 +288,18 @@ public class PanelScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (panel.domino == null && maxScroll > 0) {
+            int step = (int) Math.signum(scrollY);
+            if (step != 0) {
+                scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - step));
+                return true;
+            }
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         if (dragIndex >= 0 && button == 0) {
             this.dragX = mouseX;
@@ -374,9 +392,18 @@ public class PanelScreen extends Screen {
         }
 
         int y = bodyTop;
-        for (FormattedCharSequence line : lines) {
-            g.drawString(font, line, px + 10, y, 0xFF2B2118, false);
+        int end = Math.min(lines.size(), scrollOffset + visibleLines);
+        for (int i = scrollOffset; i < end; i++) {
+            g.drawString(font, lines.get(i), px + 10, y, 0xFF2B2118, false);
             y += 10;
+        }
+        if (maxScroll > 0) {
+            int trackH = visibleLines * 10;
+            int barX = px + pw - 7;
+            g.fill(barX, bodyTop, barX + 3, bodyTop + trackH, 0x337A6E5A);
+            int barH = Math.max(10, trackH * visibleLines / lines.size());
+            int barY = bodyTop + (trackH - barH) * scrollOffset / maxScroll;
+            g.fill(barX, barY, barX + 3, barY + barH, 0xFF7A6E5A);
         }
     }
 
