@@ -27,6 +27,7 @@ public final class Npcs {
     public static final String HR = "sovietcraft_hr";
     public static final String SHOP = "sovietcraft_shop";
     public static final String STATION = "sovietcraft_station";
+    public static final String TOWN_STATION = "sovietcraft_station_town";
     public static final double RANGE = 8.0;
 
     private record Spec(String kind, String tag, String name, int dx, int dz) { }
@@ -36,7 +37,8 @@ public final class Npcs {
         new Spec("university", UNIVERSITY, "Университет — Профессор", -10, -8),
         new Spec("hr", HR, "Отдел кадров", 0, 14),
         new Spec("shop", SHOP, "Цех — Приёмщик", 6, 6),
-        new Spec("station", STATION, "Вокзал — Касса", 0, 0));
+        new Spec("station", STATION, "Вокзал — Касса", 0, 0),
+        new Spec("town_station", TOWN_STATION, "Вокзал — Касса (Другой город)", 0, 0));
 
     private static boolean spawnChecked = false;
 
@@ -45,6 +47,11 @@ public final class Npcs {
     public static boolean near(ServerPlayer p, String tag) {
         return !p.level().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(RANGE),
             v -> v.getTags().contains(tag)).isEmpty();
+    }
+
+    public static boolean nearStation(ServerPlayer p) {
+        return !p.level().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(RANGE),
+            v -> v.getTags().contains(STATION) || v.getTags().contains(TOWN_STATION)).isEmpty();
     }
 
     public static boolean nearInstitution(ServerPlayer p, String institution) {
@@ -66,7 +73,7 @@ public final class Npcs {
         boolean uni = entity.getTags().contains(UNIVERSITY);
         boolean hr = entity.getTags().contains(HR);
         boolean shop = entity.getTags().contains(SHOP);
-        boolean station = entity.getTags().contains(STATION);
+        boolean station = entity.getTags().contains(STATION) || entity.getTags().contains(TOWN_STATION);
         if (!school && !uni && !hr && !shop && !station) return InteractionResult.PASS;
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
@@ -106,7 +113,7 @@ public final class Npcs {
             case "school" -> VillagerProfession.LIBRARIAN;
             case "university" -> VillagerProfession.CLERIC;
             case "shop" -> VillagerProfession.MASON;
-            case "station" -> VillagerProfession.CARTOGRAPHER;
+            case "station", "town_station" -> VillagerProfession.CARTOGRAPHER;
             default -> VillagerProfession.CARTOGRAPHER;
         };
     }

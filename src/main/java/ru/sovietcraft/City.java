@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -159,13 +160,20 @@ public final class City {
     private static void spawnExtras(ServerLevel ow) {
         Canteen.spawnAt(ow, w(CityBuild.CANTEEN.bx + 4, 1, CityBuild.CANTEEN.bz + 1));
         for (ArmorStand a : ow.getEntities(EntityType.ARMOR_STAND, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) a.discard();
-        labelTagged(ow, ox + CityBuild.CANTEEN.bx + CityBuild.CANTEEN.cx() + 0.5, oy + 3,
-            oz + CityBuild.CANTEEN.bz + CityBuild.CANTEEN.d + 1, CANTEEN_LABEL_TAG, CityBuild.CANTEEN.label);
+        for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) td.discard();
+        // объёмные буквы из блоков на парапете столовой (вместо парящей ArmorStand)
+        Pen c = new Pen(ow, ox, oy, oz);
+        Pen cb = c.at(CityBuild.CANTEEN.bx, CityBuild.CANTEEN.bz);
+        // красный бетон на светлом фоне столовой
+        CityBuild.instBlockLabel(c, CityBuild.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
+        // для совместимости — маленький TextDisplay у входа, если буквы не видно издалека
+        spawnTextDisplay(ow, ox + CityBuild.CANTEEN.bx + CityBuild.CANTEEN.cx() + 0.5, oy + 4,
+            oz + CityBuild.CANTEEN.bz + CityBuild.CANTEEN.d + 0.5, CityBuild.CANTEEN.label, 0xCC8B0000, 1.0f, CANTEEN_LABEL_TAG);
     }
 
     // ------------------------------------------------ достройка существующих миров
 
-    private static final int EXTRAS_VERSION = 1;
+    private static final int EXTRAS_VERSION = 2;
     private static int extras = 0;
     private static List<Runnable> extraSteps = null;
     private static int extraStep = 0;
@@ -266,16 +274,37 @@ public final class City {
     }
 
     private static void labelTagged(ServerLevel ow, double x, double y, double z, String tag, String text) {
-        ArmorStand st = EntityType.ARMOR_STAND.create(ow);
-        if (st == null) return;
-        st.moveTo(x, y, z, 0f, 0f);
-        st.setInvisible(true);
-        st.setNoGravity(true);
-        st.setInvulnerable(true);
-        st.setCustomName(Component.literal(text).withStyle(ChatFormatting.GOLD));
-        st.setCustomNameVisible(true);
-        st.addTag(tag);
-        ow.addFreshEntity(st);
+        // старый метод — теперь создаёт TextDisplay вместо ArmorStand, чтобы не просвечивать сквозь стены
+        spawnTextDisplay(ow, x, y, z, text, 0x40000000, 1.0f, tag);
+    }
+
+    private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, float scale, String tag) {
+        try {
+            var disp = EntityType.TEXT_DISPLAY.create(ow);
+            if (disp == null) return;
+            disp.moveTo(x, y, z, 0f, 0f);
+            disp.setText(Component.literal(text).withStyle(ChatFormatting.WHITE));
+            disp.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+            disp.setBackgroundColor(bgColor);
+            disp.setLineWidth(200);
+            disp.setSeeThrough(false);
+            disp.setShadow(false);
+            disp.addTag(tag);
+            disp.setInvulnerable(true);
+            ow.addFreshEntity(disp);
+        } catch (Exception e) {
+            // fallback — старый ArmorStand если TextDisplay не доступен
+            ArmorStand st = EntityType.ARMOR_STAND.create(ow);
+            if (st == null) return;
+            st.moveTo(x, y, z, 0f, 0f);
+            st.setInvisible(true);
+            st.setNoGravity(true);
+            st.setInvulnerable(true);
+            st.setCustomName(Component.literal(text).withStyle(ChatFormatting.GOLD));
+            st.setCustomNameVisible(true);
+            st.addTag(tag);
+            ow.addFreshEntity(st);
+        }
     }
 
     private static void finish(MinecraftServer server) {
@@ -297,19 +326,35 @@ public final class City {
         Npcs.spawnAt(ow, w(CityBuild.SHOP.bx + CityBuild.SHOP.cx(), 1, CityBuild.SHOP.bz + CityBuild.SHOP.d - 2), "shop");
         Farcovshik.spawnAt(ow, w(32, 1, 23));
 
-        label(ow, ox - 34 + 0.5, oy + 3, oz - 6, CityBuild.SCHOOL.label);
-        label(ow, ox + 35 + 0.5, oy + 3, oz - 6, CityBuild.UNIVERSITY.label);
-        label(ow, ox + 0.5, oy + 3, oz - 11, CityBuild.HR.label);
-        label(ow, ox + CityBuild.SHOP.bx + CityBuild.SHOP.cx() + 0.5, oy + 3,
-            oz + CityBuild.SHOP.bz + CityBuild.SHOP.d + 1, CityBuild.SHOP.label);
-        label(ow, ox + 0.5, oy + 13, oz + 0.5, "ПЛОЩАДЬ ТРУДА");
+        // объёмные буквы из блоков на фасадах (вместо парящих ArmorStand)
+        Pen cityPen = new Pen(ow, ox, oy, oz);
+        // школа — красный на светлом песчанике
+        CityBuild.instBlockLabel(cityPen, CityBuild.SCHOOL, Blocks.RED_CONCRETE.defaultBlockState());
+        // университет — красный на белом бетоне
+        CityBuild.instBlockLabel(cityPen, CityBuild.UNIVERSITY, Blocks.RED_CONCRETE.defaultBlockState());
+        // отдел кадров — белый на красном кирпиче
+        CityBuild.instBlockLabel(cityPen, CityBuild.HR, Blocks.WHITE_CONCRETE.defaultBlockState());
+        // цех — красный на сером кирпиче
+        CityBuild.instBlockLabel(cityPen, CityBuild.SHOP, Blocks.RED_CONCRETE.defaultBlockState());
+        // столовая уже в spawnExtras, но продублируем на случай прямого finish
+        CityBuild.instBlockLabel(cityPen, CityBuild.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
+        // кумачовый транспарант на площади
+        CityBuild.plazaBanner(cityPen);
+        for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> a.getTags().contains(LABEL_TAG) && a.getCustomName() != null && a.getCustomName().getString().contains("ПЛОЩАДЬ"))) e.discard();
+        spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, 2.0f, LABEL_TAG);
+
         Transport.ensureStation(server);
         Transport.ensureTownReady(server);
+        // столбы-указатели у подъездов вместо парящих надписей
         for (int b = 0; b < CityBuild.KHRUSH.length; b++) {
             for (int s = 0; s < CityBuild.KH_SECTIONS; s++) {
-                int x = CityBuild.KHRUSH[b][0] + s * CityBuild.KH_PITCH + 6;
-                int z = CityBuild.KHRUSH[b][1] - 3;
-                label(ow, ox + x + 1.0, oy + 2, oz + z, "Хрущёвка №" + (b + 1) + " — подъезд " + (s + 1));
+                int entranceX = CityBuild.KHRUSH[b][0] + s * CityBuild.KH_PITCH + 6;
+                int entranceZ = CityBuild.KHRUSH[b][1] - 3;
+                // столб в 2 блоках перед подъездом
+                CityBuild.entrancePillar(cityPen, ox + entranceX + 1, oz + entranceZ, b * CityBuild.KH_SECTIONS + s, Blocks.ANDESITE_WALL.defaultBlockState());
+                for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> a.getTags().contains(LABEL_TAG) && a.getX() == ox + entranceX + 1.0 && Math.abs(a.getZ() - (oz + entranceZ)) < 2)) e.discard();
+                String txtPillar = "п. " + (s + 1);
+                spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, 0.8f, LABEL_TAG);
             }
         }
 
