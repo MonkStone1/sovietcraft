@@ -18,6 +18,21 @@ public final class DominoGame {
     public static final int TARGET = 101;
     private static final int MAX_PIP = 6;
     private static final int RANGE = 6;
+    private static final int GRID_W = 9;
+    private static final int GRID_H = 9;
+    private static final int GRID_CX = GRID_W / 2;
+    private static final int GRID_CY = GRID_H / 2;
+
+    public static final class Pos {
+        public int x, y;
+        public Pos() { }
+        public Pos(int x, int y) { this.x = x; this.y = y; }
+        @Override public boolean equals(Object o) {
+            if (!(o instanceof Pos p)) return false;
+            return x == p.x && y == p.y;
+        }
+        @Override public int hashCode() { return x * 31 + y; }
+    }
 
     public enum Phase { LOBBY, PLAYING, ROUND_END, GAME_OVER }
 
@@ -50,6 +65,7 @@ public final class DominoGame {
     private final List<Player> players = new ArrayList<>();
     private final List<Tile> bazaar = new ArrayList<>();
     private final List<Tile> board = new ArrayList<>();
+    private final List<Pos> boardCoords = new ArrayList<>();
 
     private Phase phase = Phase.LOBBY;
     private UUID initiator;
@@ -63,6 +79,14 @@ public final class DominoGame {
     private int left = -1, right = -1;
     private String result = "";
     private int gameLoser = -1;
+
+    // визуальная сетка: центр, концы и направления разрастания
+    private int leftGX = GRID_CX, leftGY = GRID_CY;
+    private int rightGX = GRID_CX, rightGY = GRID_CY;
+    private int leftDirX = -1, leftDirY = 0;
+    private int rightDirX = 1, rightDirY = 0;
+    private boolean leftUpNext = true;
+    private boolean rightDownNext = true;
 
     public DominoGame(MinecraftServer server, BlockPos pos) {
         this.server = server;
@@ -155,11 +179,19 @@ public final class DominoGame {
         bazaar.clear();
         bazaar.addAll(all);
         board.clear();
+        boardCoords.clear();
         left = right = -1;
         passCount = 0;
         forcedFirst = null;
         result = "";
         gameLoser = -1;
+        // сброс визуальной сетки — первая кость ляжет ровно в центр зелёного сукна
+        leftGX = rightGX = GRID_CX;
+        leftGY = rightGY = GRID_CY;
+        leftDirX = -1; leftDirY = 0;
+        rightDirX = 1; rightDirY = 0;
+        leftUpNext = true;
+        rightDownNext = true;
 
         if (round == 1) {
             chooseStarter();
@@ -240,19 +272,134 @@ public final class DominoGame {
         return true;
     }
 
+    private boolean occupied(int x, int y) {
+        for (Pos p : boardCoords) if (p.x == x && p.y == y) return true;
+        return false;
+    }
+
+    private Pos nextLeftPos() {
+        int nx = leftGX + leftDirX;
+        int ny = leftGY + leftDirY;
+        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
+        if (out) {
+            int vy = leftUpNext ? -1 : 1;
+            int candX = leftGX;
+            int candY = leftGY + vy;
+            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            if (!candOk) {
+                vy = -vy;
+                candY = leftGY + vy;
+                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            }
+            if (candOk) {
+                nx = candX; ny = candY;
+                leftUpNext = !leftUpNext;
+                leftDirX = -leftDirX;
+                leftDirY = 0;
+            } else {
+                // крайний случай — просто разворачиваемся
+                leftDirX = -leftDirX;
+                nx = leftGX + leftDirX;
+                ny = leftGY;
+            }
+        }
+        return new Pos(nx, ny);
+    }
+
+    private Pos nextRightPos() {
+        int nx = rightGX + rightDirX;
+        int ny = rightGY + rightDirY;
+        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
+        if (out) {
+            int vy = rightDownNext ? 1 : -1;
+            int candX = rightGX;
+            int candY = rightGY + vy;
+            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            if (!candOk) {
+                vy = -vy;
+                candY = rightGY + vy;
+                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            }
+            if (candOk) {
+                nx = candX; ny = candY;
+                rightDownNext = !rightDownNext;
+                rightDirX = -rightDirX;
+                rightDirY = 0;
+            } else {
+                rightDirX = -rightDirX;
+                nx = rightGX + rightDirX;
+                ny = rightGY;
+            }
+        }
+        return new Pos(nx, ny);
+    }
+
+    private Pos peekLeftPlace() {
+        if (board.isEmpty()) return new Pos(GRID_CX, GRID_CY);
+        int nx = leftGX + leftDirX;
+        int ny = leftGY + leftDirY;
+        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
+        if (out) {
+            int vy = leftUpNext ? -1 : 1;
+            int candX = leftGX;
+            int candY = leftGY + vy;
+            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            if (!candOk) {
+                vy = -vy;
+                candY = leftGY + vy;
+                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            }
+            if (candOk) { nx = candX; ny = candY; }
+            else { nx = leftGX - leftDirX; ny = leftGY; }
+        }
+        return new Pos(nx, ny);
+    }
+
+    private Pos peekRightPlace() {
+        if (board.isEmpty()) return new Pos(GRID_CX, GRID_CY);
+        int nx = rightGX + rightDirX;
+        int ny = rightGY + rightDirY;
+        boolean out = nx < 0 || nx >= GRID_W || ny < 0 || ny >= GRID_H || occupied(nx, ny);
+        if (out) {
+            int vy = rightDownNext ? 1 : -1;
+            int candX = rightGX;
+            int candY = rightGY + vy;
+            boolean candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            if (!candOk) {
+                vy = -vy;
+                candY = rightGY + vy;
+                candOk = candY >= 0 && candY < GRID_H && !occupied(candX, candY);
+            }
+            if (candOk) { nx = candX; ny = candY; }
+            else { nx = rightGX - rightDirX; ny = rightGY; }
+        }
+        return new Pos(nx, ny);
+    }
+
     private void placeInternal(Player me, int index, boolean leftSide) {
         Tile t = me.hand.get(index);
         if (board.isEmpty()) {
             board.add(new Tile(t.a, t.b));
+            boardCoords.add(new Pos(GRID_CX, GRID_CY));
+            leftGX = rightGX = GRID_CX;
+            leftGY = rightGY = GRID_CY;
             left = t.a;
             right = t.b;
         } else if (leftSide) {
             Tile placed = t.b == left ? new Tile(t.a, t.b) : new Tile(t.b, t.a);
+            Pos np = nextLeftPos();
             board.add(0, placed);
+            boardCoords.add(0, np);
+            // обновляем направление после фактической вставки (peek уже перевернул)
+            // nextLeftPos уже переключил leftDir при обходе края, нужно зафиксировать новый конец
+            leftGX = np.x; leftGY = np.y;
             left = placed.a;
         } else {
             Tile placed = t.a == right ? new Tile(t.a, t.b) : new Tile(t.b, t.a);
+            Pos np = nextRightPos();
             board.add(placed);
+            boardCoords.add(np);
+            rightGX = np.x; rightGY = np.y;
             right = placed.b;
         }
 
@@ -423,7 +570,7 @@ public final class DominoGame {
     public void disconnected(UUID id) {
         if (phase == Phase.LOBBY) {
             players.removeIf(pl -> pl.id.equals(id));
-            if (id.equals(initiator) && !players.isEmpty()) initiator = players.get(0).id;
+            if (idEquals(initiator, id) && !players.isEmpty()) initiator = players.get(0).id;
         } else {
             for (Player pl : players) {
                 if (pl.id.equals(id) && !pl.bot) {
@@ -431,13 +578,39 @@ public final class DominoGame {
                     pl.name = pl.name + " (вышел)";
                 }
             }
-            if (id.equals(initiator)) {
+            if (idEquals(initiator, id)) {
                 for (Player pl : players) {
                     if (!pl.bot) { initiator = pl.id; break; }
                 }
             }
         }
         sendAll();
+    }
+
+    public boolean contains(UUID id) { return indexOf(id) >= 0; }
+    public boolean isEmpty() { return players.isEmpty(); }
+
+    private static boolean idEquals(UUID a, UUID b) { return a != null && a.equals(b); }
+
+    /** Добровольный выход — в лобби удаляем, в партии убираем; возвращает true если стол опустел. */
+    public boolean leave(ServerPlayer viewer) {
+        int idx = indexOf(viewer.getUUID());
+        if (idx < 0) return false;
+        if (phase == Phase.LOBBY) {
+            players.remove(idx);
+            if (idEquals(initiator, viewer.getUUID()) && !players.isEmpty()) initiator = players.get(0).id;
+            if (players.isEmpty()) return true;
+            sendAll();
+            return false;
+        }
+        players.remove(idx);
+        if (players.isEmpty()) return true;
+        if (idEquals(initiator, viewer.getUUID())) {
+            for (Player pl : players) if (!pl.bot) { initiator = pl.id; break; }
+        }
+        if (turn >= players.size()) turn = turn % Math.max(1, players.size());
+        sendAll();
+        return false;
     }
 
     // ------------------------------------------------------------------ панель
@@ -467,6 +640,12 @@ public final class DominoGame {
                 p.button("Готово", "domino_ready", "", players.size() >= 2,
                     players.size() >= 2 ? null : "Нужно хотя бы двое");
             }
+            // если в комнате с друзьями никого нет — можно выйти из лобби
+            if (players.size() == 1 && contains(viewer.getUUID())) {
+                p.button("Покинуть стол", "domino_leave", "");
+            } else if (friendsMode && players.size() == 1) {
+                p.button("Покинуть стол", "domino_leave", "");
+            }
             p.close();
             return p;
         }
@@ -475,6 +654,18 @@ public final class DominoGame {
         Player me = players.get(vi);
         for (Tile t : me.hand) d.hand.add(new Panel.Tile(t.a, t.b));
         for (Tile t : board) d.board.add(new Panel.Tile(t.a, t.b));
+        for (Pos pc : boardCoords) d.boardPos.add(new Panel.Pos(pc.x, pc.y));
+        d.gridW = GRID_W;
+        d.gridH = GRID_H;
+        if (board.isEmpty()) {
+            d.leftPlace = new Panel.Pos(GRID_CX, GRID_CY);
+            d.rightPlace = new Panel.Pos(GRID_CX, GRID_CY);
+        } else {
+            Pos lp = peekLeftPlace();
+            Pos rp = peekRightPlace();
+            d.leftPlace = new Panel.Pos(lp.x, lp.y);
+            d.rightPlace = new Panel.Pos(rp.x, rp.y);
+        }
         d.leftEnd = left;
         d.rightEnd = right;
         d.boneyard = bazaar.size();
@@ -518,6 +709,10 @@ public final class DominoGame {
                 p.progress = "Партия окончена";
                 if (isInitiator(viewer)) p.button("Новая партия", "domino_again", "");
             }
+        }
+        // выйти из стола когда в комнате никого нет (друзья)
+        if (players.size() == 1 && contains(viewer.getUUID())) {
+            p.button("Покинуть стол", "domino_leave", "");
         }
         p.close();
         return p;

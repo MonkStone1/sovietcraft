@@ -20,10 +20,9 @@ import java.util.List;
 public class PanelScreen extends Screen {
     private static final int PANEL_W = 300;
     private static final ResourceLocation PAPER = ResourceLocation.fromNamespaceAndPath("sovietcraft", "textures/gui/paper.png");
-    private static final ResourceLocation TABLE = ResourceLocation.fromNamespaceAndPath("sovietcraft", "textures/block/domino_top.png");
     private static final int PAPER_W = 1024, PAPER_H = 512;
 
-    private static final int CELL = 20, PER_ROW = 9, FIELD_SIZE = PER_ROW * CELL + 6;
+    private static final int BASE_CELL = 20, BASE_PER_ROW = 9, BASE_FIELD_SIZE = BASE_PER_ROW * BASE_CELL + 6;
     private static final int HAND_TILE_W = 22, HAND_TILE_H = 32, HAND_GAP = 4, HAND_PER_ROW = 9;
 
     private void paper(GuiGraphics g, int x, int y, int w, int h) {
@@ -38,9 +37,14 @@ public class PanelScreen extends Screen {
     private int px, py, pw, ph, bodyTop;
     private final List<Button> paperButtons = new ArrayList<>();
 
-    private int fx, fy, handY, handH, playersY, playersH;
+    private int fx, fy, handY, handH = 0, playersY, playersH = 0;
+    private int fieldSize = BASE_FIELD_SIZE;
+    private int cell = BASE_CELL;
+    private int gridW = BASE_PER_ROW, gridH = BASE_PER_ROW;
     private final List<int[]> handHits = new ArrayList<>();
     private final List<int[]> boardPos = new ArrayList<>();
+    private int leftPlaceX, leftPlaceY, rightPlaceX, rightPlaceY;
+    private boolean hasLeftPlace, hasRightPlace;
     private int dragIndex = -1;
     private double dragX, dragY;
     private long animStart;
@@ -69,6 +73,8 @@ public class PanelScreen extends Screen {
         paperButtons.clear();
         handHits.clear();
         boardPos.clear();
+        hasLeftPlace = false;
+        hasRightPlace = false;
 
         pw = Math.min(PANEL_W, width - 20);
         int textW = pw - 20;
@@ -81,14 +87,43 @@ public class PanelScreen extends Screen {
         int buttonsH = rows * step;
         int bodyH;
 
+        // defaults for non-domino
+        fieldSize = BASE_FIELD_SIZE;
+        cell = BASE_CELL;
+        gridW = BASE_PER_ROW;
+        gridH = BASE_PER_ROW;
+
         if (dom != null) {
-            fx = px + (pw - FIELD_SIZE) / 2;
-            fy = bodyTop + 4;
-            // позиции board пересчитываются после px/py, поэтому сначала базовая высота
+            if (dom.gridW > 0) gridW = dom.gridW;
+            if (dom.gridH > 0) gridH = dom.gridH;
             int handRows = Math.max(1, (dom.hand.size() + HAND_PER_ROW - 1) / HAND_PER_ROW);
             handH = handRows * (HAND_TILE_H + HAND_GAP) - HAND_GAP;
             playersH = ((dom.players.size() + 1) / 2) * 11;
-            bodyH = FIELD_SIZE + 6 + handH + 4 + playersH + 8;
+
+            // Подгоняем поле под высоту экрана чтобы при «Авто» не обрезало низ
+            int maxBodyH = height - 20 - header - buttonsH - 16;
+            if (maxBodyH < 60) maxBodyH = 60;
+            // место под поле = весь body минус рука и список игроков
+            int maxField = maxBodyH - handH - playersH - 18; // 6+4+8 padding
+            if (maxField < 60) maxField = 60;
+            int wantedField = Math.min(BASE_FIELD_SIZE, maxField);
+            // не вылезает за ширину панели
+            wantedField = Math.min(wantedField, pw - 10);
+            // ячейка должна быть целой
+            cell = Math.max(12, (wantedField - 6) / gridW);
+            fieldSize = cell * gridW + 6;
+            // высота поля по сетке
+            int fieldH = cell * gridH + 6;
+            // если вертикально не влезает — ещё уменьшаем ячейку
+            if (handH + playersH + fieldH + 18 > maxBodyH) {
+                int availForField = maxBodyH - handH - playersH - 18;
+                if (availForField >= 60) {
+                    cell = Math.max(12, (availForField - 6) / Math.max(gridW, gridH));
+                    fieldSize = cell * gridW + 6;
+                    fieldH = cell * gridH + 6;
+                }
+            }
+            bodyH = fieldH + 6 + handH + 4 + playersH + 8;
             lines = new ArrayList<>();
         } else {
             lines = new ArrayList<>();
@@ -103,21 +138,56 @@ public class PanelScreen extends Screen {
         }
 
         ph = header + bodyH + 10 + buttonsH + 6;
+        // гарантируем что панель влезает по высоте даже на «Авто»
+        if (ph > height - 10) {
+            ph = height - 10;
+            // если обрезали — поправить bodyTop чтобы не уехать за экран
+        }
         px = (width - pw) / 2;
         py = Math.max(5, (height - ph) / 2);
+        if (py + ph > height - 5) py = Math.max(5, height - ph - 5);
         bodyTop = py + header;
 
         if (dom != null) {
-            fx = px + (pw - FIELD_SIZE) / 2;
+            int fieldH = cell * gridH + 6;
+            fx = px + (pw - fieldSize) / 2;
             fy = bodyTop + 4;
-            handY = fy + FIELD_SIZE + 6;
+            handY = fy + fieldH + 6;
             playersY = handY + handH + 4;
 
-            for (int i = 0; i < dom.board.size(); i++) {
-                int row = i / PER_ROW;
-                int col = i % PER_ROW;
-                int drawCol = row % 2 == 0 ? col : PER_ROW - 1 - col;
-                boardPos.add(new int[]{fx + 3 + drawCol * CELL, fy + 3 + row * CELL, CELL, CELL});
+            // позиции уже выставленных костей — ровно по сетке из сервера (центр, змейка)
+            for (int i = 0; i < dom.board.size() && i < dom.boardPos.size(); i++) {
+                Panel.Pos pp = dom.boardPos.get(i);
+                int pxCell = fx + 3 + pp.x * cell;
+                int pyCell = fy + 3 + pp.y * cell;
+                boardPos.add(new int[]{pxCell, pyCell, cell, cell});
+            }
+            // fallback для старых пакетов без координат — старая змейка
+            if (boardPos.isEmpty() && !dom.board.isEmpty()) {
+                for (int i = 0; i < dom.board.size(); i++) {
+                    int row = i / BASE_PER_ROW;
+                    int col = i % BASE_PER_ROW;
+                    int drawCol = row % 2 == 0 ? col : BASE_PER_ROW - 1 - col;
+                    boardPos.add(new int[]{fx + 3 + drawCol * BASE_CELL, fy + 3 + row * BASE_CELL, BASE_CELL, BASE_CELL});
+                }
+            }
+
+            // зоны куда можно положить — прямо рядом с концами, а не вся стена
+            if (dom.leftPlace != null) {
+                leftPlaceX = fx + 3 + dom.leftPlace.x * cell;
+                leftPlaceY = fy + 3 + dom.leftPlace.y * cell;
+                hasLeftPlace = true;
+            }
+            if (dom.rightPlace != null) {
+                rightPlaceX = fx + 3 + dom.rightPlace.x * cell;
+                rightPlaceY = fy + 3 + dom.rightPlace.y * cell;
+                hasRightPlace = true;
+            }
+            // если доска пуста — левая и правая совпадают (центр)
+            if (dom.board.isEmpty() && hasLeftPlace) {
+                hasRightPlace = true;
+                rightPlaceX = leftPlaceX;
+                rightPlaceY = leftPlaceY;
             }
 
             int perRow = Math.min(dom.hand.size(), HAND_PER_ROW);
@@ -132,6 +202,8 @@ public class PanelScreen extends Screen {
         }
 
         int by = bodyTop + bodyH + 10;
+        // если панель обрезали по высоте — кнопки не должны уехать за экран
+        if (by + buttonsH > py + ph - 6) by = py + ph - buttonsH - 6;
         int bw = cols == 1 ? pw - 40 : (pw - 50) / 2;
         for (int i = 0; i < panel.buttons.size(); i++) {
             Panel.Btn b = panel.buttons.get(i);
@@ -149,6 +221,10 @@ public class PanelScreen extends Screen {
     private void onPressed(Panel.Btn b) {
         switch (b.action) {
             case "close" -> onClose();
+            case "domino_leave" -> {
+                ClientPlayNetworking.send(new Net.ActionPayload(b.action, b.arg == null ? "" : b.arg));
+                onClose();
+            }
             case "toggle_hud" -> ClientState.hudVisible = !ClientState.hudVisible;
             default -> ClientPlayNetworking.send(new Net.ActionPayload(b.action, b.arg == null ? "" : b.arg));
         }
@@ -189,10 +265,18 @@ public class PanelScreen extends Screen {
             Panel.Domino d = panel.domino;
             if (d != null && d.yourTurn && !d.over && dragIndex < d.hand.size()) {
                 Panel.Tile t = d.hand.get(dragIndex);
-                if (inRect(fx, fy, 40, FIELD_SIZE, mouseX, mouseY) && canPlace(d, t, true))
-                    ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":L"));
-                else if (inRect(fx + FIELD_SIZE - 40, fy, 40, FIELD_SIZE, mouseX, mouseY) && canPlace(d, t, false))
-                    ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":R"));
+                // класть нужно прямо возле того конца, к которому хочешь присоединить
+                if (d.board.isEmpty()) {
+                    if (inRect(fx, fy, fieldSize, cell * gridH + 6, mouseX, mouseY))
+                        ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":L"));
+                } else {
+                    boolean canL = canPlace(d, t, true);
+                    boolean canR = canPlace(d, t, false);
+                    if (hasLeftPlace && inRect(leftPlaceX - 2, leftPlaceY - 2, cell + 4, cell + 4, mouseX, mouseY) && canL)
+                        ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":L"));
+                    else if (hasRightPlace && inRect(rightPlaceX - 2, rightPlaceY - 2, cell + 4, cell + 4, mouseX, mouseY) && canR)
+                        ClientPlayNetworking.send(new Net.ActionPayload("domino_place", dragIndex + ":R"));
+                }
             }
             dragIndex = -1;
             return true;
@@ -245,26 +329,29 @@ public class PanelScreen extends Screen {
     }
 
     private void renderDomino(GuiGraphics g, Panel.Domino d) {
-        // столешница
-        g.fill(fx, fy, fx + FIELD_SIZE, fy + FIELD_SIZE, 0xFF1E5B3A);
-        g.blit(TABLE, fx, fy, FIELD_SIZE, FIELD_SIZE, 0, 0, 16, 16, 16, 16);
-        g.fill(fx, fy, fx + FIELD_SIZE, fy + FIELD_SIZE, 0x551E5B3A);
-        g.fill(fx, fy, fx + FIELD_SIZE, fy + 1, 0xFFD4AF37);
-        g.fill(fx, fy + FIELD_SIZE - 1, fx + FIELD_SIZE, fy + FIELD_SIZE, 0xFFD4AF37);
-        g.fill(fx, fy, fx + 1, fy + FIELD_SIZE, 0xFFD4AF37);
-        g.fill(fx + FIELD_SIZE - 1, fy, fx + FIELD_SIZE, fy + FIELD_SIZE, 0xFFD4AF37);
+        int fieldH = cell * gridH + 6;
+        // Просто зелёное сукно по центру — без текстуры стола
+        g.fill(fx, fy, fx + fieldSize, fy + fieldH, 0xFF1F6B36);
+        // лёгкая виньетка внутри чтобы не было плоско
+        g.fill(fx + 1, fy + 1, fx + fieldSize - 1, fy + fieldH - 1, 0xFF2A7A45);
+        g.fill(fx, fy, fx + fieldSize, fy + 1, 0xFFD4AF37);
+        g.fill(fx, fy + fieldH - 1, fx + fieldSize, fy + fieldH, 0xFFD4AF37);
+        g.fill(fx, fy, fx + 1, fy + fieldH, 0xFFD4AF37);
+        g.fill(fx + fieldSize - 1, fy, fx + fieldSize, fy + fieldH, 0xFFD4AF37);
 
-        // костяшки на столе
+        // костяшки на столе — каждая ровно в своей клетке, первая строго в центре
         long now = System.currentTimeMillis();
-        for (int i = 0; i < d.board.size() && i < boardPos.size(); i++) {
+        for (int i = 0; i < d.board.size () && i < boardPos.size(); i++) {
             int[] r = boardPos.get(i);
             Panel.Tile t = d.board.get(i);
             boolean doubleTile = t.a == t.b;
             int w = doubleTile ? 12 : 20;
             int h = doubleTile ? 20 : 12;
-            int x = r[0] + (CELL - w) / 2;
-            int y = r[1] + (CELL - h) / 2;
+            // центрируем фишку внутри клетки
+            int x = r[0] + (cell - w) / 2;
+            int y = r[1] + (cell - h) / 2;
 
+            // на краю поворачиваем дубль поперёк хода — визуально змейка
             if (i == animIndex) {
                 float k = (now - animStart) / 300f;
                 if (k < 1f) {
@@ -282,15 +369,41 @@ public class PanelScreen extends Screen {
             drawTile(g, x, y, w, h, t.a, t.b, doubleTile, i == 0 || i == d.board.size() - 1);
         }
 
-        // зоны сброса
+        // зоны сброса — только клетка рядом с нужным концом, а не вся стена
         if (dragIndex >= 0 && dragIndex < d.hand.size()) {
             Panel.Tile t = d.hand.get(dragIndex);
             boolean canL = canPlace(d, t, true);
             boolean canR = canPlace(d, t, false);
-            zone(g, fx, fy, 40, FIELD_SIZE, canL);
-            zone(g, fx + FIELD_SIZE - 40, fy, 40, FIELD_SIZE, canR);
-            g.drawCenteredString(font, "Слева", fx + 20, fy + FIELD_SIZE / 2 - 4, 0xFFFFFFFF);
-            g.drawCenteredString(font, "Справа", fx + FIELD_SIZE - 20, fy + FIELD_SIZE / 2 - 4, 0xFFFFFFFF);
+            if (d.board.isEmpty()) {
+                // первая кость — подсвечиваем центр
+                if (hasLeftPlace) zone(g, leftPlaceX, leftPlaceY, cell, cell, true);
+            } else {
+                if (hasLeftPlace) {
+                    zone(g, leftPlaceX, leftPlaceY, cell, cell, canL);
+                    // подпись внутри зоны, чтобы не перекрывала сукно
+                    if (canL || !canR) {
+                        g.pose().pushPose();
+                        g.pose().translate(0,0,1);
+                        String lbl = "◀";
+                        int tw = font.width(lbl);
+                        g.fill(leftPlaceX + (cell - tw)/2 -2, leftPlaceY + cell/2 -5, leftPlaceX + (cell + tw)/2 +2, leftPlaceY + cell/2 +5, 0xAA000000);
+                        g.drawString(font, lbl, leftPlaceX + (cell - tw)/2, leftPlaceY + cell/2 -4, 0xFFFFFFFF, false);
+                        g.pose().popPose();
+                    }
+                }
+                if (hasRightPlace && !(hasLeftPlace && leftPlaceX==rightPlaceX && leftPlaceY==rightPlaceY)) {
+                    zone(g, rightPlaceX, rightPlaceY, cell, cell, canR);
+                    if (canR || !canL) {
+                        g.pose().pushPose();
+                        g.pose().translate(0,0,1);
+                        String lbl = "▶";
+                        int tw = font.width(lbl);
+                        g.fill(rightPlaceX + (cell - tw)/2 -2, rightPlaceY + cell/2 -5, rightPlaceX + (cell + tw)/2 +2, rightPlaceY + cell/2 +5, 0xAA000000);
+                        g.drawString(font, lbl, rightPlaceX + (cell - tw)/2, rightPlaceY + cell/2 -4, 0xFFFFFFFF, false);
+                        g.pose().popPose();
+                    }
+                }
+            }
         }
 
         // рука
@@ -318,7 +431,7 @@ public class PanelScreen extends Screen {
         }
 
         if (d.over) {
-            int y = fy + FIELD_SIZE / 2 - 20;
+            int y = fy + fieldH / 2 - 20;
             g.fill(px + 8, y - 4, px + pw - 8, y + 34, 0xCCF1E6C8);
             for (FormattedCharSequence line : font.split(Component.literal(d.result), pw - 30)) {
                 g.drawCenteredString(font, line, px + pw / 2, y, 0xFF8C1C13);
@@ -332,6 +445,8 @@ public class PanelScreen extends Screen {
         g.fill(x, y, x + w, y + h, color);
         g.fill(x, y, x + w, y + 1, ok ? 0xFF44FF66 : 0xFFFF4444);
         g.fill(x, y + h - 1, x + w, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
+        g.fill(x, y, x, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
+        g.fill(x + w - 1, y, x + w, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
     }
 
     private void drawTile(GuiGraphics g, int x, int y, int w, int h, int a, int b,

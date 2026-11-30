@@ -30,10 +30,20 @@ public final class Panel {
         public Tile(int a, int b) { this.a = a; this.b = b; }
     }
 
+    public static final class Pos {
+        public int x, y;
+        public Pos() { }
+        public Pos(int x, int y) { this.x = x; this.y = y; }
+    }
+
     /** Состояние партии для клиента: доска, рука, игроки, доступные действия. */
     public static final class Domino {
         public List<Tile> hand = new ArrayList<>();
         public List<Tile> board = new ArrayList<>();
+        public List<Pos> boardPos = new ArrayList<>();
+        public Pos leftPlace;
+        public Pos rightPlace;
+        public int gridW = 9, gridH = 9;
         public int leftEnd = -1, rightEnd = -1;
         public int boneyard;
         public int round, target = 101;
