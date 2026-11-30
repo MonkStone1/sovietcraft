@@ -641,7 +641,7 @@ public final class Education {
         // шпаргалка и подсказка соседа: один верный ответ, без награды; шпаргалку 25 % выдаёт КГБ
         if (Party.count(p, ModItems.CHEATSHEET) > 0)
             pan.button("Шпаргалка (показать верный ответ)", "cheat", "", true, "Тратим одну шпаргалку");
-        if (s.kind == KIND_LESSON && neighborHelper(p, s.lessonId))
+        if (s.kind == KIND_LESSON && neighborHelper(p, s.lessonId) != null)
             pan.button("Подсказка соседа", "neighbor", "", true, "Сосед сдал этот урок; без награды");
         Ui.send(p, pan);
     }
