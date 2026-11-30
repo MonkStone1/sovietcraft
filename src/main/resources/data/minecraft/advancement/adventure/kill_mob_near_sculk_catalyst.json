@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "kill_mob_near_sculk_catalyst": {
+      "trigger": "minecraft:kill_mob_near_sculk_catalyst"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Ликвидируйте враждебный элемент у скалк-катализатора и не допустите распространения."
+    },
+    "frame": "challenge",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:sculk_catalyst"
+    },
+    "title": {
+      "text": "Очаг заражения"
+    }
+  },
+  "parent": "minecraft:adventure/kill_a_mob",
+  "requirements": [
+    [
+      "kill_mob_near_sculk_catalyst"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

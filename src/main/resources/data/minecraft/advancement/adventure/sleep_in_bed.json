@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "slept_in_bed": {
+      "trigger": "minecraft:slept_in_bed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Выспитесь в постели и восстановите трудоспособность."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:red_bed"
+    },
+    "title": {
+      "text": "Норма отдыха"
+    }
+  },
+  "parent": "minecraft:adventure/root",
+  "requirements": [
+    [
+      "slept_in_bed"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

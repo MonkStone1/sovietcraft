@@ -1,0 +1,39 @@
+{
+  "criteria": {
+    "fortress": {
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "structures": "minecraft:fortress"
+              }
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Обнаружьте крепость Незера и закрепите точку на карте."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:nether_bricks"
+    },
+    "title": {
+      "text": "Поиск крепости"
+    }
+  },
+  "parent": "minecraft:nether/root",
+  "requirements": [
+    [
+      "fortress"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

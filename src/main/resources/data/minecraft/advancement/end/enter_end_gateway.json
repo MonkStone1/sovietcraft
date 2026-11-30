@@ -1,0 +1,29 @@
+{
+  "criteria": {
+    "entered_end_gateway": {
+      "conditions": {
+        "block": "minecraft:end_gateway"
+      },
+      "trigger": "minecraft:enter_block"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Войдите во врата Края и продолжите экспедицию."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:ender_pearl"
+    },
+    "title": {
+      "text": "Переход на дальний рубеж"
+    }
+  },
+  "parent": "minecraft:end/kill_dragon",
+  "requirements": [
+    [
+      "entered_end_gateway"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

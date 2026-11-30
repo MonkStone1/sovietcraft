@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "crying_obsidian": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:crying_obsidian"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Добудьте плачущий обсидиан и поставьте его на учёт."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:crying_obsidian"
+    },
+    "title": {
+      "text": "Сырьё для портала"
+    }
+  },
+  "parent": "minecraft:nether/root",
+  "requirements": [
+    [
+      "crying_obsidian"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

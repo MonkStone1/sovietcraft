@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "diamond": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:diamond"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Добудьте алмазы и рапортуйте о перевыполнении плана по твёрдому сырью."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:diamond"
+    },
+    "title": {
+      "text": "Сверхплановое твёрдое сырьё"
+    }
+  },
+  "parent": "minecraft:story/iron_tools",
+  "requirements": [
+    [
+      "diamond"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

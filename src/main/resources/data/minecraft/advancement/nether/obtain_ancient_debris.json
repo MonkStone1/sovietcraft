@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "ancient_debris": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:ancient_debris"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Добудьте древние обломки и сдайте их как ценное сырьё."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:ancient_debris"
+    },
+    "title": {
+      "text": "Ценное сырьё из глубин"
+    }
+  },
+  "parent": "minecraft:nether/root",
+  "requirements": [
+    [
+      "ancient_debris"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

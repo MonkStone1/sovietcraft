@@ -1,0 +1,36 @@
+# Gradle / Fabric Loom
+.gradle/
+build/
+bin/
+out/
+run/
+.fabric/
+remappedClasspath.txt
+
+# Сгенерированное скриптами
+gen_out/
+__pycache__/
+*.pyc
+
+# Логи и временные файлы сборки
+*.log
+*.err
+javac.*.args
+build5.*
+hs_err_pid*.log
+replay_pid*.log
+*.tmp
+*.bak
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "cured_zombie": {
+      "trigger": "minecraft:cured_zombie_villager"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Излечите заражённого работника и верните его к трудовой деятельности."
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:golden_apple"
+    },
+    "title": {
+      "text": "Возвращение в строй"
+    }
+  },
+  "parent": "minecraft:story/enter_the_nether",
+  "requirements": [
+    [
+      "cured_zombie"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

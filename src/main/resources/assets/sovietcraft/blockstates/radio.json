@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "sovietcraft:block/radio",
+      "y": 0
+    },
+    "facing=north,lit=true": {
+      "model": "sovietcraft:block/radio_on",
+      "y": 0
+    },
+    "facing=east,lit=false": {
+      "model": "sovietcraft:block/radio",
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "sovietcraft:block/radio_on",
+      "y": 90
+    },
+    "facing=south,lit=false": {
+      "model": "sovietcraft:block/radio",
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "sovietcraft:block/radio_on",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "sovietcraft:block/radio",
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "sovietcraft:block/radio_on",
+      "y": 270
+    }
+  }
+}

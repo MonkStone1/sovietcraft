@@ -1,0 +1,34 @@
+{
+  "criteria": {
+    "dragon_breath": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:dragon_breath"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Отберите пробу дыхания дракона в тару для лаборатории."
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:dragon_breath"
+    },
+    "title": {
+      "text": "Отбор проб"
+    }
+  },
+  "parent": "minecraft:end/kill_dragon",
+  "requirements": [
+    [
+      "dragon_breath"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

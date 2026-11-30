@@ -1,0 +1,34 @@
+{
+  "criteria": {
+    "elytra": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:elytra"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Примите элитры к эксплуатации и освойте дальний перелёт."
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:elytra"
+    },
+    "title": {
+      "text": "Освоение дальних перелётов"
+    }
+  },
+  "parent": "minecraft:end/find_end_city",
+  "requirements": [
+    [
+      "elytra"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

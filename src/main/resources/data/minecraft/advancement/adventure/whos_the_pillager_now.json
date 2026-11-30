@@ -1,0 +1,39 @@
+{
+  "criteria": {
+    "kill_pillager": {
+      "conditions": {
+        "victims": [
+          [
+            {
+              "condition": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "type": "minecraft:pillager"
+              }
+            }
+          ]
+        ]
+      },
+      "trigger": "minecraft:killed_by_crossbow"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Ликвидируйте разбойника из арбалета: рубеж удержан."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:crossbow"
+    },
+    "title": {
+      "text": "Встречный отпор"
+    }
+  },
+  "parent": "minecraft:adventure/ol_betsy",
+  "requirements": [
+    [
+      "kill_pillager"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

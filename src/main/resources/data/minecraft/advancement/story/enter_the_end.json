@@ -1,0 +1,29 @@
+{
+  "criteria": {
+    "entered_end": {
+      "conditions": {
+        "to": "minecraft:the_end"
+      },
+      "trigger": "minecraft:changed_dimension"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Войдите в Край и продолжите экспедицию в неизведанные широты."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:end_stone"
+    },
+    "title": {
+      "text": "Рубеж за пределами карты"
+    }
+  },
+  "parent": "minecraft:story/follow_ender_eye",
+  "requirements": [
+    [
+      "entered_end"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

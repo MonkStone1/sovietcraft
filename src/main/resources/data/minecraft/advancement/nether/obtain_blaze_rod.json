@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "blaze_rod": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:blaze_rod"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Добудьте огненный стержень и сдайте его как сырьё для энергетики."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:blaze_rod"
+    },
+    "title": {
+      "text": "Сырьё для энергетики"
+    }
+  },
+  "parent": "minecraft:nether/find_fortress",
+  "requirements": [
+    [
+      "blaze_rod"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

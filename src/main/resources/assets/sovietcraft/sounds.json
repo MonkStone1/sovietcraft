@@ -1,0 +1,42 @@
+{
+  "paper_rustle": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "sovietcraft:paper_rustle",
+        "stream": false
+      }
+    ]
+  },
+  "stamp_hit": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "sovietcraft:stamp_hit",
+        "stream": false
+      }
+    ]
+  },
+  "stamp": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "minecraft:block.anvil.land",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "queue_call": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "minecraft:block.bell.use",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.2
+      }
+    ]
+  }
+}

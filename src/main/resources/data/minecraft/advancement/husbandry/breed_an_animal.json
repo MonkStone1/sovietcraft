@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "bred": {
+      "trigger": "minecraft:bred_animals"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Разведите две особи скота и рапортуйте о приросте поголовья."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:wheat"
+    },
+    "title": {
+      "text": "Рост поголовья"
+    }
+  },
+  "parent": "minecraft:husbandry/root",
+  "requirements": [
+    [
+      "bred"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,0 +1,29 @@
+{
+  "criteria": {
+    "crafter_crafted_crafter": {
+      "conditions": {
+        "recipe_id": "minecraft:crafter"
+      },
+      "trigger": "minecraft:crafter_recipe_crafted"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Обеспечьте изготовление авто-верстака другим авто-верстаком: внедрение телемеханики."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:crafter"
+    },
+    "title": {
+      "text": "Автоматизация цеха"
+    }
+  },
+  "parent": "minecraft:adventure/root",
+  "requirements": [
+    [
+      "crafter_crafted_crafter"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

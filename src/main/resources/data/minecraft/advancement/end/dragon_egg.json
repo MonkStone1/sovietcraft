@@ -1,0 +1,34 @@
+{
+  "criteria": {
+    "dragon_egg": {
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:dragon_egg"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Изъяжите яйцо дракона и сдайте его в фонд."
+    },
+    "frame": "goal",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:dragon_egg"
+    },
+    "title": {
+      "text": "Внеплановая находка"
+    }
+  },
+  "parent": "minecraft:end/kill_dragon",
+  "requirements": [
+    [
+      "dragon_egg"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

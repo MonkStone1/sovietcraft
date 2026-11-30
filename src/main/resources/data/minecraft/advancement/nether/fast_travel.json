@@ -1,0 +1,37 @@
+{
+  "criteria": {
+    "travelled": {
+      "conditions": {
+        "distance": {
+          "horizontal": {
+            "min": 7000.0
+          }
+        }
+      },
+      "trigger": "minecraft:nether_travel"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Покройте 700 блоков по Незеру и закройте транспортную заявку."
+    },
+    "frame": "challenge",
+    "icon": {
+      "count": 1,
+      "id": "minecraft:map"
+    },
+    "title": {
+      "text": "Плановая переброска"
+    }
+  },
+  "parent": "minecraft:nether/root",
+  "requirements": [
+    [
+      "travelled"
+    ]
+  ],
+  "rewards": {
+    "experience": 100
+  },
+  "sends_telemetry_event": true
+}

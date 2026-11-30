@@ -1,0 +1,42 @@
+{
+  "criteria": {
+    "used_warped_fungus_on_a_stick": {
+      "conditions": {
+        "item": {
+          "items": "minecraft:warped_fungus_on_a_stick"
+        },
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "vehicle": {
+                "type": "minecraft:strider"
+              }
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:item_durability_changed"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Освойте страйдера как транспортное средство горячего цеха."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:warped_fungus_on_a_stick"
+    },
+    "title": {
+      "text": "Транспорт горячего цеха"
+    }
+  },
+  "parent": "minecraft:nether/root",
+  "requirements": [
+    [
+      "used_warped_fungus_on_a_stick"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

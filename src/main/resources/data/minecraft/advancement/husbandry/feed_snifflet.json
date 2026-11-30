@@ -1,0 +1,44 @@
+{
+  "criteria": {
+    "feed_snifflet": {
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "flags": {
+                "is_baby": true
+              },
+              "type": "minecraft:sniffer"
+            }
+          }
+        ],
+        "item": {
+          "items": "#minecraft:sniffer_food"
+        }
+      },
+      "trigger": "minecraft:player_interacted_with_entity"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Покормите нюхача семенами согласно утверждённой норме."
+    },
+    "hidden": true,
+    "icon": {
+      "count": 1,
+      "id": "minecraft:torchflower_seeds"
+    },
+    "title": {
+      "text": "Рацион по норме"
+    }
+  },
+  "parent": "minecraft:husbandry/obtain_sniffer_egg",
+  "requirements": [
+    [
+      "feed_snifflet"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

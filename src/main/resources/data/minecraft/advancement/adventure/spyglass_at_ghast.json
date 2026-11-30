@@ -1,0 +1,45 @@
+{
+  "criteria": {
+    "spyglass_at_ghast": {
+      "conditions": {
+        "item": {
+          "items": "minecraft:spyglass"
+        },
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type_specific": {
+                "looking_at": {
+                  "type": "minecraft:ghast"
+                },
+                "type": "minecraft:player"
+              }
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:using_item"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Рассмотрите гаста в подзорную трубу и зафиксируйте данные."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:spyglass"
+    },
+    "title": {
+      "text": "Разведка воздушного цеха"
+    }
+  },
+  "parent": "minecraft:adventure/spyglass_at_parrot",
+  "requirements": [
+    [
+      "spyglass_at_ghast"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

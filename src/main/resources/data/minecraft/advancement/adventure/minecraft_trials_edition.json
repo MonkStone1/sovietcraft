@@ -1,0 +1,39 @@
+{
+  "criteria": {
+    "minecraft_trials_edition": {
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "structures": "minecraft:trial_chambers"
+              }
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Войдите в залы испытаний для проверки боеготовности."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:chiseled_tuff"
+    },
+    "title": {
+      "text": "Учебный полигон"
+    }
+  },
+  "parent": "minecraft:adventure/root",
+  "requirements": [
+    [
+      "minecraft_trials_edition"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

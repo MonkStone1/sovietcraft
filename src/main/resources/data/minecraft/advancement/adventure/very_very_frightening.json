@@ -1,0 +1,39 @@
+{
+  "criteria": {
+    "struck_villager": {
+      "conditions": {
+        "victims": [
+          [
+            {
+              "condition": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "type": "minecraft:villager"
+              }
+            }
+          ]
+        ]
+      },
+      "trigger": "minecraft:channeled_lightning"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Поразите работника молнией и оформите акт о происшествии."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:trident"
+    },
+    "title": {
+      "text": "Акт о происшествии"
+    }
+  },
+  "parent": "minecraft:adventure/throw_trident",
+  "requirements": [
+    [
+      "struck_villager"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

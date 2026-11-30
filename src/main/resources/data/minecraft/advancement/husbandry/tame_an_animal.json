@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "tamed_animal": {
+      "trigger": "minecraft:tame_animal"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Приручите животное и поставьте его на баланс колхоза."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:lead"
+    },
+    "title": {
+      "text": "Постановка на баланс"
+    }
+  },
+  "parent": "minecraft:husbandry/root",
+  "requirements": [
+    [
+      "tamed_animal"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

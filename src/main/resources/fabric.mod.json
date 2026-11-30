@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "sovietcraft",
+  "version": "${version}",
+  "name": "SovietCraft",
+  "description": "Майнкрафт в стиле СССР: пятилетка, талоны, дефицит, очереди, железный занавес и бдительные соседи.",
+  "authors": ["You"],
+  "license": "MIT",
+  "icon": "assets/sovietcraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["ru.sovietcraft.SovietCraft"],
+    "client": ["ru.sovietcraft.client.SovietCraftClient"],
+    "fabric-datagen": ["ru.sovietcraft.DataGenerators"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

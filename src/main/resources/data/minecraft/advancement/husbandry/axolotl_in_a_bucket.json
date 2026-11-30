@@ -1,0 +1,31 @@
+{
+  "criteria": {
+    "axolotl_bucket": {
+      "conditions": {
+        "item": {
+          "items": "minecraft:axolotl_bucket"
+        }
+      },
+      "trigger": "minecraft:filled_bucket"
+    }
+  },
+  "display": {
+    "description": {
+      "text": "Примите аксолотля в ведро и доставьте на склад без потерь."
+    },
+    "icon": {
+      "count": 1,
+      "id": "minecraft:axolotl_bucket"
+    },
+    "title": {
+      "text": "Живая продукция в таре"
+    }
+  },
+  "parent": "minecraft:husbandry/tactical_fishing",
+  "requirements": [
+    [
+      "axolotl_bucket"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

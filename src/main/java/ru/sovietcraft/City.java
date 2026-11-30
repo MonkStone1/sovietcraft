@@ -1,0 +1,381 @@
+package ru.sovietcraft;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Город, в котором начинается игра: площадь, дороги, школа, университет, отдел кадров, хрущёвки.
+ * Строится кодом вокруг мирового спавна по шагам (несколько миллисекунд за тик), прогресс сохраняется.
+ */
+public final class City {
+    private static final Logger LOG = LoggerFactory.getLogger("sovietcraft");
+
+    public static final int NONE = 0, BUILDING = 1, DONE = 2, SKIPPED = 3;
+    public static final String LABEL_TAG = "sovietcraft_label";
+
+    /** Квартира в хрущёвке: область, кровать, точка «дома». Вместимость = число кроватей. */
+    public record Apartment(int index, String label, BlockPos min, BlockPos max, BlockPos bed, BlockPos spawn) {
+        public int capacity() { return 2; }
+        public boolean contains(BlockPos p) {
+            return p.getX() >= min.getX() && p.getX() <= max.getX()
+                && p.getY() >= min.getY() && p.getY() <= max.getY()
+                && p.getZ() >= min.getZ() && p.getZ() <= max.getZ();
+        }
+    }
+
+    private static int state = NONE;
+    private static int ox, oy, oz, step;
+    private static List<Runnable> steps = null;
+    private static List<Apartment> apartments = List.of();
+
+    public static int state() { return state; }
+    public static boolean isDone() { return state == DONE; }
+    public static boolean isLegacy() { return state == SKIPPED; }
+    public static List<Apartment> apartments() { return apartments; }
+
+    public static Apartment apartmentAt(BlockPos p) {
+        for (Apartment a : apartments) if (a.contains(p)) return a;
+        return null;
+    }
+
+    private static BlockPos w(int x, int y, int z) { return new BlockPos(ox + x, oy + y, oz + z); }
+
+    public static BlockPos plazaSpawn() { return w(0, 1, 6); }
+
+    // ----------------------------------------------------------------- запуск
+
+    public static boolean startAt(MinecraftServer server, BlockPos pos) {
+        if (state == BUILDING || state == DONE) return false;
+        ServerLevel ow = server.overworld();
+        ox = pos.getX();
+        oz = pos.getZ();
+        oy = ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ox, oz) - 1;
+        state = BUILDING;
+        extras = 0;
+        step = 0;
+        steps = null;
+        planApartments();
+        server.getPlayerList().broadcastSystemMessage(Component.literal(
+            "Партия и правительство постановили: строить город! Территория выравнивается, соблюдайте спокойствие.")
+            .withStyle(ChatFormatting.RED), false);
+        return true;
+    }
+
+    public static void tick(MinecraftServer server) {
+        switch (state) {
+            case NONE -> {
+                if (server.getTickCount() >= 40) startAt(server, server.overworld().getSharedSpawnPos());
+            }
+            case BUILDING -> advance(server);
+            case DONE -> {
+                if (server.getTickCount() % 20 == 0) {
+                    for (ServerPlayer p : server.getPlayerList().getPlayers()) Housing.assignIfNeeded(p);
+                }
+                Transport.ensureStation(server);
+                Transport.ensureTownReady(server);
+                if (extras < EXTRAS_VERSION && server.getTickCount() >= 200) advanceExtras(server);
+            }
+            default -> { }
+        }
+    }
+
+    // -------------------------------------------------------------- стройка
+
+    private static List<Runnable> buildSteps(ServerLevel ow) {
+        List<Runnable> st = new ArrayList<>();
+        Pen c = new Pen(ow, ox, oy, oz);
+
+        for (int z = CityBuild.Z0; z <= CityBuild.Z1; z++) {
+            final int zz = z;
+            st.add(() -> CityBuild.terraformRow(c, zz));
+        }
+        st.add(() -> CityBuild.decor(c));
+
+        for (int[] pos : CityBuild.KHRUSH) {
+            Pen b = c.at(pos[0], pos[1]);
+            for (int k = 0; k < CityBuild.KH_FLOORS; k++) {
+                final int kk = k;
+                st.add(() -> CityBuild.khrushFloor(b, kk));
+            }
+            st.add(() -> CityBuild.khrushRoof(b));
+        }
+        for (CityBuild.Inst in : CityBuild.INSTITUTIONS) {
+            Pen b = c.at(in.bx, in.bz);
+            for (int f = 0; f < in.floors; f++) {
+                final int ff = f;
+                st.add(() -> CityBuild.instFloor(b, in, ff));
+            }
+            st.add(() -> CityBuild.instRoof(b, in));
+        }
+        st.addAll(buildExtraSteps(ow));
+        return st;
+    }
+
+    /** Городская жизнь: столовая, радио, ящики, картины, стенды, лавочки. Для новых миров и достройки старых. */
+    private static List<Runnable> buildExtraSteps(ServerLevel ow) {
+        List<Runnable> st = new ArrayList<>();
+        Pen c = new Pen(ow, ox, oy, oz);
+        for (int[] pos : CityBuild.KHRUSH) {
+            Pen b = c.at(pos[0], pos[1]);
+            for (int k = 0; k < CityBuild.KH_FLOORS; k++) {
+                final int kk = k;
+                st.add(() -> CityBuild.khrushExtras(b, kk));
+            }
+        }
+        Pen cb = c.at(CityBuild.CANTEEN.bx, CityBuild.CANTEEN.bz);
+        st.add(() -> CityBuild.instFloor(cb, CityBuild.CANTEEN, 0));
+        st.add(() -> CityBuild.instRoof(cb, CityBuild.CANTEEN));
+        st.add(() -> CityBuild.canteenInterior(cb));
+        for (CityBuild.Inst in : new CityBuild.Inst[] { CityBuild.SCHOOL, CityBuild.UNIVERSITY, CityBuild.HR, CityBuild.CANTEEN }) {
+            Pen b = c.at(in.bx, in.bz);
+            st.add(() -> CityBuild.instExtras(b, in));
+        }
+        st.add(() -> CityBuild.decorExtras(c));
+        st.add(() -> spawnExtras(ow));
+        return st;
+    }
+
+    private static final String CANTEEN_LABEL_TAG = "sovietcraft_canteen_label";
+
+    /** Буфетчица и вывеска столовой (идемпотентно). */
+    private static void spawnExtras(ServerLevel ow) {
+        Canteen.spawnAt(ow, w(CityBuild.CANTEEN.bx + 4, 1, CityBuild.CANTEEN.bz + 1));
+        for (ArmorStand a : ow.getEntities(EntityType.ARMOR_STAND, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) a.discard();
+        labelTagged(ow, ox + CityBuild.CANTEEN.bx + CityBuild.CANTEEN.cx() + 0.5, oy + 3,
+            oz + CityBuild.CANTEEN.bz + CityBuild.CANTEEN.d + 1, CANTEEN_LABEL_TAG, CityBuild.CANTEEN.label);
+    }
+
+    // ------------------------------------------------ достройка существующих миров
+
+    private static final int EXTRAS_VERSION = 1;
+    private static int extras = 0;
+    private static List<Runnable> extraSteps = null;
+    private static int extraStep = 0;
+
+    /** Оператор: повторить достройку (радио, ящики, картины, столовая). */
+    public static boolean requestUpgrade() {
+        if (state != DONE || extraSteps != null) return false;
+        extras = 0;
+        return true;
+    }
+
+    private static void advanceExtras(MinecraftServer server) {
+        ServerLevel ow = server.overworld();
+        if (extraSteps == null) {
+            extraSteps = buildExtraSteps(ow);
+            extraStep = 0;
+            forceChunks(ow, true);
+            server.getPlayerList().broadcastSystemMessage(Component.literal(
+                "Город благоустраивается: столовая, радиоточки, почтовые ящики, лавочки.").withStyle(ChatFormatting.YELLOW), false);
+        }
+        long t0 = System.nanoTime();
+        while (extraStep < extraSteps.size() && System.nanoTime() - t0 < 20_000_000L) {
+            try {
+                extraSteps.get(extraStep).run();
+            } catch (RuntimeException e) {
+                LOG.error("SovietCraft: ошибка на шаге достройки {}", extraStep, e);
+            }
+            extraStep++;
+        }
+        if (extraStep >= extraSteps.size()) {
+            extraSteps = null;
+            forceChunks(ow, false);
+            extras = EXTRAS_VERSION;
+            Board.init(ow);
+            Persistence.save(server);
+        }
+    }
+
+    /** Номер первой квартиры секции подъезда для блока ящиков в этой точке (или −1). */
+    public static int mailBase(BlockPos p) {
+        if (state != DONE && state != BUILDING) return -1;
+        int lx = p.getX() - ox, lz = p.getZ() - oz;
+        for (int b = 0; b < CityBuild.KHRUSH.length; b++) {
+            int rx = lx - CityBuild.KHRUSH[b][0], rz = lz - CityBuild.KHRUSH[b][1];
+            if (rx >= 0 && rx < CityBuild.KH_LEN && rz >= 0 && rz < CityBuild.KH_DEPTH) {
+                int s = Math.min(rx / CityBuild.KH_PITCH, CityBuild.KH_SECTIONS - 1);
+                return (b * CityBuild.KH_SECTIONS + s) * 10;
+            }
+        }
+        return -1;
+    }
+
+    /** Мировая точка по локальным координатам города. */
+    public static BlockPos local(int x, int y, int z) { return w(x, y, z); }
+
+    private static void forceChunks(ServerLevel ow, boolean forced) {
+        int cx0 = (ox + CityBuild.X0) >> 4, cx1 = (ox + CityBuild.X1) >> 4;
+        int cz0 = (oz + CityBuild.Z0) >> 4, cz1 = (oz + CityBuild.Z1) >> 4;
+        for (int cx = cx0; cx <= cx1; cx++)
+            for (int cz = cz0; cz <= cz1; cz++)
+                ow.setChunkForced(cx, cz, forced);
+    }
+
+    private static void advance(MinecraftServer server) {
+        ServerLevel ow = server.overworld();
+        if (steps == null) {
+            steps = buildSteps(ow);
+            forceChunks(ow, true);
+        }
+        long t0 = System.nanoTime();
+        while (step < steps.size() && System.nanoTime() - t0 < 20_000_000L) {
+            try {
+                steps.get(step).run();
+            } catch (RuntimeException e) {
+                LOG.error("SovietCraft: ошибка на шаге стройки {}", step, e);
+            }
+            step++;
+        }
+        if (server.getTickCount() % 20 == 0) {
+            int pct = step * 100 / Math.max(1, steps.size());
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                // на время стройки игроки неуязвимы (чтобы не задохнуться в растущих стенах)
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
+                Party.bar(p, "Идёт строительство города: " + pct + "%");
+            }
+        }
+        if (step >= steps.size()) finish(server);
+    }
+
+    private static boolean isServiceNpc(Villager v) {
+        return v.getTags().contains(Npcs.SCHOOL) || v.getTags().contains(Npcs.UNIVERSITY)
+            || v.getTags().contains(Npcs.HR) || v.getTags().contains(Npcs.SHOP)
+            || v.getTags().contains(Npcs.STATION) || v.getTags().contains(Farcovshik.TAG);
+    }
+
+    private static void label(ServerLevel ow, double x, double y, double z, String text) {
+        labelTagged(ow, x, y, z, LABEL_TAG, text);
+    }
+
+    private static void labelTagged(ServerLevel ow, double x, double y, double z, String tag, String text) {
+        ArmorStand st = EntityType.ARMOR_STAND.create(ow);
+        if (st == null) return;
+        st.moveTo(x, y, z, 0f, 0f);
+        st.setInvisible(true);
+        st.setNoGravity(true);
+        st.setInvulnerable(true);
+        st.setCustomName(Component.literal(text).withStyle(ChatFormatting.GOLD));
+        st.setCustomNameVisible(true);
+        st.addTag(tag);
+        ow.addFreshEntity(st);
+    }
+
+    private static void finish(MinecraftServer server) {
+        ServerLevel ow = server.overworld();
+        state = DONE;
+        steps = null;
+        forceChunks(ow, false);
+
+        // убрать прежних служебных жителей и надписи (если город строился на старом мире)
+        List<? extends Villager> old = ow.getEntities(EntityType.VILLAGER, City::isServiceNpc);
+        for (Villager v : old) v.discard();
+        List<? extends ArmorStand> oldLabels = ow.getEntities(EntityType.ARMOR_STAND,
+            a -> a.getTags().contains(LABEL_TAG));
+        for (ArmorStand a : oldLabels) a.discard();
+
+        Npcs.spawnAt(ow, w(-34, 1, -11), "school");
+        Npcs.spawnAt(ow, w(35, 1, -11), "university");
+        Npcs.spawnAt(ow, w(0, 1, -19), "hr");
+        Npcs.spawnAt(ow, w(CityBuild.SHOP.bx + CityBuild.SHOP.cx(), 1, CityBuild.SHOP.bz + CityBuild.SHOP.d - 2), "shop");
+        Farcovshik.spawnAt(ow, w(32, 1, 23));
+
+        label(ow, ox - 34 + 0.5, oy + 3, oz - 6, CityBuild.SCHOOL.label);
+        label(ow, ox + 35 + 0.5, oy + 3, oz - 6, CityBuild.UNIVERSITY.label);
+        label(ow, ox + 0.5, oy + 3, oz - 11, CityBuild.HR.label);
+        label(ow, ox + CityBuild.SHOP.bx + CityBuild.SHOP.cx() + 0.5, oy + 3,
+            oz + CityBuild.SHOP.bz + CityBuild.SHOP.d + 1, CityBuild.SHOP.label);
+        label(ow, ox + 0.5, oy + 13, oz + 0.5, "ПЛОЩАДЬ ТРУДА");
+        Transport.ensureStation(server);
+        Transport.ensureTownReady(server);
+        for (int b = 0; b < CityBuild.KHRUSH.length; b++) {
+            for (int s = 0; s < CityBuild.KH_SECTIONS; s++) {
+                int x = CityBuild.KHRUSH[b][0] + s * CityBuild.KH_PITCH + 6;
+                int z = CityBuild.KHRUSH[b][1] - 3;
+                label(ow, ox + x + 1.0, oy + 2, oz + z, "Хрущёвка №" + (b + 1) + " — подъезд " + (s + 1));
+            }
+        }
+
+        extras = EXTRAS_VERSION;   // в новом мире всё это уже построено шагами стройки
+        Board.init(ow);
+
+        ow.setDefaultSpawnPos(plazaSpawn(), 0f);
+        server.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(3, server);
+
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (Party.exempt(p)) {
+                BlockPos s = plazaSpawn();
+                p.teleportTo(ow, s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 0f, 0f);
+            }
+        }
+        server.getPlayerList().broadcastSystemMessage(Component.literal(
+            "Город построен! Жилплощадь распределяется, школа, университет и отдел кадров открыты.")
+            .withStyle(ChatFormatting.GREEN), false);
+        Persistence.save(server);
+    }
+
+    // ------------------------------------------------------------ квартиры
+
+    private static void planApartments() {
+        List<Apartment> list = new ArrayList<>();
+        int idx = 0;
+        for (int b = 0; b < CityBuild.KHRUSH.length; b++) {
+            int bx = CityBuild.KHRUSH[b][0], bz = CityBuild.KHRUSH[b][1];
+            for (int s = 0; s < CityBuild.KH_SECTIONS; s++) {
+                int xs = s * CityBuild.KH_PITCH;
+                for (int k = 0; k < CityBuild.KH_FLOORS; k++) {
+                    int fy = CityBuild.KH_H * k;
+                    for (int side = 0; side < 2; side++) {
+                        int xa = side == 0 ? xs + 1 : xs + 9;
+                        int bedX = side == 0 ? xs + 1 : xs + 12;
+                        int spawnX = side == 0 ? xs + 3 : xs + 10;
+                        int number = s * 10 + k * 2 + side + 1;
+                        String label = "Хрущёвка №" + (b + 1) + ", подъезд " + (s + 1)
+                            + ", этаж " + (k + 1) + ", кв. " + number;
+                        list.add(new Apartment(idx++, label,
+                            w(bx + xa, fy + 1, bz + 1), w(bx + xa + 3, fy + 3, bz + 10),
+                            w(bx + bedX, fy + 1, bz + 2), w(bx + spawnX, fy + 1, bz + 3)));
+                    }
+                }
+            }
+        }
+        apartments = list;
+    }
+
+    // ----------------------------------------------------------- сохранение
+
+    static void save(Persistence.Data d) {
+        d.cityState = state;
+        d.cityX = ox; d.cityY = oy; d.cityZ = oz;
+        d.cityStep = step;
+        d.cityExtras = extras;
+    }
+
+    static void load(Persistence.Data d) {
+        state = d.cityState;
+        ox = d.cityX; oy = d.cityY; oz = d.cityZ;
+        step = d.cityStep;
+        extras = d.cityExtras;
+        extraSteps = null;
+        steps = null;
+        apartments = List.of();
+        if (state == BUILDING || state == DONE) planApartments();
+    }
+}
