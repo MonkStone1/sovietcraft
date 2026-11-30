@@ -150,10 +150,64 @@ public final class City {
         }
         st.add(() -> CityBuild.decorExtras(c));
         st.add(() -> spawnExtras(ow));
+        st.add(() -> spawnEducationExtras(ow));
         return st;
     }
 
+    /** Реформа образования: старые служебники школы/университета сносятся, новые преподаватели и таблички ставятся (идемпотентно). */
+    private static void spawnEducationExtras(ServerLevel ow) {
+        for (Villager v : ow.getEntities(EntityType.VILLAGER,
+                x -> x.getTags().contains(Npcs.SCHOOL) || x.getTags().contains(Npcs.UNIVERSITY) || Npcs.isEducationTag(x))) {
+            v.discard();
+        }
+        for (var e : ow.getEntities(EntityType.TEXT_DISPLAY,
+                x -> x.getTags().contains(ROOM_LABEL_TAG) || x.getTags().contains(FLOOR_LABEL_TAG))) {
+            e.discard();
+        }
+        Npcs.spawnEducation(ow);
+        spawnEducationLabels(ow);
+    }
+
+    /** Таблички: над каждой дверью кабинета и на каждом этаже (школа; университет — этап C). */
+    private static void spawnEducationLabels(ServerLevel ow) {
+        for (CityBuild.Room r : CityBuild.ROOMS) {
+            if (!r.teacher.startsWith("sch")) continue;
+            Npcs.Teacher t = Npcs.teacher(r.teacher);
+            if (t == null) continue;
+            int fy = r.floor * r.inst.h;
+            int doorX = r.tx < r.inst.cx() ? r.x1 + 1 : r.x0 - 1;
+            int doorZ = doorZ(r);
+            String text;
+            if (r.teacher.equals("sch203")) text = "КАБ. 203 · ДИРЕКТОР";
+            else text = "КАБ. " + t.cabinet() + " · " + (roomSign(r.teacher));
+            spawnTextDisplay(ow, ox + doorX + 0.5, oy + fy + 3.6, oz + doorZ + 0.5, text, 0xCC1B1B1B, ROOM_LABEL_TAG);
+        }
+        // актовый зал (без преподавателя) и служебные таблички школы
+        spawnTextDisplay(ow, ox + 19.5, oy + 5 + 3.6, oz + 15.5, "КАБ. 204 · АКТОВЫЙ ЗАЛ", 0xCC1B1B1B, ROOM_LABEL_TAG);
+        spawnTextDisplay(ow, ox + 14.5, oy + 3.6, oz + 6.5, "1 ЭТАЖ · НАЧАЛЬНАЯ И СРЕДНЯЯ ШКОЛА", 0xCC3B2F1E, FLOOR_LABEL_TAG);
+        spawnTextDisplay(ow, ox + 14.5, oy + 5 + 3.6, oz + 6.5, "2 ЭТАЖ · СТАРШАЯ ШКОЛА", 0xCC3B2F1E, FLOOR_LABEL_TAG);
+    }
+
+    /** z двери кабинета (нижняя или верхняя), по стороне кабинета на этаже. */
+    private static int doorZ(CityBuild.Room r) {
+        int zm = r.inst.d / 2;
+        int zA = zm / 2, zB = (zm + r.inst.d - 1) / 2;
+        return r.z1 <= zm ? zA : zB;
+    }
+
+    private static String roomSign(String teacher) {
+        return switch (teacher) {
+            case "sch101", "sch102" -> "НАЧАЛЬНЫЕ КЛАССЫ";
+            case "sch103", "sch104" -> "СРЕДНЯЯ ШКОЛА";
+            case "sch201" -> "ГУМАНИТАРНЫЕ НАУКИ";
+            case "sch202" -> "ТОЧНЫЕ НАУКИ";
+            default -> teacher.toUpperCase();
+        };
+    }
+
     private static final String CANTEEN_LABEL_TAG = "sovietcraft_canteen_label";
+    private static final String ROOM_LABEL_TAG = "sovietcraft_room_label";
+    private static final String FLOOR_LABEL_TAG = "sovietcraft_floor_label";
 
     /** Буфетчица и вывеска столовой (идемпотентно). */
     private static void spawnExtras(ServerLevel ow) {
@@ -171,7 +225,7 @@ public final class City {
 
     // ------------------------------------------------ достройка существующих миров
 
-    private static final int EXTRAS_VERSION = 2;
+    private static final int EXTRAS_VERSION = 3;
     private static int extras = 0;
     private static List<Runnable> extraSteps = null;
     private static int extraStep = 0;
@@ -270,7 +324,8 @@ public final class City {
     private static boolean isServiceNpc(Villager v) {
         return v.getTags().contains(Npcs.SCHOOL) || v.getTags().contains(Npcs.UNIVERSITY)
             || v.getTags().contains(Npcs.HR) || v.getTags().contains(Npcs.SHOP)
-            || v.getTags().contains(Npcs.STATION) || v.getTags().contains(Farcovshik.TAG);
+            || v.getTags().contains(Npcs.STATION) || v.getTags().contains(Farcovshik.TAG)
+            || Npcs.isEducationTag(v);
     }
 
     private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag) {
@@ -314,8 +369,6 @@ public final class City {
             a -> a.getTags().contains(LABEL_TAG));
         for (ArmorStand a : oldLabels) a.discard();
 
-        Npcs.spawnAt(ow, w(-34, 1, -11), "school");
-        Npcs.spawnAt(ow, w(35, 1, -11), "university");
         Npcs.spawnAt(ow, w(0, 1, -19), "hr");
         Npcs.spawnAt(ow, w(CityBuild.SHOP.bx + CityBuild.SHOP.cx(), 1, CityBuild.SHOP.bz + CityBuild.SHOP.d - 2), "shop");
         Farcovshik.spawnAt(ow, w(31, 1, 22));
@@ -358,6 +411,7 @@ public final class City {
             }
         }
 
+        spawnEducationExtras(ow);   // снести старых учителей/профессора, поставить преподавателей и таблички
         extras = EXTRAS_VERSION;   // в новом мире всё это уже построено шагами стройки
         Board.init(ow);
 

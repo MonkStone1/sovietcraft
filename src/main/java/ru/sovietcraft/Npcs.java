@@ -30,6 +30,68 @@ public final class Npcs {
     public static final String TOWN_STATION = "sovietcraft_station_town";
     public static final double RANGE = 8.0;
 
+    public static final String EDU_TAG = "sovietcraft_edu_";
+
+    /** Преподаватель реформы: id, тег, имя на табличке, кабинет, короткое имя, этаж (0-based), профессия. */
+    public record Teacher(String id, String tag, String name, String cabinet, String shortName, int floor,
+                          VillagerProfession profession) { }
+
+    /** Все 19 преподавателей реформы (7 школьных + 12 университетских). */
+    public static final List<Teacher> TEACHERS = List.of(
+        new Teacher("sch101", EDU_TAG + "sch101", "Учитель 1-А · М. И. Соколова", "101", "М. И. Соколова", 0, VillagerProfession.LIBRARIAN),
+        new Teacher("sch102", EDU_TAG + "sch102", "Учитель 1-Б · А. П. Кузнецова", "102", "А. П. Кузнецова", 0, VillagerProfession.CLERIC),
+        new Teacher("sch103", EDU_TAG + "sch103", "Учитель 2-А · И. С. Морозов", "103", "И. С. Морозов", 0, VillagerProfession.LIBRARIAN),
+        new Teacher("sch104", EDU_TAG + "sch104", "Учитель 2-Б · О. Н. Волкова", "104", "О. Н. Волкова", 0, VillagerProfession.CLERIC),
+        new Teacher("sch201", EDU_TAG + "sch201", "Учитель 3-А · В. П. Крылов", "201", "В. П. Крылов", 1, VillagerProfession.LIBRARIAN),
+        new Teacher("sch202", EDU_TAG + "sch202", "Учитель 3-Б · Н. А. Белова", "202", "Н. А. Белова", 1, VillagerProfession.CLERIC),
+        new Teacher("sch203", EDU_TAG + "sch203", "Директор · П. С. Громов", "203", "П. С. Громов", 1, VillagerProfession.CARTOGRAPHER),
+        new Teacher("uni101", EDU_TAG + "uni101", "Доцент · общие науки (Горный)", "101", "Общие науки", 0, VillagerProfession.LIBRARIAN),
+        new Teacher("uni102", EDU_TAG + "uni102", "Профессор геологии", "102", "Геология", 0, VillagerProfession.CLERIC),
+        new Teacher("uni103", EDU_TAG + "uni103", "Профессор горного дела", "103", "Горное дело", 0, VillagerProfession.CLERIC),
+        new Teacher("uni104", EDU_TAG + "uni104", "Декан горного факультета", "104", "Декан · Горный", 0, VillagerProfession.CARTOGRAPHER),
+        new Teacher("uni201", EDU_TAG + "uni201", "Доцент · общие науки (Агро)", "201", "Общие науки", 1, VillagerProfession.LIBRARIAN),
+        new Teacher("uni202", EDU_TAG + "uni202", "Профессор растениеводства", "202", "Растениеводство", 1, VillagerProfession.CLERIC),
+        new Teacher("uni203", EDU_TAG + "uni203", "Профессор животноводства", "203", "Животноводство и механизация", 1, VillagerProfession.CLERIC),
+        new Teacher("uni204", EDU_TAG + "uni204", "Декан агрономического факультета", "204", "Декан · Агрономический", 1, VillagerProfession.CARTOGRAPHER),
+        new Teacher("uni301", EDU_TAG + "uni301", "Доцент · общие науки (Строй)", "301", "Общие науки", 2, VillagerProfession.LIBRARIAN),
+        new Teacher("uni302", EDU_TAG + "uni302", "Профессор стройматериалов", "302", "Стройматериалы", 2, VillagerProfession.MASON),
+        new Teacher("uni303", EDU_TAG + "uni303", "Профессор конструкций", "303", "Конструкции", 2, VillagerProfession.MASON),
+        new Teacher("uni304", EDU_TAG + "uni304", "Декан строительного факультета", "304", "Декан · Строительный", 2, VillagerProfession.CARTOGRAPHER));
+
+    /** Преподаватель по id (null, если нет). */
+    public static Teacher teacher(String id) {
+        for (Teacher t : TEACHERS) if (t.id().equals(id)) return t;
+        return null;
+    }
+
+    /** Есть ли у жителя тег преподавателя реформы. */
+    public static boolean isEducationTag(net.minecraft.world.entity.Entity v) {
+        for (Teacher t : TEACHERS) if (v.getTags().contains(t.tag())) return true;
+        return false;
+    }
+
+    /** Игрок рядом с конкретным преподавателем. */
+    public static boolean nearTeacher(ServerPlayer p, String teacherId) {
+        Teacher t = teacher(teacherId);
+        return t != null && near(p, t.tag());
+    }
+
+    /** Игрок рядом с любым деканом. */
+    public static boolean nearAnyDean(ServerPlayer p) {
+        for (String d : List.of("uni104", "uni204", "uni304")) if (nearTeacher(p, d)) return true;
+        return false;
+    }
+
+    /** Декан факультета игрока (null, если факультет не выбран). */
+    public static String deanFor(String faculty) {
+        return switch (faculty == null ? "" : faculty) {
+            case "MINING" -> "uni104";
+            case "AGRO" -> "uni204";
+            case "BUILD" -> "uni304";
+            default -> null;
+        };
+    }
+
     private record Spec(String kind, String tag, String name, int dx, int dz) { }
 
     private static final List<Spec> SPECS = List.of(
@@ -55,6 +117,11 @@ public final class Npcs {
     }
 
     public static boolean nearInstitution(ServerPlayer p, String institution) {
+        if (!City.isLegacy()) {
+            String prefix = institution.equals("school") ? "sch" : "uni";
+            for (Teacher t : TEACHERS) if (t.id().startsWith(prefix) && near(p, t.tag())) return true;
+            return false;
+        }
         return near(p, institution.equals("school") ? SCHOOL : UNIVERSITY);
     }
 
@@ -74,16 +141,30 @@ public final class Npcs {
         boolean hr = entity.getTags().contains(HR);
         boolean shop = entity.getTags().contains(SHOP);
         boolean station = entity.getTags().contains(STATION) || entity.getTags().contains(TOWN_STATION);
-        if (!school && !uni && !hr && !shop && !station) return InteractionResult.PASS;
+        String teacherId = null;
+        for (Teacher t : TEACHERS) if (entity.getTags().contains(t.tag())) { teacherId = t.id(); break; }
+        if (!school && !uni && !hr && !shop && !station && teacherId == null) return InteractionResult.PASS;
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
 
-        if (school) Education.open(sp, "school");
+        if (teacherId != null) Education.openTeacher(sp, teacherId);
+        else if (school) Education.open(sp, "school");
         else if (uni) Education.open(sp, "university");
         else if (hr) Jobs.openHr(sp);
         else if (shop) Production.open(sp);
         else Transport.open(sp);
         return InteractionResult.SUCCESS;
+    }
+
+    /** Поставить преподавателей реформы по их кабинетам (дубли сносят вызывающие). Этап B: только школа. */
+    public static void spawnEducation(ServerLevel level) {
+        for (Teacher t : TEACHERS) {
+            if (!t.id().startsWith("sch")) continue;
+            BlockPos local = CityBuild.teacherSpotLocal(t.id());
+            if (local == null) continue;
+            BlockPos w = City.local(local.getX(), local.getY(), local.getZ());
+            create(level, w.getX(), w.getY(), w.getZ(), t.tag(), t.name(), t.profession());
+        }
     }
 
     /** При первом запуске мира расставляем NPC вокруг спавна (если их ещё нет). */
@@ -131,13 +212,17 @@ public final class Npcs {
     }
 
     private static void create(ServerLevel level, int x, int y, int z, Spec s) {
+        create(level, x, y, z, s.tag(), s.name(), profession(s.kind()));
+    }
+
+    private static void create(ServerLevel level, int x, int y, int z, String tag, String name, VillagerProfession prof) {
         Villager v = EntityType.VILLAGER.create(level);
         if (v == null) return;
         v.moveTo(x + 0.5, y, z + 0.5, 0f, 0f);
-        v.addTag(s.tag());
-        v.setVillagerData(v.getVillagerData().setProfession(profession(s.kind())));
+        v.addTag(tag);
+        v.setVillagerData(v.getVillagerData().setProfession(prof));
         v.setVillagerXp(1);
-        v.setCustomName(Component.literal(s.name()).withStyle(ChatFormatting.GOLD));
+        v.setCustomName(Component.literal(name).withStyle(ChatFormatting.GOLD));
         v.setCustomNameVisible(true);
         v.setNoAi(true);
         v.setInvulnerable(true);

@@ -496,3 +496,90 @@ def test_lesson_rooms_are_consistent():
                 continue
             overlap = not (ax1 < bx0 or bx1 < ax0 or az1 < bz0 or bz1 < az0)
             assert not overlap, f"{ta} и {tb} пересекаются"
+
+
+def _reform_rooms():
+    text = javasrc.strip_comments(javasrc.read_java("CityBuild"))
+    start = text.index("static final List<Room> ROOMS")
+    _, end = _balanced(text, text.index("(", start))
+    return re.findall(
+        r'new Room\("([^"]+)",\s*(SCHOOL|UNIVERSITY),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)',
+        text[start:end])
+
+
+def _classroom_furniture(x0, z0, x1, z1):
+    """Зеркало CityBuild.classroom: лектерн и столы (локальные координаты)."""
+    mx = (x0 + x1) // 2
+    lectern = (mx, z0)
+    desks = set()
+    z = z0 + 2
+    while z <= z1 - 1:
+        x = x0 + 1
+        while x <= x1 - 1:
+            desks.add((x, z))
+            x += 2
+        z += 2
+    return lectern, desks
+
+
+def test_teacher_spots_clear_of_furniture_and_doors():
+    text = javasrc.strip_comments(javasrc.read_java("CityBuild"))
+    insts = {i["label"]: i for i in javasrc.parse_insts(text)}
+    bounds = {"SCHOOL": (insts["ШКОЛА №1"]["w"], insts["ШКОЛА №1"]["d"]),
+              "UNIVERSITY": (insts["УНИВЕРСИТЕТ"]["w"], insts["УНИВЕРСИТЕТ"]["d"])}
+    for teacher, inst, floor, x0, z0, x1, z1, tx, tz in _reform_rooms():
+        floor, x0, z0, x1, z1, tx, tz = int(floor), int(x0), int(z0), int(x1), int(z1), int(tx), int(tz)
+        lectern, desks = _classroom_furniture(x0, z0, x1, z1)
+        assert (tx, tz) != lectern, f"{teacher}: место в лектерне"
+        assert (tx, tz) not in desks, f"{teacher}: место в столе"
+        # крылья здания: двери в двух колоннах x1=cx-5, x2=cx+5 на zA и zB
+        w, d = bounds[inst]
+        cx, zm = w // 2, d // 2
+        zA, zB = zm // 2, (zm + d - 1) // 2
+        doors = {(cx - 5, zA), (cx + 5, zA), (cx - 5, zB), (cx + 5, zB)}
+        assert (tx, tz) not in doors, f"{teacher}: место в двери"
+        # y преподавателя: этаж * высота + 1 (проверяется по instFloor y())
+        assert tz >= z0 + 1, f"{teacher}: преподаватель не у передней стены"
+
+
+def test_reform_teachers_are_wired_in_npcs():
+    npcs = javasrc.strip_comments(javasrc.read_java("Npcs"))
+    assert "TEACHERS" in npcs and "EDU_TAG" in npcs
+    assert '"sovietcraft_edu_"' in npcs
+    assert "isEducationTag" in npcs and "nearTeacher" in npcs and "teacherSpotLocal" in npcs
+    assert "spawnEducation" in npcs
+    teachers = re.findall(r'new Teacher\("([^"]+)"', npcs)
+    assert len(teachers) == 19, f"преподавателей: {len(teachers)}"
+    assert len(set(teachers)) == len(teachers)
+    for t in teachers:
+        tag = "sovietcraft_edu_" + t
+        assert len(tag) <= 32, f"тег длиннее 32: {tag}"
+    # те же 19 кабинетов, что и в CityBuild.ROOMS
+    room_teachers = {r[0] for r in _reform_rooms()}
+    assert room_teachers == set(teachers), "Npcs.TEACHERS и CityBuild.ROOMS расходятся"
+
+
+def test_reform_world_extras_and_tags():
+    city = javasrc.read_java("City")
+    clean = javasrc.strip_comments(city)
+    assert "EXTRAS_VERSION = 3" in clean
+    assert "spawnEducationExtras" in clean
+    assert "ROOM_LABEL_TAG" in clean and "FLOOR_LABEL_TAG" in clean
+    for tag in re.findall(r'(ROOM_LABEL_TAG|FLOOR_LABEL_TAG) = "([^"]+)"', clean):
+        assert len(tag[1]) <= 32
+        assert tag[1].startswith("sovietcraft_")
+
+
+def test_reform_actions_registered():
+    actions = javasrc.strip_comments(javasrc.read_java("Actions"))
+    for case in ["lesson_start", "study_back", "study_teacher", "lesson_note", "answer", "exam_start"]:
+        assert f'"{case}"' in actions, f"нет действия {case}"
+    assert "arg.length() > 32" in actions
+    # учебная навигация «назад» не требует близости преподавателя
+    assert "study_back" in actions
+
+
+def test_school_labels_match_floors():
+    city = javasrc.strip_comments(javasrc.read_java("City"))
+    for floor_text in ("1 ЭТАЖ", "2 ЭТАЖ", "АКТОВЫЙ ЗАЛ", "ДИРЕКТОР"):
+        assert floor_text in city, floor_text

@@ -13,10 +13,28 @@ public final class Actions {
         switch (action) {
             case "journal" -> Ui.journal(p);
             case "study" -> {
-                if (!arg.equals("school") && !arg.equals("university")) return;
-                if (Npcs.nearInstitution(p, arg)) Education.open(p, arg);
-                else Party.say(p, "Вы отошли от учебного заведения.", ChatFormatting.RED);
+                if (arg.equals("school") || arg.equals("university")) {
+                    if (Npcs.nearInstitution(p, arg)) Education.open(p, arg);
+                    else Party.say(p, "Вы отошли от учебного заведения.", ChatFormatting.RED);
+                    return;
+                }
+                Npcs.Teacher t = Npcs.teacher(arg);
+                if (t == null) return;
+                if (Npcs.nearTeacher(p, arg)) Education.openTeacher(p, arg);
+                else Party.say(p, "Вы отошли от преподавателя.", ChatFormatting.RED);
             }
+            case "study_teacher" -> {
+                Npcs.Teacher t = Npcs.teacher(arg);
+                if (t == null) return;
+                Education.openTeacher(p, arg);
+            }
+            case "lesson_note" -> {
+                Npcs.Teacher t = Npcs.teacher(arg);
+                if (t == null) return;
+                if (Npcs.nearTeacher(p, arg)) Education.openLessonNote(p, arg);
+                else Party.say(p, "Вы отошли от преподавателя.", ChatFormatting.RED);
+            }
+            case "study_back" -> Education.studyBack(p, arg);
             case "faculty" -> {
                 if (Npcs.near(p, Npcs.UNIVERSITY)) Education.chooseFaculty(p, arg);
                 else Party.say(p, "Вы отошли от университета.", ChatFormatting.RED);

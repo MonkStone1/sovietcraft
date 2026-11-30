@@ -146,6 +146,25 @@ public final class Education {
     public static List<String> educationLines(ServerPlayer p) {
         Careers.Career c = Careers.get(p);
         List<String> out = new ArrayList<>();
+        if (reformSchool(c)) {
+            if (c.stage >= 3) out.add("Школа №1: аттестат зрелости получен");
+            else {
+                int lo = countPassed(c, Exams.schoolStageLessons(1)) + countPassed(c, Exams.schoolStageLessons(2));
+                int hi = countPassed(c, Exams.schoolStageLessons(3));
+                out.add("Школа №1: 1 этаж " + lo + "/8 · 2 этаж " + hi + "/8");
+                Exams.Lesson next = nextSchoolLesson(c);
+                if (next != null) out.add("Следующий урок: каб. " + cabinetOf(next) + ", " + next.title());
+            }
+            if (c.faculty != null) {
+                List<Exams.Lesson> fl = Exams.facultyLessons(Faculty.of(c.faculty));
+                out.add("Университет: " + facultyTitle(c.faculty) + " · " + countPassed(c, fl) + "/12"
+                        + (allCorePassed(c) ? " (общие 4/4 — перезачёт)" : ""));
+            } else if (c.stage >= 3 && c.degrees.isEmpty()) out.add("Университет: не поступил(а) · деканаты: каб. 104, 204, 304");
+            for (String d : c.degrees) out.add("Диплом: " + facultyTitle(d));
+            if (c.postgrad > 0) out.add("Степень: " + postgradTitle(c.postgrad));
+            else if (c.postgradStudy > 0) out.add("Учится: " + Postgrad.ofLevel(c.postgradStudy).shortTitle);
+            return out;
+        }
         out.add("Школа: " + (c.stage >= 3 ? "среднее (аттестат)" : c.stage == 0 ? "не начата"
             : c.stage == 1 ? "начальная окончена" : "средняя окончена"));
         if (c.degrees.isEmpty()) out.add("Высшее: нет");
@@ -158,10 +177,36 @@ public final class Education {
         return out;
     }
 
+    private static List<Exams.Lesson> lessonsOf(String... teachers) {
+        List<Exams.Lesson> out = new ArrayList<>();
+        for (String t : teachers) out.addAll(Exams.lessonsOfTeacher(t));
+        return out;
+    }
+
     /** Конспекты всех этапов (открытые содержат текст). */
     public static List<Journal.Note> notes(ServerPlayer p) {
         Careers.Career c = Careers.get(p);
         List<Journal.Note> list = new ArrayList<>();
+        if (reformSchool(c)) {
+            List<Exams.Lesson> core = Exams.coreLessons();
+            list.add(groupNote("Начальная школа · каб. 101–102", "Нач. школа", c, lessonsOf("sch101", "sch102")));
+            list.add(groupNote("Средняя школа · каб. 103–104", "Сред. школа", c, lessonsOf("sch103", "sch104")));
+            list.add(groupNote("Старшая школа · каб. 201–202", "Старш. школа", c, lessonsOf("sch201", "sch202")));
+            list.add(groupNote("Горный · общие дисциплины", "Гор. общие", c, core));
+            list.add(groupNote("Горный · геология", "Гор. геология", c, lessonsOf("uni102")));
+            list.add(groupNote("Горный · горное дело", "Гор. горное дело", c, lessonsOf("uni103")));
+            list.add(groupNote("Агро · общие дисциплины", "Агро. общие", c, core));
+            list.add(groupNote("Агро · агрономия", "Агро. агрономия", c, lessonsOf("uni202")));
+            list.add(groupNote("Агро · механизация", "Агро. механизация", c, lessonsOf("uni203")));
+            list.add(groupNote("Строй · общие дисциплины", "Стр. общие", c, core));
+            list.add(groupNote("Строй · материалы", "Стр. материалы", c, lessonsOf("uni302")));
+            list.add(groupNote("Строй · конструкции", "Стр. конструкции", c, lessonsOf("uni303")));
+            for (Postgrad pg : Postgrad.values()) {
+                int status = c.postgrad >= pg.level() ? 2 : c.postgradStudy == pg.level() ? 1 : 0;
+                list.add(postgradNote(pg, status));
+            }
+            return list;
+        }
 
         list.add(note("Начальная школа", "Нач. школа", c.stage >= 1 ? 2 : 1, Stage.SCHOOL_1, null, null));
         list.add(note("Средняя школа", "Сред. школа", c.stage >= 2 ? 2 : c.stage == 1 ? 1 : 0, Stage.SCHOOL_2, null, null));
@@ -191,6 +236,13 @@ public final class Education {
         return n;
     }
 
+    private static Journal.Note postgradNote(Postgrad pg, int status) {
+        Journal.Note n = new Journal.Note();
+        n.title = pg.title; n.shortTitle = pg.shortTitle; n.status = status;
+        if (status > 0) n.lines.addAll(Exams.lesson(pg));
+        return n;
+    }
+
     // ------------------------------------------------------------------ окна
 
     public static void open(ServerPlayer p, String institution) {
@@ -198,7 +250,16 @@ public final class Education {
         if (institution.equals("school")) openSchool(p, c); else openUniversity(p, c);
     }
 
+    private static boolean reformSchool(Careers.Career c) {
+        return !City.isLegacy() || !c.lessons.isEmpty();
+    }
+
     private static void openSchool(ServerPlayer p, Careers.Career c) {
+        if (reformSchool(c)) { openSchoolReform(p, c); return; }
+        openSchoolLegacy(p, c);
+    }
+
+    private static void openSchoolLegacy(ServerPlayer p, Careers.Career c) {
         Panel pan = new Panel("Школа №1");
         if (c.stage >= 3) {
             pan.text("Вы окончили школу: аттестат зрелости получен.",
@@ -217,6 +278,11 @@ public final class Education {
     }
 
     private static void openUniversity(ServerPlayer p, Careers.Career c) {
+        if (reformSchool(c)) { openUniversityReform(p, c); return; }
+        openUniversityLegacy(p, c);
+    }
+
+    private static void openUniversityLegacy(ServerPlayer p, Careers.Career c) {
         Panel pan = new Panel("Университет");
         if (c.stage < 3) {
             pan.text("Без аттестата зрелости вас не примут. Сначала закончите школу.");
@@ -380,6 +446,24 @@ public final class Education {
         Careers.Career c = Careers.get(p);
         Stage st = nextStage(c);
         if (st == null || n != st.number()) return;
+
+        // реформа: допуск к итоговому экзамену только при всех уроках этапа
+        if (reformSchool(c)) {
+            boolean ok = switch (st) {
+                case SCHOOL_1 -> schoolStagePassed(c, 1);
+                case SCHOOL_2 -> schoolStagePassed(c, 2);
+                case SCHOOL_3 -> schoolStagePassed(c, 3);
+                case UNI_1 -> allCorePassed(c);
+                case UNI_2 -> {
+                    Faculty ff = Faculty.of(c.faculty);
+                    yield ff != null && facultyPassed(c, ff);
+                }
+            };
+            if (!ok) {
+                Party.say(p, "Допуск к экзамену не выдан: сначала сдайте все уроки этапа.", ChatFormatting.RED);
+                return;
+            }
+        }
 
         if (!Npcs.nearInstitution(p, st.institution)) {
             Party.say(p, "Экзамен принимают только в аудитории: подойдите к учителю или профессору.", ChatFormatting.RED);
@@ -770,5 +854,206 @@ public final class Education {
         }
         SESSIONS.put(id, s);
         sendQuestion(p, s);
+    }
+
+    // ------------------------------------------------- реформа: окна и навигация
+
+    static String cabinetOf(Exams.Lesson le) {
+        if ("uni-core".equals(le.teacher())) return "x01";
+        return le.teacher().substring(3);
+    }
+
+    private static String floorArg(String teacher) {
+        if (teacher.startsWith("sch")) return teacher.charAt(3) == '1' ? "school:1" : "school:2";
+        return "uni:" + teacher.substring(3, 4);
+    }
+
+    private static String floorLine(String teacher) {
+        return switch (teacher) {
+            case "sch101", "sch102", "sch103", "sch104" -> "1 этаж · Начальная и средняя школа";
+            case "sch201", "sch202", "sch203" -> "2 этаж · Старшая школа";
+            case "uni101", "uni102", "uni103", "uni104" -> "1 этаж · Горный факультет";
+            case "uni201", "uni202", "uni203", "uni204" -> "2 этаж · Агрономический факультет";
+            default -> "3 этаж · Строительный факультет";
+        };
+    }
+
+    static Exams.Lesson nextSchoolLesson(Careers.Career c) {
+        for (int st = 1; st <= 3; st++)
+            for (Exams.Lesson l : Exams.schoolStageLessons(st))
+                if (!c.lessons.contains(l.id())) return l;
+        return null;
+    }
+
+    /** Клик по преподавателю: его кабинет (директор/декан — служебное окно). */
+    public static void openTeacher(ServerPlayer p, String teacherId) {
+        Npcs.Teacher t = Npcs.teacher(teacherId);
+        if (t == null) return;
+        if (teacherId.equals("sch203")) { openDirector(p); return; }
+        if (teacherId.equals("uni104") || teacherId.equals("uni204") || teacherId.equals("uni304")) { openDean(p, t); return; }
+        openCabinet(p, t);
+    }
+
+    /** Навигация «назад» без повторной проверки близости. */
+    public static void studyBack(ServerPlayer p, String arg) {
+        if (arg.startsWith("school:")) openSchoolFloor(p, arg.substring(7));
+        else if (arg.startsWith("uni:")) openUniversityFloor(p, arg.substring(4));
+        else if (arg.equals("school") || arg.equals("university")) open(p, arg);
+    }
+
+    /** Конспекты кабинета (окно урока). */
+    public static void openLessonNote(ServerPlayer p, String teacherId) {
+        Npcs.Teacher t = Npcs.teacher(teacherId);
+        if (t == null) return;
+        List<Exams.Lesson> ls = Exams.lessonsOfTeacher(teacherId);
+        Panel pan = new Panel("Конспекты · КАБ. " + t.cabinet());
+        for (int i = 0; i < ls.size(); i++) {
+            Exams.Lesson l = ls.get(i);
+            pan.text("— " + l.number() + ". " + l.title());
+            for (String line : l.note()) pan.text(line);
+            if (i + 1 < ls.size()) pan.text("");
+        }
+        pan.button("Назад", "study_teacher", teacherId);
+        pan.close();
+        Ui.send(p, pan);
+    }
+
+    private static void openCabinet(ServerPlayer p, Npcs.Teacher t) {
+        Careers.Career c = Careers.get(p);
+        String inst = t.id().startsWith("sch") ? "ШКОЛА №1" : "УНИВЕРСИТЕТ";
+        List<Exams.Lesson> ls = Exams.lessonsOfTeacher(t.id());
+        int done = countPassed(c, ls);
+        Panel pan = new Panel(inst + " · КАБ. " + t.cabinet() + " · " + t.shortName().toUpperCase(java.util.Locale.ROOT));
+        pan.progress = floorLine(t.id()) + " · " + done + "/" + ls.size() + " уроков";
+        for (Exams.Lesson l : ls)
+            pan.text((c.lessons.contains(l.id()) ? "[✓] " : "[ ] ") + l.number() + ". " + l.title());
+        Exams.Lesson next = null;
+        for (Exams.Lesson l : ls) if (!c.lessons.contains(l.id())) { next = l; break; }
+        if (next == null) {
+            pan.text("", "Кабинет закрыт: все уроки сданы, зачёт поставлен.");
+        } else {
+            String blocked = lessonBlockReason(c, next);
+            boolean inRoom = inLessonRoom(p, next);
+            boolean order = lessonOrderOk(c, next);
+            boolean ok = blocked == null && inRoom && order;
+            String hint = blocked != null ? blocked
+                : !inRoom ? "Этот урок ведёт " + t.shortName() + ", каб. " + t.cabinet()
+                : !order ? "Сначала сдайте предыдущий урок" : null;
+            pan.button("Сдать урок " + next.number() + " · " + next.title(), "lesson_start", next.id(), ok, hint);
+        }
+        if (t.id().equals("sch101") && c.stage == 0 && schoolStagePassed(c, 1))
+            examButton(pan, p, c, Stage.SCHOOL_1, null, KIND_REGULAR);
+        if (t.id().equals("sch103") && c.stage == 1 && schoolStagePassed(c, 2))
+            examButton(pan, p, c, Stage.SCHOOL_2, null, KIND_REGULAR);
+        pan.button("Конспект", "lesson_note", t.id());
+        pan.button("Назад", "study_back", floorArg(t.id()));
+        pan.close();
+        Ui.send(p, pan);
+    }
+
+    private static void openSchoolReform(ServerPlayer p, Careers.Career c) {
+        List<Exams.Lesson> st1 = Exams.schoolStageLessons(1);
+        List<Exams.Lesson> st2 = Exams.schoolStageLessons(2);
+        List<Exams.Lesson> st3 = Exams.schoolStageLessons(3);
+        int d1 = countPassed(c, st1) + countPassed(c, st2);
+        int d2 = countPassed(c, st3);
+        Panel pan = new Panel("ШКОЛА №1");
+        pan.text("1 этаж · Начальная и средняя школа: " + d1 + "/8",
+                 "2 этаж · Старшая школа: " + d2 + "/8", "");
+        Exams.Lesson next = nextSchoolLesson(c);
+        if (next != null) pan.text("Следующий урок: каб. " + cabinetOf(next) + " · " + next.title());
+        if (c.stage < 3) {
+            for (int s = 1; s <= 3; s++) {
+                if (c.stage == s - 1 && schoolStagePassed(c, s)) {
+                    String where = s == 3 ? "директор (каб. 203)" : "классный руководитель (каб. " + (s == 1 ? "101" : "103") + ")";
+                    pan.text("Этап закрыт: экзамен принимает " + where + ".");
+                }
+            }
+        } else {
+            pan.text("Школа окончена: аттестат зрелости получен.");
+            pan.text("Дальше — университет: деканаты на 1–3 этажах (каб. 104, 204, 304).");
+        }
+        pan.button("1 этаж · Начальная и средняя · " + d1 + "/8", "study_back", "school:1");
+        pan.button("2 этаж · Старшая школа · " + d2 + "/8", "study_back", "school:2");
+        pan.close();
+        Ui.send(p, pan);
+    }
+
+    private static void openSchoolFloor(ServerPlayer p, String arg) {
+        Careers.Career c = Careers.get(p);
+        int floor = "2".equals(arg) ? 2 : 1;
+        Panel pan = new Panel("ШКОЛА №1 · " + floor + " ЭТАЖ");
+        pan.progress = floor == 1 ? "Начальная и средняя школа" : "Старшая школа";
+        for (Npcs.Teacher t : Npcs.TEACHERS) {
+            if (!t.id().startsWith("sch") || t.floor() != floor - 1) continue;
+            if (t.id().equals("sch203")) {
+                pan.button("КАБ. 203 · Директор · П. С. Громов", "study_teacher", "sch203");
+                continue;
+            }
+            List<Exams.Lesson> ls = Exams.lessonsOfTeacher(t.id());
+            pan.button("КАБ. " + t.cabinet() + " · " + t.shortName() + " · " + countPassed(c, ls) + "/" + ls.size(),
+                       "study_teacher", t.id());
+        }
+        if (floor == 2) pan.text("КАБ. 204 · Актовый зал");
+        pan.button("Назад", "study", "school");
+        pan.close();
+        Ui.send(p, pan);
+    }
+
+    private static void openDirector(ServerPlayer p) {
+        Careers.Career c = Careers.get(p);
+        Panel pan = new Panel("ШКОЛА №1 · КАБ. 203 · ДИРЕКТОР П. С. ГРОМОВ");
+        if (c.stage < 2) {
+            pan.text("Старшая школа открывается после средней (каб. 103–104).");
+        } else if (c.stage == 2) {
+            boolean ready = schoolStagePassed(c, 3);
+            pan.text(ready ? "Все 8 уроков старшей школы сданы."
+                           : "Нужны все 8 уроков старшей школы: каб. 201–202.");
+            examButton(pan, p, c, Stage.SCHOOL_3, null, KIND_REGULAR);
+        } else {
+            pan.text("Школа окончена: аттестат зрелости у вас на руках.",
+                     "Дорога в университет — деканаты на 1–3 этажах.");
+        }
+        pan.button("Назад", "study_back", "school:2");
+        pan.close();
+        Ui.send(p, pan);
+    }
+
+    private static void openUniversityReform(ServerPlayer p, Careers.Career c) {
+        openUniversityPlaceholder(p, c);
+    }
+
+    private static void openUniversityPlaceholder(ServerPlayer p, Careers.Career c) {
+        Panel pan = new Panel("УНИВЕРСИТЕТ");
+        pan.text("Реформа образования: университет открывается после школы.",
+                 "Три факультета — по этажу каждый: Горный, Агрономический, Строительный.", "");
+        if (c.stage < 3) pan.text("Нужен аттестат зрелости (школа).");
+        else pan.text("Приём ведут деканаты на каждом этаже: каб. 104, 204, 304.");
+        pan.button("Назад", "study", "school");
+        pan.close();
+        Ui.send(p, pan);
+    }
+
+    private static void openDean(ServerPlayer p, Npcs.Teacher t) {
+        openUniversityPlaceholder(p, Careers.get(p));
+    }
+
+    private static void openUniversityFloor(ServerPlayer p, String arg) {
+        openUniversityPlaceholder(p, Careers.get(p));
+    }
+
+    private static Journal.Note groupNote(String title, String shortTitle, Careers.Career c, List<Exams.Lesson> ls) {
+        Journal.Note n = new Journal.Note();
+        n.title = title; n.shortTitle = shortTitle;
+        int done = countPassed(c, ls);
+        n.status = done == 0 ? 0 : done == ls.size() ? 2 : 1;
+        for (Exams.Lesson l : ls) {
+            String mark = c.lessons.contains(l.id()) ? "[✓]" : "[ ]";
+            n.lines.add(mark + " Каб. " + cabinetOf(l) + " · " + l.number() + ". " + l.title());
+            n.lines.addAll(l.note());
+            n.lines.add("");
+        }
+        if (!n.lines.isEmpty() && n.lines.get(n.lines.size() - 1).isEmpty()) n.lines.remove(n.lines.size() - 1);
+        return n;
     }
 }
