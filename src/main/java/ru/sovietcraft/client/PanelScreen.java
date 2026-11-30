@@ -137,13 +137,23 @@ public class PanelScreen extends Screen {
             Panel.Btn b = panel.buttons.get(i);
             int x = px + 20 + (i % cols) * (bw + 10);
             int y = by + (i / cols) * step;
-            Button w = Button.builder(Component.literal(b.label), btn -> onPressed(b))
+            Button w = Button.builder(Component.literal(fit(b.label, bw - 8)), btn -> onPressed(b))
                 .bounds(x, y, bw, 20).build();
             w.active = b.enabled;
             if (b.hint != null && !b.hint.isEmpty()) w.setTooltip(Tooltip.create(Component.literal(b.hint)));
             addRenderableWidget(w);
             paperButtons.add(w);
         }
+    }
+
+    /** Подпись кнопки не должна вылезать за её края: ужимаем с многоточием. */
+    private String fit(String label, int maxW) {
+        if (label == null) return "";
+        if (font.width(label) <= maxW) return label;
+        String ell = "…";
+        String s = label;
+        while (s.length() > 1 && font.width(s + ell) > maxW) s = s.substring(0, s.length() - 1);
+        return s + ell;
     }
 
     private void onPressed(Panel.Btn b) {
@@ -220,12 +230,29 @@ public class PanelScreen extends Screen {
         g.fill(px - 2, py - 2, px + pw + 2, py + ph + 2, 0xFFD4AF37);
         paper(g, px, py, pw, ph);
         g.fill(px, py, px + pw, py + 22, 0x557A1A1F);
-        g.drawCenteredString(font, title, px + pw / 2, py + 7, 0xFF8C1C13);
+        {
+            int maxW = pw - 16;
+            String t = this.title.getString();
+            int tw = font.width(t);
+            if (tw <= maxW) {
+                g.drawCenteredString(font, this.title, px + pw / 2, py + 7, 0xFF8C1C13);
+            } else {
+                float k = (float) maxW / tw;
+                PoseStack ps = g.pose();
+                ps.pushPose();
+                ps.translate(px + pw / 2f, py + 7, 0);
+                ps.scale(k, k, 1f);
+                g.drawString(font, t, (int) (-tw / 2f), 0, 0xFF8C1C13, false);
+                ps.popPose();
+            }
+        }
         if (panel.progress != null) {
             PoseStack ps = g.pose();
             ps.pushPose();
             float k = 0.85f;
-            float w = font.width(panel.progress) * k;
+            int w0 = font.width(panel.progress);
+            if (w0 * k > pw - 16) k = (pw - 16f) / w0;
+            float w = w0 * k;
             ps.translate(px + pw / 2 - w / 2f, py + 26, 0);
             ps.scale(k, k, 1f);
             g.drawString(font, panel.progress, 0, 0, 0xFF7A6E5A, false);

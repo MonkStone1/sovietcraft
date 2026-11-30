@@ -562,7 +562,7 @@ def test_reform_teachers_are_wired_in_npcs():
 def test_reform_world_extras_and_tags():
     city = javasrc.read_java("City")
     clean = javasrc.strip_comments(city)
-    assert "EXTRAS_VERSION = 5" in clean
+    assert "EXTRAS_VERSION = 6" in clean
     assert "spawnEducationExtras" in clean
     assert "ROOM_LABEL_TAG" in clean and "FLOOR_LABEL_TAG" in clean
     for tag in re.findall(r'(ROOM_LABEL_TAG|FLOOR_LABEL_TAG) = "([^"]+)"', clean):

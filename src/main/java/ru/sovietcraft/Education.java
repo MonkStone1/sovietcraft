@@ -926,11 +926,6 @@ public final class Education {
         return le.teacher().substring(3);
     }
 
-    private static String floorArg(String teacher) {
-        if (teacher.startsWith("sch")) return teacher.charAt(3) == '1' ? "school:1" : "school:2";
-        return "uni:" + teacher.substring(3, 4);
-    }
-
     private static String floorLine(String teacher) {
         return switch (teacher) {
             case "sch101", "sch102", "sch103", "sch104" -> "1 этаж · Начальная и средняя школа";
@@ -946,6 +941,11 @@ public final class Education {
             for (Exams.Lesson l : Exams.schoolStageLessons(st))
                 if (!c.lessons.contains(l.id())) return l;
         return null;
+    }
+
+    private static String surname(String shortName) {
+        int i = shortName.lastIndexOf(' ');
+        return i >= 0 ? shortName.substring(i + 1) : shortName;
     }
 
     /** Клик по преподавателю: его кабинет (директор/декан — служебное окно). */
@@ -968,7 +968,14 @@ public final class Education {
     public static void openLessonNote(ServerPlayer p, String teacherId) {
         Npcs.Teacher t = Npcs.teacher(teacherId);
         if (t == null) return;
+        Careers.Career c = Careers.get(p);
         List<Exams.Lesson> ls = Exams.lessonsOfTeacher(teacherId);
+        Exams.Lesson nextCheck = null;
+        for (Exams.Lesson l : ls) if (!c.lessons.contains(l.id())) { nextCheck = l; break; }
+        if (nextCheck != null && !lessonOrderOk(c, nextCheck)) {
+            Party.say(p, "Сначала сдайте предыдущий урок этого кабинета (урок " + (nextCheck.number() - 1) + ").", ChatFormatting.RED);
+            return;
+        }
         Panel pan = new Panel("Конспекты · КАБ. " + t.cabinet());
         for (int i = 0; i < ls.size(); i++) {
             Exams.Lesson l = ls.get(i);
@@ -976,7 +983,6 @@ public final class Education {
             for (String line : l.note()) pan.text(line);
             if (i + 1 < ls.size()) pan.text("");
         }
-        pan.button("Назад", "study_teacher", teacherId);
         pan.close();
         Ui.send(p, pan);
     }
@@ -985,6 +991,12 @@ public final class Education {
         Careers.Career c = Careers.get(p);
         String inst = t.id().startsWith("sch") ? "ШКОЛА №1" : "УНИВЕРСИТЕТ";
         List<Exams.Lesson> ls = Exams.lessonsOfTeacher(t.id());
+        Exams.Lesson nextCheck = null;
+        for (Exams.Lesson l : ls) if (!c.lessons.contains(l.id())) { nextCheck = l; break; }
+        if (nextCheck != null && !lessonOrderOk(c, nextCheck)) {
+            Party.say(p, "Сначала сдайте предыдущий урок этого кабинета (урок " + (nextCheck.number() - 1) + ").", ChatFormatting.RED);
+            return;
+        }
         int done = countPassed(c, ls);
         Panel pan = new Panel(inst + " · КАБ. " + t.cabinet() + " · " + t.shortName().toUpperCase(java.util.Locale.ROOT));
         pan.progress = floorLine(t.id()) + " · " + done + "/" + ls.size() + " уроков";
@@ -1009,7 +1021,6 @@ public final class Education {
         if (t.id().equals("sch103") && c.stage == 1 && schoolStagePassed(c, 2))
             examButton(pan, p, c, Stage.SCHOOL_2, null, KIND_REGULAR);
         pan.button("Конспект", "lesson_note", t.id());
-        pan.button("Назад", "study_back", floorArg(t.id()));
         pan.close();
         Ui.send(p, pan);
     }
@@ -1050,12 +1061,13 @@ public final class Education {
         for (Npcs.Teacher t : Npcs.TEACHERS) {
             if (!t.id().startsWith("sch") || t.floor() != floor - 1) continue;
             if (t.id().equals("sch203")) {
-                pan.button("КАБ. 203 · Директор · П. С. Громов", "study_teacher", "sch203");
+                pan.button("203 · Директор · Громов", "study_teacher", "sch203", true,
+                           "Каб. 203 · Директор П. С. Громов");
                 continue;
             }
             List<Exams.Lesson> ls = Exams.lessonsOfTeacher(t.id());
-            pan.button("КАБ. " + t.cabinet() + " · " + t.shortName() + " · " + countPassed(c, ls) + "/" + ls.size(),
-                       "study_teacher", t.id());
+            pan.button(t.cabinet() + " · " + surname(t.shortName()) + " · " + countPassed(c, ls) + "/" + ls.size(),
+                       "study_teacher", t.id(), true, "Каб. " + t.cabinet() + " · " + t.shortName());
         }
         if (floor == 2) pan.text("КАБ. 204 · Актовый зал");
         pan.button("Назад", "study", "school");
@@ -1077,7 +1089,6 @@ public final class Education {
             pan.text("Школа окончена: аттестат зрелости у вас на руках.",
                      "Дорога в университет — деканаты на 1–3 этажах.");
         }
-        pan.button("Назад", "study_back", "school:2");
         pan.close();
         Ui.send(p, pan);
     }
@@ -1130,13 +1141,14 @@ public final class Education {
         for (Npcs.Teacher t : Npcs.TEACHERS) {
             if (!t.id().startsWith("uni" + floor)) continue;
             if (t.id().endsWith("04")) {
-                pan.button("КАБ. " + t.cabinet() + " · Деканат · " + t.shortName(), "study_teacher", t.id());
+                pan.button(t.cabinet() + " · Деканат · " + surname(t.shortName()), "study_teacher", t.id(), true,
+                           "Каб. " + t.cabinet() + " · Деканат · " + t.shortName());
                 continue;
             }
             List<Exams.Lesson> ls = Exams.lessonsOfTeacher(t.id());
-            String name = t.id().substring(3).endsWith("01") ? "Общественные науки" : t.shortName();
-            pan.button("КАБ. " + t.cabinet() + " · " + name + " · " + countPassed(c, ls) + "/" + ls.size(),
-                       "study_teacher", t.id());
+            String name = t.id().substring(3).endsWith("01") ? "Общ. науки" : surname(t.shortName());
+            pan.button(t.cabinet() + " · " + name + " · " + countPassed(c, ls) + "/" + ls.size(),
+                       "study_teacher", t.id(), true, "Каб. " + t.cabinet() + " · " + t.shortName());
         }
         pan.button("Назад", "study", "university");
         pan.close();
@@ -1200,7 +1212,6 @@ public final class Education {
             pan.text("Вы уже учитесь на «" + facultyTitle(c.faculty) + "».",
                      "Сначала получите диплом там — второе высшее открывается после выпуска.");
         }
-        pan.button("Назад", "study_back", floorArg(t.id()));
         pan.close();
         Ui.send(p, pan);
     }

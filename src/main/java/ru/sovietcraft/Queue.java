@@ -40,7 +40,7 @@ public final class Queue {
         if (sp.isShiftKeyDown()) {
             if (hand == InteractionHand.MAIN_HAND) {
                 if (City.isLegacy() || Npcs.near(sp, Npcs.SHOP)) Currency.shopInteraction(sp);
-                else Party.say(sp, "Приёмка и промтоварный магазин — в цехе (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
+                else Party.say(sp, "Приёмка сырья — в цеху (надпись «ЦЕХ» на площади), талоны — у буфетчицы в столовой.", ChatFormatting.YELLOW);
             }
             return InteractionResult.SUCCESS;
         }

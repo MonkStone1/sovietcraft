@@ -51,6 +51,12 @@ public final class Canteen {
         if (!entity.getTags().contains(TAG)) return InteractionResult.PASS;
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
+        // присесть + клик: пустая рука — купить талон; предмет — сырьё принимают в цеху
+        if (sp.isShiftKeyDown()) {
+            if (sp.getMainHandItem().isEmpty()) Currency.buyTalon(sp);
+            else Party.say(sp, "Сырьё принимают на приёмке в цеху (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
+            return InteractionResult.SUCCESS;
+        }
         open(sp);
         return InteractionResult.SUCCESS;
     }
@@ -59,7 +65,9 @@ public final class Canteen {
         int talons = Party.count(p, ModItems.TALON), rub = Currency.balance(p);
         Panel pan = new Panel("Столовая");
         pan.text("Буфетчица: «Не задерживайте очередь, граждане!»",
-            "Рублей: " + rub + " · продовольственных талонов: " + talons);
+            "Рублей: " + rub + " · продовольственных талонов: " + talons,
+            "Талоны: присесть + клик с пустой рукой — " + Currency.TALON_PRICE
+                + " р. за штуку (не больше " + Currency.TALON_DAILY_LIMIT + " в сутки).");
         pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", "canteen_buy", "cutlet",
             rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
         pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", "canteen_buy", "compote",

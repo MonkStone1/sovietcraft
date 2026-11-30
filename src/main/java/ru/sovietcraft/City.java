@@ -176,19 +176,23 @@ public final class City {
             int zm = r.inst.d / 2;
             int zA = zm / 2, zB = (zm + r.inst.d - 1) / 2;
             int doorZ = r.z1 <= zm ? zA : zB;
-            int doorX = r.tx < r.inst.cx() ? r.inst.cx() - 5 : r.inst.cx() + 5;
+            boolean westRoom = r.tx < r.inst.cx();
+            int doorX = westRoom ? r.inst.cx() - 5 : r.inst.cx() + 5;
+            // надпись висит чуть снаружи от стены (в сторону коридора) и смотрит в проход
+            double signX = ox + r.inst.bx + doorX + 0.5 + (westRoom ? 0.35 : -0.35);
+            float yaw = westRoom ? 270f : 90f;
             String text;
             if (r.teacher.equals("sch203")) text = "КАБ. 203 · ДИРЕКТОР";
             else if (r.teacher.startsWith("uni") && r.teacher.endsWith("04")) text = "КАБ. " + t.cabinet() + " · ДЕКАНАТ";
             else text = "КАБ. " + t.cabinet() + " · " + roomSign(r.teacher);
-            spawnTextDisplay(ow, ox + r.inst.bx + doorX + 0.5, oy + r.floor * r.inst.h + 3.6, oz + r.inst.bz + doorZ + 0.5,
-                text, 0xCC1B1B1B, ROOM_LABEL_TAG);
+            spawnTextDisplay(ow, signX, oy + r.floor * r.inst.h + 3.6, oz + r.inst.bz + doorZ + 0.5,
+                text, 0xCC1B1B1B, ROOM_LABEL_TAG, yaw, 0.85f);
         }
-        // актовый зал — школа, 2 этаж, юго-западное крыло
-        spawnTextDisplay(ow, ox + CityBuild.SCHOOL.bx + 19.5, oy + 5 + 3.6, oz + CityBuild.SCHOOL.bz + 15.5,
-            "КАБ. 204 · АКТОВЫЙ ЗАЛ", 0xCC1B1B1B, ROOM_LABEL_TAG);
-        floorLabel(ow, CityBuild.SCHOOL, 0, "1 ЭТАЖ · НАЧАЛЬНАЯ И СРЕДНЯЯ ШКОЛА", 0xCC3B2F1E);
-        floorLabel(ow, CityBuild.SCHOOL, 1, "2 ЭТАЖ · СТАРШАЯ ШКОЛА", 0xCC3B2F1E);
+        // актовый зал — школа, 2 этаж, юго-восточное крыло, дверь на запад (в коридор)
+        spawnTextDisplay(ow, ox + CityBuild.SCHOOL.bx + 19.5 - 0.35, oy + 5 + 3.6, oz + CityBuild.SCHOOL.bz + 15.5,
+            "КАБ. 204 · АКТОВЫЙ ЗАЛ", 0xCC1B1B1B, ROOM_LABEL_TAG, 90f, 0.85f);
+        floorLabel(ow, CityBuild.SCHOOL, 0, "1 ЭТАЖ · НАЧАЛЬНАЯ\nИ СРЕДНЯЯ ШКОЛА", 0xCC3B2F1E);
+        floorLabel(ow, CityBuild.SCHOOL, 1, "2 ЭТАЖ · СТАРШАЯ\nШКОЛА", 0xCC3B2F1E);
         floorLabel(ow, CityBuild.UNIVERSITY, 0, "1 ЭТАЖ · ГОРНЫЙ ФАКУЛЬТЕТ", 0xCC7A1F1F);
         floorLabel(ow, CityBuild.UNIVERSITY, 1, "2 ЭТАЖ · АГРОНОМИЧЕСКИЙ ФАКУЛЬТЕТ", 0xCC1F5A1F);
         floorLabel(ow, CityBuild.UNIVERSITY, 2, "3 ЭТАЖ · СТРОИТЕЛЬНЫЙ ФАКУЛЬТЕТ", 0xCC1F2F5A);
@@ -196,7 +200,7 @@ public final class City {
 
     /** Табличка этажа учреждения (зал, у лестницы). */
     private static void floorLabel(ServerLevel ow, CityBuild.Inst in, int floor, String text, int bg) {
-        spawnTextDisplay(ow, ox + in.bx + in.cx() + 0.5, oy + floor * in.h + 3.6, oz + in.bz + 6.5, text, bg, FLOOR_LABEL_TAG);
+        spawnTextDisplay(ow, ox + in.bx + in.cx() + 0.5, oy + floor * in.h + 3.6, oz + in.bz + 6.5, text, bg, FLOOR_LABEL_TAG, 0f, 0.8f);
     }
 
     private static String roomSign(String teacher) {
@@ -209,7 +213,7 @@ public final class City {
             case "uni102" -> "ГЕОЛОГИЯ";
             case "uni103" -> "ГОРНОЕ ДЕЛО";
             case "uni202" -> "РАСТЕНИЕВОДСТВО";
-            case "uni203" -> "ЖИВОТНОВОДСТВО И МЕХАНИЗАЦИЯ";
+            case "uni203" -> "ЖИВОТНОВОДСТВО";
             case "uni302" -> "СТРОЙМАТЕРИАЛЫ";
             case "uni303" -> "КОНСТРУКЦИИ";
             default -> teacher.toUpperCase();
@@ -226,13 +230,14 @@ public final class City {
     private static final String SCHEDULE_TEXT = String.join("\n",
         "РАСПИСАНИЕ ЗАНЯТИЙ",
         "— ШКОЛА —",
-        "101, 102 · начальная школа",
-        "103, 104 · средняя школа",
-        "201, 202 · старшая школа",
-        "203 · директор · 204 · зал",
+        "101, 102 · начальные",
+        "103, 104 · средние",
+        "201, 202 · старшая",
+        "203 · дир. · 204 · зал",
         "— УНИВЕРСИТЕТ —",
-        "101 · 201 · 301 · общественные",
-        "102 · геология · 103 · горное дело",
+        "101·201·301 · общие",
+        "102 · геология",
+        "103 · горное дело",
         "202 · растениеводство",
         "203 · животноводство",
         "302 · стройматериалы",
@@ -244,10 +249,10 @@ public final class City {
         Canteen.spawnAt(ow, w(CityBuild.CANTEEN.bx + 4, 1, CityBuild.CANTEEN.bz + 1));
         // вахтёр — у входа в школу, слева от двери (вход не блокирует)
         Watchman.spawnAt(ow, w(CityBuild.SCHOOL.bx + CityBuild.SCHOOL.cx() - 2, 1, CityBuild.SCHOOL.bz + CityBuild.SCHOOL.d - 2));
-        // стенд «Расписание» в вестибюле, на стене справа от двери
+        // стенд «Расписание» в вестибюле, справа от двери (смотрит на вход)
         for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(SCHEDULE_LABEL_TAG))) td.discard();
         spawnTextDisplay(ow, ox + CityBuild.SCHOOL.bx + CityBuild.SCHOOL.cx() + 2.5, oy + 3.0,
-            oz + CityBuild.SCHOOL.bz + CityBuild.SCHOOL.d - 1.6, SCHEDULE_TEXT, 0xCC1E3A24, SCHEDULE_LABEL_TAG);
+            oz + CityBuild.SCHOOL.bz + CityBuild.SCHOOL.d - 1.6, SCHEDULE_TEXT, 0xCC1E3A24, SCHEDULE_LABEL_TAG, 0f, 0.75f);
         // доска отличников на фасаде школы
         HonorRoll.invalidate();
         HonorRoll.spawnOrUpdate(ow);
@@ -264,7 +269,7 @@ public final class City {
 
     // ------------------------------------------------ достройка существующих миров
 
-    private static final int EXTRAS_VERSION = 5;
+    private static final int EXTRAS_VERSION = 6;
     private static int extras = 0;
     private static List<Runnable> extraSteps = null;
     private static int extraStep = 0;
@@ -368,14 +373,21 @@ public final class City {
     }
 
     private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag) {
+        spawnTextDisplay(ow, x, y, z, text, bgColor, tag, 0f, 1.0f);
+    }
+
+    /** Табличка настенная: зафиксировать текст (без поворота к игроку), yaw — куда смотрит надпись. */
+    private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag,
+                                         float yaw, float scale) {
         try {
             var disp = EntityType.TEXT_DISPLAY.create(ow);
             if (disp == null) return;
-            disp.moveTo(x, y, z, 0f, 0f);
+            disp.moveTo(x, y, z, yaw, 0f);
             disp.setText(Component.literal(text).withStyle(ChatFormatting.WHITE));
-            disp.setBillboardConstraints(Display.BillboardConstraints.CENTER);
+            disp.setBillboardConstraints(Display.BillboardConstraints.FIXED);
+            if (scale != 1.0f) disp.setScale(new org.joml.Vector3f(scale, scale, scale));
             disp.setBackgroundColor(bgColor);
-            disp.setLineWidth(200);
+            disp.setLineWidth(230);
             // тень и «видно сквозь стены» выключены по умолчанию (флаги стиля TextDisplay = 0)
             disp.addTag(tag);
             disp.setInvulnerable(true);
@@ -426,14 +438,14 @@ public final class City {
         CityBuild.instBlockLabel(cityPen, CityBuild.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
         // На узком цехе объёмное слово не помещается на крыше.
         spawnTextDisplay(ow, ox + CityBuild.SHOP.bx + CityBuild.SHOP.cx() + 0.5, oy + 4,
-            oz + CityBuild.SHOP.bz + CityBuild.SHOP.d + 0.5, CityBuild.SHOP.label, 0xCC8B0000, LABEL_TAG);
+            oz + CityBuild.SHOP.bz + CityBuild.SHOP.d + 0.5, CityBuild.SHOP.label, 0xCC8B0000, LABEL_TAG, 0f, 1.0f);
         // кумачовый транспарант на площади
         CityBuild.plazaBanner(cityPen);
         for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> {
             Component name = a.getCustomName();
             return a.getTags().contains(LABEL_TAG) && name != null && name.getString().contains("ПЛОЩАДЬ");
         })) e.discard();
-        spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, LABEL_TAG);
+        spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, LABEL_TAG, 0f, 1.2f);
 
         Transport.ensureStation(server);
         Transport.ensureTownReady(server);
@@ -446,7 +458,7 @@ public final class City {
                 CityBuild.entrancePillar(cityPen, ox + entranceX + 1, oz + entranceZ, b * CityBuild.KH_SECTIONS + s, Blocks.ANDESITE_WALL.defaultBlockState());
                 for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> a.getTags().contains(LABEL_TAG) && a.getX() == ox + entranceX + 1.0 && Math.abs(a.getZ() - (oz + entranceZ)) < 2)) e.discard();
                 String txtPillar = "п. " + (s + 1);
-                spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, LABEL_TAG);
+                spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, LABEL_TAG, 180f, 0.8f);
             }
         }
 

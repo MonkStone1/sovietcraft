@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Единая валюта — рубль. Магазин и приём вторсырья государством. */
+/** Единая валюта — рубль. Талоны покупают у буфетчицы, сырьё принимают на приёмке в цеху. */
 public final class Currency {
     public static final int TALON_PRICE = 2;
     public static final int TALON_DAILY_LIMIT = 4;
@@ -47,10 +47,13 @@ public final class Currency {
     }
 
 
-    /** Присесть + ПКМ по жителю: пустая рука — купить талон, предмет в руке — сдать государству. */
+    /** Присесть + ПКМ на приёмке в цеху: сдать предмет государству (талоны — у буфетчицы в столовой). */
     public static void shopInteraction(ServerPlayer p) {
         ItemStack s = p.getMainHandItem();
-        if (s.isEmpty()) { buyTalon(p); return; }
+        if (s.isEmpty()) {
+            Party.say(p, "Талоны — у буфетчицы в столовой. Здесь принимают только сырьё.", ChatFormatting.YELLOW);
+            return;
+        }
         if (s.is(ModItems.TALON_GOODS)) { Economy.buyGoodsItem(p); return; }
         if (s.is(ModItems.TALON_TRANSPORT)) {
             Party.say(p, "Транспортные талоны принимает касса вокзала у южной окраины.", ChatFormatting.YELLOW);
@@ -62,7 +65,7 @@ public final class Currency {
         int price = speculation ? Economy.deficitPrice() * 2 : base == null ? -1 : base;
         if (price < 0) {
             Party.say(p, "Приёмный пункт это не берёт. Принимаем: уголь, железные слитки, золото, пшеницу, изумруды (валюта), "
-                + "алмазы, редстоун, лазурит, кварц, стержень. Пустой рукой — купить талон за " + TALON_PRICE + " р.", ChatFormatting.RED);
+                + "алмазы, редстоун, лазурит, кварц, стержень. Талон — у буфетчицы в столовой за " + TALON_PRICE + " р.", ChatFormatting.RED);
             return;
         }
         int count = s.getCount();
@@ -93,7 +96,8 @@ public final class Currency {
         }
     }
 
-    private static void buyTalon(ServerPlayer p) {
+    /** Купить талон (присесть + ПКМ с пустой рукой по буфетчице; не больше TALON_DAILY_LIMIT в сутки). */
+    public static void buyTalon(ServerPlayer p) {
         long day = p.getServer().overworld().getDayTime() / 24000L;
         long[] rec = BOUGHT.computeIfAbsent(p.getUUID(), k -> new long[]{day, 0});
         if (rec[0] != day) { rec[0] = day; rec[1] = 0; }
