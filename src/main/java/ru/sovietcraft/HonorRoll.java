@@ -99,10 +99,10 @@ public final class HonorRoll {
         var displays = ow.getEntities(EntityType.TEXT_DISPLAY, e -> e.getTags().contains(TAG));
         if (displays.size() > 1) for (int i = 1; i < displays.size(); i++) displays.get(i).discard();
         if (displays.isEmpty()) return false;
-        Display first = displays.get(0);
+        var first = displays.get(0);   // TextDisplay: setText/setBackgroundColor живут в нём, не в Display
         first.setText(text);
         first.setBackgroundColor(0xCC1E3A24);
-        // самолечение старых миров: фиксируем ориентацию и масштаб существующей доски
+        // самолечение старых миров: фиксируем ориентацию существующей доски
         first.setBillboardConstraints(Display.BillboardConstraints.FIXED);
         return true;
     }
