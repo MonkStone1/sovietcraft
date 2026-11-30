@@ -22,5 +22,6 @@
   "entity.sovietcraft.inspector": "Inspector",
   "entity.sovietcraft.canteen_worker": "Canteen Lady",
   "subtitles.sovietcraft.paper_rustle": "Paper rustles",
-  "subtitles.sovietcraft.stamp_hit": "Stamp thuds"
+  "subtitles.sovietcraft.stamp_hit": "Stamp thuds",
+  "subtitles.sovietcraft.page_flip": "Page turns"
 }

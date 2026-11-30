@@ -9,7 +9,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import ru.sovietcraft.Journal;
@@ -59,11 +61,16 @@ public class JournalScreen extends Screen {
     // анимация открытия/закрытия «папки»
     private static final boolean ANIMATE = !Boolean.getBoolean("sovietcraft.reducedMotion");   // -Dsovietcraft.reducedMotion=true
     private static final long OPEN_MS = 300L, CLOSE_MS = 220L, STAMP_DELAY_MS = 220L, STAMP_MS = 120L;
+    // микро-вариации: один и тот же сэмпл не должен звучать «пулемётом»
+    private static final float PITCH_JITTER = 0.045f, VOLUME_JITTER = 0.08f;
+    private static final long RUSTLE_GAP_MS = 90L, FLIP_GAP_MS = 110L;
     private static final int CBX = 388, CBY = 136, CBW = 62, CBH = 18;                // кнопка «Закрыть»
 
     private final long animStart = System.currentTimeMillis();   // init()/update() его не трогают
     private boolean closing, stampPlayed, rustlePlayed;
     private long closeStart;
+    private long lastRustle, lastFlip;   // антиспам: частые клики не сливаются в треск
+    private final RandomSource rnd = RandomSource.create();
     private long frameNow;
 
     private Journal d;
@@ -113,13 +120,48 @@ public class JournalScreen extends Screen {
         return Math.max(0f, Math.min(1f, (now - animStart - STAMP_DELAY_MS) / (float) STAMP_MS));
     }
 
+    /** Шуршание бумаги: громкость/тон чуть разные от раза к разу, с защитой от наложения. */
+    private void playRustle(float volume, float pitch) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastRustle < RUSTLE_GAP_MS) return;
+        lastRustle = now;
+        float v = volume * (1f + rnd.nextFloat() * 2f * VOLUME_JITTER - VOLUME_JITTER);
+        float p = pitch * (1f + rnd.nextFloat() * 2f * PITCH_JITTER - PITCH_JITTER);
+        mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+            ModSounds.PAPER_RUSTLE, SoundSource.PLAYERS, v, p, false);
+    }
+
+    /** Шелест перелистываемой страницы. */
+    private void playFlip(float volume, float pitch) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastFlip < FLIP_GAP_MS) return;
+        lastFlip = now;
+        float v = volume * (1f + rnd.nextFloat() * 2f * VOLUME_JITTER - VOLUME_JITTER);
+        float p = pitch * (1f + rnd.nextFloat() * 2f * PITCH_JITTER - PITCH_JITTER);
+        mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+            ModSounds.PAGE_FLIP, SoundSource.PLAYERS, v, p, false);
+    }
+
+    /** Удар печати: низкий «тук» плюс дрожь бумаги; чуть тяжелее при плохой репутации. */
+    private void playStamp() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        float v = d.rating < 0 ? 0.85f : 0.75f;
+        float p = (d.rating < 0 ? 0.94f : 1.0f) * (1f + rnd.nextFloat() * 2f * PITCH_JITTER - PITCH_JITTER);
+        mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+            ModSounds.STAMP_HIT, SoundSource.PLAYERS, v, p, false);
+    }
+
     private void startClose() {
         if (closing) return;
         if (!ANIMATE) { Minecraft.getInstance().setScreen(null); return; }
         closing = true;
         closeStart = System.currentTimeMillis();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) mc.player.playSound(ModSounds.PAPER_RUSTLE, 0.4f, 0.9f);
+        playRustle(0.45f, 0.92f);   // папка «закрывается»
     }
 
     @Override
@@ -147,14 +189,13 @@ public class JournalScreen extends Screen {
             alpha = 0.15f + 0.85f * e;
             float st = stampPhase(now);
             if (!closing && st > 0f && st < 1f) shake = 2f * (1f - st) * (float) Math.sin(st * 40.0);
-            Minecraft mc = Minecraft.getInstance();
             if (!rustlePlayed) {
                 rustlePlayed = true;
-                if (mc.player != null) mc.player.playSound(ModSounds.PAPER_RUSTLE, 0.4f, 1.0f);
+                playRustle(0.42f, 1.0f);   // папку достали из стола
             }
             if (!closing && !stampPlayed && now - animStart >= STAMP_DELAY_MS) {
                 stampPlayed = true;
-                if (mc.player != null) mc.player.playSound(ModSounds.STAMP_HIT, 0.7f, 1.0f);
+                playStamp();
             }
         }
         if (closing) {
@@ -771,17 +812,22 @@ public class JournalScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         int cx = cx(mx), cy = cy(my);
         if (closing) return true;
-        if (noteOpen >= 0) { noteOpen = -1; return true; }
+        if (noteOpen >= 0) { noteOpen = -1; playRustle(0.3f, 1.08f); return true; }
         if (button == 0) {
             if (in(cx, cy, CBX, CBY, CBW, CBH)) { startClose(); return true; }
             if (in(cx, cy, CW - 104, 1, 100, 10)) {
-                page = in(cx, cy, CW - 104, 1, 48, 10) ? 0 : 1;
+                int newPage = in(cx, cy, CW - 104, 1, 48, 10) ? 0 : 1;
                 noteOpen = -1;
+                if (newPage != page) {
+                    page = newPage;
+                    playFlip(0.55f, 1.0f);   // переложили страницу досье
+                }
                 return true;
             }
             if (in(cx, cy, MX, MY, MW, 12)) {
                 int pages = Math.max(1, (d.medals.size() + MEDALS_PER_PAGE - 1) / MEDALS_PER_PAGE);
                 medalPage = (medalPage + 1) % pages;
+                if (pages > 1) playFlip(0.45f, 1.06f);
                 return true;
             }
             if (in(cx, cy, BTX, BTY, BTW, BTH)) {
@@ -795,6 +841,7 @@ public class JournalScreen extends Screen {
                 int y = NY + 16 + i * 13;
                 if (d.notes.get(idx).status > 0 && in(cx, cy, NX + 2, y - 2, NW - 4, 13)) {
                     noteOpen = idx;
+                    playFlip(0.5f, 1.0f);   // вытащили заметку из конспекта
                     return true;
                 }
             }
@@ -816,7 +863,10 @@ public class JournalScreen extends Screen {
         }
         if (in(cx(mx), cy(my), MX, MY, MW, MH)) {
             int pages = Math.max(1, (d.medals.size() + MEDALS_PER_PAGE - 1) / MEDALS_PER_PAGE);
-            medalPage = Math.floorMod(medalPage + (int) Math.signum(scrollY), pages);
+            int step = (int) Math.signum(scrollY);
+            int before = medalPage;
+            medalPage = Math.floorMod(medalPage + step, pages);
+            if (pages > 1 && medalPage != before) playFlip(0.4f, 1.1f);
             return true;
         }
         return super.mouseScrolled(mx, my, scrollX, scrollY);
@@ -824,7 +874,7 @@ public class JournalScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (key == 256 && noteOpen >= 0) { noteOpen = -1; return true; }
+        if (key == 256 && noteOpen >= 0) { noteOpen = -1; playRustle(0.3f, 1.08f); return true; }
         if (SovietCraftClient.journalKey != null && SovietCraftClient.journalKey.matches(key, scan)) {
             startClose();
             return true;

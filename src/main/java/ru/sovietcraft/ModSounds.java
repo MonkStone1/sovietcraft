@@ -6,13 +6,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * Звуки мода. На этапе P0 — заглушка: регистрируются заготовки, чтобы к ним можно было
- * обращаться по {@link SoundEvent} из кода и ресурсов; реальные звуки добавляются позже.
+ * Звуки мода. Сэмплы генерируются {@code gen_sounds.py}, а здесь регистрируются события:
+ * шуршание бумаги, шелест страницы и удар печати по столу.
  */
 public final class ModSounds {
     public static final SoundEvent STAMP = register("stamp");
     public static final SoundEvent QUEUE_CALL = register("queue_call");
     public static final SoundEvent PAPER_RUSTLE = register("paper_rustle");
+    public static final SoundEvent PAGE_FLIP = register("page_flip");
     public static final SoundEvent STAMP_HIT = register("stamp_hit");
 
     private ModSounds() { }

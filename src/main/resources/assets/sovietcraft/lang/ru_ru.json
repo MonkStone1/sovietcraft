@@ -22,5 +22,6 @@
   "entity.sovietcraft.inspector": "Инспектор",
   "entity.sovietcraft.canteen_worker": "Буфетчица",
   "subtitles.sovietcraft.paper_rustle": "Шуршание бумаги",
-  "subtitles.sovietcraft.stamp_hit": "Удар печати"
+  "subtitles.sovietcraft.stamp_hit": "Удар печати",
+  "subtitles.sovietcraft.page_flip": "Шелест страницы"
 }
