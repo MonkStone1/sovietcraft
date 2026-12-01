@@ -132,7 +132,7 @@ def test_exam_pools_have_enough_questions():
     Экзамен берёт первые QUESTIONS вопросов из пула: если их меньше, вопросы
     в интерфейсе закончатся раньше, а порог PASS_MARK станет недостижим.
     """
-    education = javasrc.read_java("education/Education")
+    education = javasrc.read_java_family("education/Education")
     consts = javasrc.int_constants(education)
     need, pass_mark = consts["QUESTIONS"], consts["PASS_MARK"]
     course_need = consts["COURSE_QUESTIONS"]
@@ -216,7 +216,7 @@ def test_exam_answers_match_code_constants():
     e = exams()
     jobs = javasrc.int_constants(javasrc.read_java("work/Jobs"))
     farcovshik = javasrc.int_constants(javasrc.read_java("Farcovshik"))
-    education = javasrc.int_constants(javasrc.read_java("education/Education"))
+    education = javasrc.int_constants(javasrc.read_java_family("education/Education"))
     currency = javasrc.int_constants(javasrc.read_java("economy/Talons"))
     economy = javasrc.int_constants(javasrc.read_java("economy/Economy"))
 
@@ -234,9 +234,9 @@ def test_exam_answers_match_code_constants():
 def test_postgrad_prices_match_constants():
     """Поступление в аспирантуру/докторантуру стоит столько, сколько в POSTGRAD_FEE."""
     e = exams()
-    education = javasrc.int_constants(javasrc.read_java("education/Education"))
+    education = javasrc.int_constants(javasrc.read_java_family("education/Education"))
     array = re.search(r"POSTGRAD_FEE\s*=\s*\{([^}]*)\}",
-                      javasrc.strip_comments(javasrc.read_java("education/Education")))
+                      javasrc.strip_comments(javasrc.read_java_family("education/Education")))
     fees = [int(v) for v in re.findall(r"\d+", array.group(1))]
     assert len(fees) == len(POSTGRAD), "POSTGRAD_FEE и Postgrad разошлись по длине"
 
@@ -249,7 +249,7 @@ def test_postgrad_prices_match_constants():
 def test_aspirant_exam_rules_described_in_lesson():
     """Конспект аспирантуры обязан называть те же число вопросов и проходной балл."""
     e = exams()
-    education = javasrc.int_constants(javasrc.read_java("education/Education"))
+    education = javasrc.int_constants(javasrc.read_java_family("education/Education"))
     lesson = norm(" ".join(e.lessons["ASPIRANT"]))
     assert f"экзамен: {education['QUESTIONS']} вопросов" in lesson
     assert f"нужно {education['PASS_MARK']} верных" in lesson
@@ -434,13 +434,13 @@ def test_lesson_answers_are_present_in_note():
 
 
 def test_lesson_constants_match_spec():
-    consts = javasrc.int_constants(javasrc.read_java("education/Education"))
+    consts = javasrc.int_constants(javasrc.read_java_family("education/Education"))
     assert consts["LESSON_QUESTIONS"] == 2
     assert consts["LESSON_RETRY_FEE_SCHOOL"] == 2
     assert consts["LESSON_RETRY_FEE_UNI"] == 5
     assert consts["GENERAL_REWARD"] == 15
     assert consts["GENERAL_RATING"] == 5
-    edu = javasrc.strip_comments(javasrc.read_java("education/Education"))
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert "LESSON_RETRY_MS = 60_000" in edu
 
 
@@ -607,7 +607,7 @@ def test_reform_university_wired():
     assert "teacherSpotLocal" in spawn
     actions = javasrc.strip_comments(javasrc.read_java("ui/Actions"))
     assert "nearAnyDean" in actions, "поступление — только у декана"
-    edu = javasrc.strip_comments(javasrc.read_java("education/Education"))
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert "openUniversityPlaceholder" not in edu
     for marker in ("openDean", "openUniversityFloor", "openUniversityReform",
                    "Stage.UNI_2", "ENROLL_FEE", "EXAM_FEE", "facultyPassed"):
@@ -634,16 +634,17 @@ def test_reform_common_course_is_shared():
 
 
 def test_reform_exam_gate_requires_lessons():
-    edu = javasrc.strip_comments(javasrc.read_java("education/Education"))
-    gate = re.search(r"if \(reformSchool\(c\)\) \{\s*boolean ok = switch \(st\)", edu)
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
+    gate = re.search(r"if \(EducationPanels\.reformSchool\(c\)\) \{\s*boolean ok = switch \(st\)", edu)
     assert gate is not None, "в startExam нет реформ-гейта по урокам этапа"
-    for case in ("SCHOOL_1 -> schoolStagePassed(c, 1)", "UNI_2 ->", "UNI_1 -> allCorePassed(c)"):
+    for case in ("SCHOOL_1 -> EducationLessons.schoolStagePassed(c, 1)", "UNI_2 ->",
+                 "UNI_1 -> EducationLessons.allCorePassed(c)"):
         assert case in edu
 
 
 def test_practice_constants_and_wired():
-    edu = javasrc.strip_comments(javasrc.read_java("education/Education"))
-    consts = javasrc.int_constants(javasrc.read_java("education/Education"))
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
+    consts = javasrc.int_constants(javasrc.read_java_family("education/Education"))
     assert consts["PRACTICE_PLANKS"] == 8
     assert consts["LAB_COAL"] == 8 and consts["LAB_IRON_ORE"] == 4
     assert consts["LAB_WHEAT"] == 16 and consts["LAB_POTATO"] == 8
@@ -664,7 +665,7 @@ def test_practice_constants_and_wired():
 def test_practice_actions_and_items():
     commands = javasrc.strip_comments(javasrc.read_java("ui/Command"))
     assert '"lab_submit"' in commands and '"diploma_submit"' in commands
-    edu = javasrc.strip_comments(javasrc.read_java("education/Education"))
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     for item in ("Items.COAL", "Items.IRON_ORE", "Items.WHEAT", "Items.POTATO",
                  "Items.COBBLESTONE", "Items.GLASS", "Items.IRON_PICKAXE", "Items.BREAD"):
         assert item in edu, item

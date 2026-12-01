@@ -368,7 +368,7 @@ def test_education_session_and_retry_state_belong_to_player_profiles():
     assert "boolean answer(int choice)" in session
     assert "SessionKind kind()" in session
 
-    education = javasrc.strip_comments(javasrc.read_java("education/Education"))
+    education = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert "SESSIONS" not in education and "LESSON_RETRY =" not in education and "TRUANCY =" not in education
     assert "profile(id).education().activeSession()" in education
 

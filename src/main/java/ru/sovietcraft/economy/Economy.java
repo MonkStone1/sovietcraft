@@ -103,9 +103,6 @@ public final class Economy {
         }
     }
 
-
-    }
-
     private static void dailyRoutine(ServerPlayer p, long day) {
         if (PlayerAccess.exempt(p)) return;
         HousingDaily.noteSeen(p, day);   // подъёмные новичку

@@ -323,9 +323,7 @@ DATA_CLASSES = {"city/CityGeometry", "education/QuestionBank", "persistence/Worl
 
 # Долги по размеру, которые ещё не разобраны. Список только сокращается:
 # как только класс уложился в бюджет, строку нужно удалить (тест это проверит).
-OVERSIZED = {
-    "education/Education": 1334,
-}
+OVERSIZED = { }
 CLASS_LINE_BUDGET = 300
 METHOD_LINE_BUDGET = 40
 

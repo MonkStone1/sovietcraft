@@ -98,7 +98,7 @@ def test_panel_builder_converts_command_to_legacy_wire_names():
     assert "public String progress;" in javasrc.strip_comments(javasrc.read_java("ui/Panel"))
 
     # switch-выражение внутри вызова билдера не должно «разрезаться» на операторы
-    edu = javasrc.strip_comments(javasrc.read_java("education/Education"))
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert ('pan.progress(switch (floor) { case 1 -> "Красный цвет этажа"; '
             'case 2 -> "Зелёный цвет этажа"; default -> "Синий цвет этажа"; }') in edu
 

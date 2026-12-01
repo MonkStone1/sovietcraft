@@ -32,6 +32,20 @@ def read_java(name):
     return path.read_text(encoding="utf-8")
 
 
+def read_java_family(name):
+    """Файл класса и его соседи-домены: 'education/Education' → Education, EducationPanels, …
+
+    Модуль режется на несколько классов по владельцам, и тесты контракта читают
+    семейство целиком, чтобы поиск метода/текста не зависел от адреса переноса.
+    """
+    folder, _, base = name.rpartition("/")
+    directory = MAIN_PKG / folder if folder else MAIN_PKG
+    files = sorted(directory.glob(f"{base}*.java"), key=lambda f: (f.stem != base, f.stem))
+    if not files:
+        raise FileNotFoundError(f"нет файлов {directory}/{base}*.java")
+    return "\n".join(f.read_text(encoding="utf-8") for f in files)
+
+
 def strip_comments(text):
     """Убирает // и /* */ комментарии, не трогая строковые литералы."""
     out = []

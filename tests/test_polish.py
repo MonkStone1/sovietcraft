@@ -31,7 +31,7 @@ def test_bell_registered_and_played():
     assert "bell" in sounds, "события bell нет в sounds.json"
     assert sounds["bell"].get("subtitle") == "subtitles.sovietcraft.bell"
     assert (ASSETS / "sounds" / "bell.ogg").exists(), "нет sounds/bell.ogg"
-    edu = _clean("education/Education")
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert edu.count("ModSounds.BELL") >= 2, "звонок должен звучать в начале и в конце урока"
     for code in ("ru_ru", "en_us"):
         assert "subtitles.sovietcraft.bell" in _json(ASSETS / "lang" / f"{code}.json")
@@ -73,11 +73,11 @@ def test_cheatsheet_item_complete():
 
 
 def test_cheatsheet_button_and_kgb_risk():
-    edu = _clean("education/Education")
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     # кнопка появляется только если шпаргалка в кармане
     assert "Wallet.count(p, ModItems.CHEATSHEET)" in edu
     assert "Command.of(Kind.CHEAT)" in edu
-    body = javasrc.method_body(javasrc.read_java("education/Education"), "public static void cheat(")
+    body = javasrc.method_body(javasrc.read_java("education/EducationSession"), "static void cheat(")
     assert "Wallet.take(p, ModItems.CHEATSHEET, 1)" in body, "шпаргалка не тратится"
     assert "0.25f" in body, "риск КГБ должен быть 25 %"
     assert "Kgb.schedule" in body
@@ -88,14 +88,14 @@ def test_cheatsheet_button_and_kgb_risk():
 
 
 def test_neighbor_hint_is_multiplayer_only():
-    edu = _clean("education/Education")
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert "Command.of(Kind.NEIGHBOR)" in edu
-    body = javasrc.method_body(javasrc.read_java("education/Education"), "public static void neighborHint(")
+    body = javasrc.method_body(javasrc.read_java("education/EducationSession"), "static void neighborHint(")
     assert "SessionKind.LESSON" in body, "подсказка только в уроке"
     assert "neighborHelper" in body
     # награды нет: рубли и предметы не начисляются и не списываются
     assert "Party.take" not in body and "Party.give" not in body and "Currency.give" not in body
-    helper = javasrc.method_body(javasrc.read_java("education/Education"), "private static ServerPlayer neighborHelper(")
+    helper = javasrc.method_body(javasrc.read_java("education/EducationSession"), "static ServerPlayer neighborHelper(")
     assert "o == p" in helper, "подсказывать может только другой игрок"
     assert ".hasLesson(lessonId)" in helper, "сосед должен был сдать этот урок"
     assert "inLessonRoom" in helper, "сосед должен быть в той же аудитории"
@@ -108,9 +108,9 @@ def test_neighbor_hint_is_multiplayer_only():
 # -------------------------------------------------------------- прогулы
 
 def test_truancy_counts_three_per_day():
-    edu = _clean("education/Education")
+    edu = javasrc.strip_comments(javasrc.read_java_family("education/Education"))
     assert "recordTruancy" in edu
-    body = javasrc.method_body(javasrc.read_java("education/Education"), "private static void recordTruancy(")
+    body = javasrc.method_body(javasrc.read_java("education/EducationLabs"), "static void recordTruancy(")
     assert "new GameClock().day(p.getServer()).value()" in body, "счётчик по игровым суткам"
     assert "education().recordTruancy(day)" in body
     state = javasrc.strip_comments(javasrc.read_java("player/EducationState"))
@@ -118,7 +118,7 @@ def test_truancy_counts_three_per_day():
     assert "++truancyCount == 3" in state, "замечание ровно на третьем прогуле"
     assert "changeRating(-1)" in body, "минус 1 рейтинга"
     # вызов при уходе с урока (не экзамена)
-    answer = javasrc.method_body(javasrc.read_java("education/Education"), "public static Panel answer(")
+    answer = javasrc.method_body(javasrc.read_java("education/EducationExams"), "static Panel answer(")
     assert "recordTruancy(p)" in answer
 
 
