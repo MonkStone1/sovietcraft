@@ -15,7 +15,7 @@ DOUBLE = 3
 
 
 def domino_source():
-    return javasrc.strip_comments(javasrc.read_java("DominoGame"))
+    return javasrc.strip_comments(javasrc.read_java("world/domino/DominoGame"))
 
 
 def grid_size():
@@ -173,7 +173,7 @@ def test_server_sends_layout_and_client_draws_by_it():
     server = domino_source()
     assert "d.boardSpan.addAll(boardSpan)" in server
     assert "d.boardOrient.addAll(boardOrient)" in server
-    panel = javasrc.read_java("Panel")
+    panel = javasrc.read_java("ui/Panel")
     assert "List<Integer> boardSpan" in panel
     assert "List<Integer> boardOrient" in panel
     screen = javasrc.read_java("client/PanelScreen")

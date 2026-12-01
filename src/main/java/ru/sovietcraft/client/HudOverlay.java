@@ -3,7 +3,7 @@ package ru.sovietcraft.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import ru.sovietcraft.Party;
+import ru.sovietcraft.ui.RatingLabel;
 
 /** Небольшая панель в левом верхнем углу: рубли, талоны, рейтинг, должность. */
 final class HudOverlay {
@@ -15,7 +15,7 @@ final class HudOverlay {
         String[] lines = {
             "Рублей: " + ClientState.rubles,
             "Талонов: " + ClientState.talons,
-            "Рейтинг: " + ClientState.rating + " (" + Party.rank(ClientState.rating) + ")",
+            "Рейтинг: " + ClientState.rating + " (" + RatingLabel.rank(ClientState.rating) + ")",
             "Должность: " + ClientState.job
         };
         int w = 0;

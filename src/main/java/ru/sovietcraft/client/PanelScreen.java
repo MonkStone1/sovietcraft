@@ -1,5 +1,9 @@
 package ru.sovietcraft.client;
 
+import ru.sovietcraft.ui.Command;
+import ru.sovietcraft.ui.Panel;
+import ru.sovietcraft.net.Net;
+
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -10,8 +14,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
-import ru.sovietcraft.Net;
-import ru.sovietcraft.Panel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -258,14 +260,15 @@ public class PanelScreen extends Screen {
     }
 
     private void onPressed(Panel.Btn b) {
-        switch (b.action) {
-            case "close" -> onClose();
-            case "domino_leave" -> {
-                ClientPlayNetworking.send(new Net.ActionPayload(b.action, b.arg == null ? "" : b.arg));
+        Command command = Command.parse(b.action, b.arg == null ? "" : b.arg).orElse(null);
+        if (command == null) return;   // неизвестное действие игнорируем, как и сервер
+        switch (command.kind()) {
+            case CLOSE -> onClose();
+            case DOMINO_LEAVE -> {
+                ClientPlayNetworking.send(Net.payload(command));
                 onClose();
             }
-            case "toggle_hud" -> ClientState.hudVisible = !ClientState.hudVisible;
-            default -> ClientPlayNetworking.send(new Net.ActionPayload(b.action, b.arg == null ? "" : b.arg));
+            default -> ClientPlayNetworking.send(Net.payload(command));
         }
     }
 

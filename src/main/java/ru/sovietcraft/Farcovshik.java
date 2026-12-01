@@ -1,5 +1,17 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.city.City;
+
+import ru.sovietcraft.economy.Currency;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+import ru.sovietcraft.player.Wallet;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -43,20 +55,20 @@ public final class Farcovshik {
         boolean jeans = sp.isShiftKeyDown();
         int cost = jeans ? JEANS_COST : PASS_COST;
         int rubles = jeans ? JEANS_RUBLES : PASS_RUBLES;
-        if (Party.count(sp, Items.EMERALD) >= cost) {
-            Party.take(sp, Items.EMERALD, cost);
+        if (Wallet.count(sp, Items.EMERALD) >= cost) {
+            Wallet.take(sp, Items.EMERALD, cost);
         } else if (Currency.balance(sp) >= rubles) {
-            Party.take(sp, ModItems.RUBLE, rubles);
-            Ledger.add(sp, "У фарцовщика", -rubles);
+            Wallet.take(sp, ModItems.RUBLE, rubles);
+            Ledger.add(sp, "У фарцовщика", Money.of(-rubles));
         } else {
-            Party.say(sp, "«Тсс... Пропуск в Преисподнюю — " + PASS_COST + " зелёных или " + PASS_RUBLES
+            Chat.say(sp, "«Тсс... Пропуск в Преисподнюю — " + PASS_COST + " зелёных или " + PASS_RUBLES
                 + " р., джинсы (присядь и кликни) — " + JEANS_COST + " зелёных или " + JEANS_RUBLES + " р.»", ChatFormatting.GRAY);
             return InteractionResult.FAIL;
         }
-        Party.give(sp, new ItemStack(jeans ? ModItems.JEANS : ModItems.NETHER_PASS));
+        Wallet.give(sp, new ItemStack(jeans ? ModItems.JEANS : ModItems.NETHER_PASS));
         Medals.inc(sp, "deals");
-        Party.say(sp, jeans ? "«Фирма́, настоящие. Только никому.»" : "«Вот твой пропуск. Меня ты не видел.»", ChatFormatting.GRAY);
-        if (!Party.exempt(sp)) Kgb.tip(sp.getServer(), sp);
+        Chat.say(sp, jeans ? "«Фирма́, настоящие. Только никому.»" : "«Вот твой пропуск. Меня ты не видел.»", ChatFormatting.GRAY);
+        if (!PlayerAccess.exempt(sp)) Kgb.tip(sp.getServer(), sp);
         return InteractionResult.SUCCESS;
     }
 
@@ -66,23 +78,23 @@ public final class Farcovshik {
         ServerLevel ow = server.overworld();
 
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (Party.exempt(p)) continue;
+            if (PlayerAccess.exempt(p)) continue;
             UUID id = p.getUUID();
             if (p.level().dimension() != Level.NETHER) { NETHER_OK.remove(id); continue; }
             if (NETHER_OK.contains(id)) continue;
 
-            if (Party.take(p, ModItems.NETHER_PASS, 1)) {
+            if (Wallet.take(p, ModItems.NETHER_PASS, 1)) {
                 NETHER_OK.add(id);
-                Party.say(p, "Пропуск предъявлен и погашен. Обратно — свободно.", ChatFormatting.YELLOW);
+                Chat.say(p, "Пропуск предъявлен и погашен. Обратно — свободно.", ChatFormatting.YELLOW);
             } else {
                 BlockPos sp = ow.getSharedSpawnPos();
                 int y = ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sp.getX(), sp.getZ());
                 p.teleportTo(ow, sp.getX() + 0.5, y + 1, sp.getZ() + 0.5, p.getYRot(), p.getXRot());
                 int fine = Math.min(10, Currency.balance(p));
-                Party.take(p, ModItems.RUBLE, fine);
-                if (fine > 0) Ledger.add(p, "Штраф: граница", -fine);
-                Party.add(p, -10);
-                Party.say(p, "Незаконный переход границы! Задержаны и возвращены. Штраф " + fine + " р., рейтинг −10. Пропуск покупают у фарцовщика.", ChatFormatting.RED);
+                Wallet.take(p, ModItems.RUBLE, fine);
+                if (fine > 0) Ledger.add(p, "Штраф: граница", Money.of(-fine));
+                SovietWorld.active().profile(p.getUUID()).changeRating(-10);
+                Chat.say(p, "Незаконный переход границы! Задержаны и возвращены. Штраф " + fine + " р., рейтинг −10. Пропуск покупают у фарцовщика.", ChatFormatting.RED);
             }
         }
     }
@@ -115,7 +127,7 @@ public final class Farcovshik {
         return v;
     }
 
-    static void reset() {
+    public static void reset() {
         NETHER_OK.clear();
         spawnChecked = false;
     }

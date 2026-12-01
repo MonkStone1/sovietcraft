@@ -260,6 +260,19 @@ def parse_insts(text):
     return out
 
 
+def parse_house_sites(text):
+    """Хрущёвки из CityGeometry.KHRUSH, представленные immutable HouseSite records."""
+    clean = strip_comments(text)
+    m = re.search(r"\bKHRUSH\s*=\s*List\.of\((.*?)\)\s*;", clean, re.S)
+    if not m:
+        raise AssertionError("не нашёл список KHRUSH в CityGeometry")
+    sites = [(int(x), int(z)) for x, z in re.findall(
+        r"new HouseSite\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)", m.group(1))]
+    if not sites:
+        raise AssertionError("не нашёл HouseSite(...) в CityGeometry.KHRUSH")
+    return [list(site) for site in sites]
+
+
 def parse_yard_placements(text):
     """
     Тестовые координаты площадок из `yardPlacementsForTest()`:

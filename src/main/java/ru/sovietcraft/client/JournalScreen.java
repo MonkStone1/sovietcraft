@@ -1,5 +1,7 @@
 package ru.sovietcraft.client;
 
+import ru.sovietcraft.ui.Journal;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -14,7 +16,6 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import ru.sovietcraft.Journal;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.ModSounds;
 

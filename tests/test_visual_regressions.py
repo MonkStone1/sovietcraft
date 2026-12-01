@@ -11,7 +11,7 @@ from test_city_geometry import city, box, overlap
 
 
 def test_dome_uses_footprint_corner_not_center():
-    body = javasrc.method_body(javasrc.read_java("CityBuild"), "private static void dome(")
+    body = javasrc.method_body(javasrc.read_java("city/CityBuilder"), "private void dome(")
     assert re.search(r"ox\s*\+=\s*2\s*;", body)
     assert re.search(r"oz\s*\+=\s*2\s*;", body)
     assert "dx = -2" in body and "dx <= 2" in body
@@ -19,7 +19,7 @@ def test_dome_uses_footprint_corner_not_center():
 
 
 def test_farcovshik_spawn_is_clear_of_lamp_and_playgrounds():
-    source = javasrc.read_java("City")
+    source = javasrc.read_java("city/City")
     m = re.search(r'Farcovshik\.spawnAt\(ow,\s*w\((-?\d+),\s*1,\s*(-?\d+)\)\)', source)
     assert m
     x, z = map(int, m.groups())
@@ -31,7 +31,7 @@ def test_farcovshik_spawn_is_clear_of_lamp_and_playgrounds():
 
 
 def test_roof_covers_house_and_slopes_face_across_it():
-    body = javasrc.method_body(javasrc.read_java("Transport"), "private static void niceHouse(")
+    body = javasrc.method_body(javasrc.read_java("world/Town"), "private static void niceHouse(")
     assert re.search(r'for \(int dx = 0; dx < w; dx\+\+\) for \(int dz = 0; dz < d; dz\+\+\)\s*ow\.setBlock\(m\.set\(x \+ dx, y \+ 3, z \+ dz\), roof, 2\)', body)
     assert 'StairBlock.FACING, Direction.EAST' in body
     assert 'StairBlock.FACING, Direction.WEST' in body
@@ -59,7 +59,7 @@ def test_prop_front_textures_are_not_cropped_or_obscured():
 
 
 def test_letters_fit_roof_and_rows_do_not_overlap():
-    body = javasrc.method_body(javasrc.read_java('CityBuild'), 'static void instBlockLabel(')
+    body = javasrc.method_body(javasrc.read_java('city/CityBuilder'), 'public void instBlockLabel(')
     assert 'in == CANTEEN || in == SHOP' in body
     assert 'baseY + 6' in body
     assert '"ШКОЛА"' in body and '"КАДР"' in body
@@ -68,7 +68,7 @@ def test_letters_fit_roof_and_rows_do_not_overlap():
 
 
 def test_connected_geometry_is_updated_when_placed():
-    source = javasrc.read_java('Pen')
+    source = javasrc.read_java('city/Pen')
     assert 'Block.updateFromNeighbourShapes(state, level, pos)' in source
     assert 'level.setBlock(pos, state, 3)' in source
     for block in ('FenceBlock', 'IronBarsBlock', 'WallBlock'):
@@ -76,7 +76,7 @@ def test_connected_geometry_is_updated_when_placed():
 
 
 def test_town_trees_have_clear_footprints_and_do_not_replace_blocks():
-    transport = javasrc.read_java('Transport')
+    transport = javasrc.read_java('world/Town')
     body = javasrc.method_body(transport, 'private static void ensureTown(')
     m = re.search(r'for \(int\[\] offset : new int\[\]\[\] \{(.*?)\}\)', body, re.S)
     assert m
@@ -95,7 +95,7 @@ def test_town_trees_have_clear_footprints_and_do_not_replace_blocks():
 
 
 def test_house_roof_tiers_have_support():
-    body = javasrc.method_body(javasrc.read_java('Transport'), 'private static void niceHouse(')
+    body = javasrc.method_body(javasrc.read_java('world/Town'), 'private static void niceHouse(')
     assert 'roof = Blocks.SPRUCE_PLANKS.defaultBlockState()' in body
     assert 'for (int dx = 2; dx <= 4; dx++)' in body
     assert 'm.set(x + dx, y + 4, z + dz), Blocks.SPRUCE_PLANKS.defaultBlockState()' in body

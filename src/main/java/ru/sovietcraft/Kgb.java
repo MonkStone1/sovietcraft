@@ -1,5 +1,19 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.persistence.WorldState;
+
+import ru.sovietcraft.economy.Currency;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+import ru.sovietcraft.player.Wallet;
+
+import ru.sovietcraft.core.GameClock;
+
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -32,7 +46,6 @@ public final class Kgb {
     private static final Set<UUID> RADIO_WARNED = new HashSet<>();
     private static final Map<UUID, UUID> DENOUNCER = new HashMap<>();
     private static final Map<UUID, Long> DONOS_COOLDOWN = new HashMap<>();
-    private static final Map<UUID, Integer> OFFENSES = new HashMap<>();
 
     public static boolean isForeignItem(ItemStack s) {
         return s.is(Items.EMERALD_BLOCK) || s.is(Items.ENCHANTED_GOLDEN_APPLE)
@@ -49,13 +62,13 @@ public final class Kgb {
     }
 
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % 20 != 0) return;
+        if (!new GameClock().every(server, 20)) return;
         long now = server.getTickCount();
         ServerLevel ow = server.overworld();
 
         for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
             UUID id = p.getUUID();
-            if (Party.exempt(p) || p.level().dimension() != Level.OVERWORLD) {
+            if (PlayerAccess.exempt(p) || p.level().dimension() != Level.OVERWORLD) {
                 PENDING.remove(id); ANNOUNCED.remove(id); DENOUNCER.remove(id); RADIO_WARNED.remove(id);
                 continue;
             }
@@ -69,7 +82,7 @@ public final class Kgb {
                 Radio.sayTo(p, "kgb-" + now, "В районе замечен наряд. Соблюдайте спокойствие.");   // только у включённого радио
             }
             if (due - now <= WARNING_TICKS && ANNOUNCED.add(id)) {
-                Party.say(p, "Откройте, КГБ! Всем оставаться на местах. Проверка документов и вещей.", ChatFormatting.DARK_RED);
+                Chat.say(p, "Откройте, КГБ! Всем оставаться на местах. Проверка документов и вещей.", ChatFormatting.DARK_RED);
                 p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WARNING_TICKS + 20, 4));
             }
             if (now >= due) {
@@ -87,7 +100,7 @@ public final class Kgb {
         ServerPlayer snitch = snitchId == null ? null : server.getPlayerList().getPlayer(snitchId);
 
         Inventory inv = p.getInventory();
-        int emeralds = Party.count(p, Items.EMERALD);
+        int emeralds = Wallet.count(p, Items.EMERALD);
         boolean illegalCurrency = emeralds > EMERALD_TOLERANCE;
         int seized = 0;
         for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -117,38 +130,38 @@ public final class Kgb {
         }
 
         if (seized == 0) {
-            Party.say(p, "Проверка завершена. Нарушений не выявлено. Спасибо за сознательность!", ChatFormatting.GREEN);
+            Chat.say(p, "Проверка завершена. Нарушений не выявлено. Спасибо за сознательность!", ChatFormatting.GREEN);
             Medals.inc(p, "clean");
-            Party.add(p, 3);
+            SovietWorld.active().profile(p.getUUID()).changeRating(3);
             if (snitch != null) {
                 Mail.sendTo(snitch, "КГБ", "Предупреждение", "Вы привлечены за клевету. Рейтинг −10.");
-                Party.add(snitch, -10);
-                Party.say(snitch, "Ваш донос не подтвердился. Привлечены за клевету: рейтинг −10.", ChatFormatting.RED);
+                SovietWorld.active().profile(snitch.getUUID()).changeRating(-10);
+                Chat.say(snitch, "Ваш донос не подтвердился. Привлечены за клевету: рейтинг −10.", ChatFormatting.RED);
             }
             return;
         }
 
         int fine = Math.min(200, 20 + 2 * seized);
         int paid = Math.min(fine, Currency.balance(p));
-        Party.take(p, ModItems.RUBLE, paid);
-        if (paid > 0) Ledger.add(p, "Штраф КГБ", -paid);
+        Wallet.take(p, ModItems.RUBLE, paid);
+        if (paid > 0) Ledger.add(p, "Штраф КГБ", Money.of(-paid));
         int unpaid = fine - paid;
         int drop = Math.min(40, 15 + seized) + unpaid / 5;
-        Party.add(p, -drop);
-        int offenses = OFFENSES.merge(id, 1, Integer::sum);
+        SovietWorld.active().profile(p.getUUID()).changeRating(-drop);
+        int offenses = SovietWorld.active().profile(id).kgb().recordOffense();
 
-        Party.say(p, "Обнаружены валюта и заграничные вещи (" + seized + " шт.). Всё изъято. Штраф "
+        Chat.say(p, "Обнаружены валюта и заграничные вещи (" + seized + " шт.). Всё изъято. Штраф "
             + fine + " р. (внесено " + paid + "). Рейтинг −" + drop + ".", ChatFormatting.DARK_RED);
 
         Mail.sendTo(p, "КГБ", "Уведомление", "Штраф " + fine + " р. Рейтинг −" + drop + ".");
         if (snitch != null) {
             Mail.sendTo(snitch, "КГБ", "Благодарность", "Ваш сигнал подтвердился. Рейтинг +10.");
-            Party.add(snitch, 10);
-            Party.say(snitch, "Ваш сигнал подтвердился. Объявлена благодарность. Рейтинг +10.", ChatFormatting.GREEN);
+            SovietWorld.active().profile(snitch.getUUID()).changeRating(10);
+            Chat.say(snitch, "Ваш сигнал подтвердился. Объявлена благодарность. Рейтинг +10.", ChatFormatting.GREEN);
             Medals.inc(snitch, "snitch");
         }
 
-        if (offenses >= 2 || Party.get(id) <= -40 || seized >= 16) exile(server, p);
+        if (offenses >= 2 || SovietWorld.active().profile(id).rating().value() <= -40 || seized >= 16) exile(server, p);
     }
 
     private static void exile(MinecraftServer server, ServerPlayer p) {
@@ -162,26 +175,30 @@ public final class Kgb {
 
         Housing.unregister(p);
         Medals.inc(p, "exiles");
-        OFFENSES.put(p.getUUID(), 0);
+        SovietWorld.active().profile(p.getUUID()).kgb().resetOffenses();
         p.teleportTo(ow, x + 0.5, y + 1, z + 0.5, p.getYRot(), p.getXRot());
         p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 20 * 180, 0));
         p.addEffect(new MobEffectInstance(MobEffects.HUNGER, 20 * 60, 0));
-        Party.say(p, "ССЫЛКА! Вас выслали в отдалённый район (" + x + ", " + z + "). Прописка аннулирована. Добирайтесь сами.", ChatFormatting.DARK_RED);
+        Chat.say(p, "ССЫЛКА! Вас выслали в отдалённый район (" + x + ", " + z + "). Прописка аннулирована. Добирайтесь сами.", ChatFormatting.DARK_RED);
     }
 
-    static void save(Persistence.Data d) {
-        d.offenses.clear();
-        OFFENSES.forEach((k, v) -> d.offenses.put(k.toString(), v));
+    public static void save(WorldState d) {
+        d.kgb().offenses().clear();
+        for (var profile : SovietWorld.active().profiles()) {
+            var state = profile.kgb();
+            if (state.hasOffenseRecord()) d.kgb().offenses().put(profile.id().toString(), state.offenses());
+        }
     }
 
-    static void load(Persistence.Data d) {
+    public static void load(WorldState d) {
         PENDING.clear();
         ANNOUNCED.clear();
         DENOUNCER.clear();
         DONOS_COOLDOWN.clear();
         RADIO_WARNED.clear();
-        OFFENSES.clear();
-        d.offenses.forEach((k, v) -> OFFENSES.put(UUID.fromString(k), v));
+        for (var profile : SovietWorld.active().profiles()) profile.kgb().reset();
+        d.kgb().offenses().forEach((id, count) ->
+            SovietWorld.active().profile(UUID.fromString(id)).kgb().restoreOffenses(count));
     }
 
 
@@ -191,20 +208,20 @@ public final class Kgb {
         if (level.isClientSide || !(entity instanceof ServerPlayer target) || !(player instanceof ServerPlayer me))
             return InteractionResult.PASS;
         ItemStack paper = me.getItemInHand(hand);
-        if (!me.isShiftKeyDown() || !paper.is(Items.PAPER) || Party.exempt(me)) return InteractionResult.PASS;
+        if (!me.isShiftKeyDown() || !paper.is(Items.PAPER) || PlayerAccess.exempt(me)) return InteractionResult.PASS;
 
         MinecraftServer server = me.getServer();
         long now = server.getTickCount();
 
-        if (target == me) { Party.say(me, "На себя доносить не принято.", ChatFormatting.RED); return InteractionResult.SUCCESS; }
+        if (target == me) { Chat.say(me, "На себя доносить не принято.", ChatFormatting.RED); return InteractionResult.SUCCESS; }
         if (!Housing.sameFlat(me, target)) {
-            Party.say(me, "Доносить можно только на соседей по квартире.", ChatFormatting.RED);
+            Chat.say(me, "Доносить можно только на соседей по квартире.", ChatFormatting.RED);
             return InteractionResult.SUCCESS;
         }
-        if (Party.exempt(target)) { Party.say(me, "Этот гражданин вне подозрений.", ChatFormatting.RED); return InteractionResult.SUCCESS; }
+        if (PlayerAccess.exempt(target)) { Chat.say(me, "Этот гражданин вне подозрений.", ChatFormatting.RED); return InteractionResult.SUCCESS; }
         Long cd = DONOS_COOLDOWN.get(me.getUUID());
         if (cd != null && now < cd) {
-            Party.say(me, "Вы недавно уже писали. Не будьте столь навязчивы.", ChatFormatting.RED);
+            Chat.say(me, "Вы недавно уже писали. Не будьте столь навязчивы.", ChatFormatting.RED);
             return InteractionResult.SUCCESS;
         }
 
@@ -212,7 +229,7 @@ public final class Kgb {
         DONOS_COOLDOWN.put(me.getUUID(), now + 6000);
         DENOUNCER.put(target.getUUID(), me.getUUID());
         schedule(server, target, 200);
-        Party.say(me, "Донос написан и отправлен. Подтвердится — поощрим. Не подтвердится — ответите за клевету.", ChatFormatting.YELLOW);
+        Chat.say(me, "Донос написан и отправлен. Подтвердится — поощрим. Не подтвердится — ответите за клевету.", ChatFormatting.YELLOW);
         return InteractionResult.SUCCESS;
     }
 

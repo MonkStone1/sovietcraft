@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * друг на друга, на дороги и на здания. Падает если кто-то подвинул здание или
  * добавил новую площадку слишком близко.
  *
- * Тест НЕ требует Minecraft — читает src/main/java/ru/sovietcraft/CityBuild.java как текст
+ * Тест НЕ требует Minecraft — читает src/main/java/ru/sovietcraft/city/CityGeometry.java как текст
  * и проверяет координаты. Можно запустить:
  *   ./gradlew checkOverlap
  *   java -cp build/classes/java/test:build/classes/java/main ru.sovietcraft.CityOverlapTest
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  */
 public class CityOverlapTest {
 
-    // копия констант из CityBuild для проверки без загрузки Minecraft
+    // копия констант из CityGeometry для проверки без загрузки Minecraft
     static final int X0 = -60, X1 = 60, Z0 = -36, Z1 = 56;
     static final int[][] KHRUSH = { {-52, 8}, {13, 8}, {-52, 36}, {13, 36} };
     static final int KH_LEN = 40, KH_DEPTH = 12;
@@ -64,10 +64,10 @@ public class CityOverlapTest {
 
     record Placement(String name, int x, int z, int w, int d) {}
 
-    /** Читает реальные площадки из CityBuild.java (yardPlacementsForTest) */
+    /** Читает реальные площадки из CityGeometry.java (yardPlacementsForTest) */
     static List<Placement> loadYardPlacements() {
-        Path p = Path.of("src/main/java/ru/sovietcraft/CityBuild.java");
-        if (!Files.exists(p)) p = Path.of("sovietcraft/src/main/java/ru/sovietcraft/CityBuild.java");
+        Path p = Path.of("src/main/java/ru/sovietcraft/city/CityGeometry.java");
+        if (!Files.exists(p)) p = Path.of("sovietcraft/src/main/java/ru/sovietcraft/city/CityGeometry.java");
         try {
             String src = Files.readString(p);
             // ищем new YardPlacement("name", x, z, w, d)
@@ -78,10 +78,10 @@ public class CityOverlapTest {
                 out.add(new Placement(m.group(1), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
                                       Integer.parseInt(m.group(4)), Integer.parseInt(m.group(5))));
             }
-            if (out.isEmpty()) throw new AssertionError("Не нашёл YardPlacement в CityBuild.java — проверь метод yardPlacementsForTest()");
+            if (out.isEmpty()) throw new AssertionError("Не нашёл YardPlacement в CityGeometry.java — проверь метод yardPlacementsForTest()");
             return out;
         } catch (IOException e) {
-            throw new RuntimeException("Не могу прочитать CityBuild.java: " + p.toAbsolutePath(), e);
+            throw new RuntimeException("Не могу прочитать CityGeometry.java: " + p.toAbsolutePath(), e);
         }
     }
 
@@ -107,11 +107,11 @@ public class CityOverlapTest {
     }
 
     public void townHousesDoNotOverlapEachOther() {
-        // дома посёлка — 4 штуки, берём из CityBuild.townHousePlacementsForTest(0,0) через парсинг
-        // для простоты проверяем фиксированные относительные координаты из Transport.java
-        // они должны быть в CityBuild.townHousePlacementsForTest — парсим их тоже
-        Path p = Path.of("src/main/java/ru/sovietcraft/CityBuild.java");
-        if (!Files.exists(p)) p = Path.of("sovietcraft/src/main/java/ru/sovietcraft/CityBuild.java");
+        // дома посёлка — 4 штуки, берём из CityGeometry.townHousePlacementsForTest(0,0) через парсинг
+        // для простоты проверяем фиксированные относительные координаты из world/Town.java
+        // они должны быть в CityGeometry.townHousePlacementsForTest — парсим их тоже
+        Path p = Path.of("src/main/java/ru/sovietcraft/city/CityGeometry.java");
+        if (!Files.exists(p)) p = Path.of("sovietcraft/src/main/java/ru/sovietcraft/city/CityGeometry.java");
         try {
             String src = Files.readString(p);
             Pattern pat = Pattern.compile("townHousePlacementsForTest.*?List\\.of\\((.*?)\\)", Pattern.DOTALL);

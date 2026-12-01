@@ -1,5 +1,17 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.economy.Currency;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+import ru.sovietcraft.player.Wallet;
+
+import ru.sovietcraft.core.GameClock;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -24,13 +36,13 @@ public final class Border {
     private static final Map<UUID, Long> END_PENDING = new HashMap<>();
 
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % 40 != 0) return;
+        if (!new GameClock().every(server, 40)) return;
         ServerLevel ow = server.overworld();
         BlockPos spawn = ow.getSharedSpawnPos();
         long now = server.getTickCount();
 
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (Party.exempt(p)) continue;
+            if (PlayerAccess.exempt(p)) continue;
             UUID id = p.getUUID();
 
             // Край = загранпоездка: отдельная виза + таможня (задержание без визы).
@@ -47,19 +59,19 @@ public final class Border {
 
             if (d < RADIUS - WARN_BAND) continue;
             if (d < RADIUS) {
-                Party.bar(p, "Госграница в " + (int) (RADIUS - d) + " блоках. Выезд — только по визе.");
+                Chat.bar(p, "Госграница в " + (int) (RADIUS - d) + " блоках. Выезд — только по визе.");
                 continue;
             }
             Long until = PASS_UNTIL.get(id);
             if (until != null && now < until) continue;
 
-            if (Party.take(p, ModItems.VISA, 1)) {
+            if (Wallet.take(p, ModItems.VISA, 1)) {
                 PASS_UNTIL.put(id, now + PASS_TICKS);
                 Medals.inc(p, "crossings");
-                Party.say(p, "Виза проверена. У вас 20 минут на загранпоездку. Не вздумайте остаться!", ChatFormatting.GREEN);
+                Chat.say(p, "Виза проверена. У вас 20 минут на загранпоездку. Не вздумайте остаться!", ChatFormatting.GREEN);
             } else {
                 p.hurt(p.damageSources().generic(), 2.0f);
-                Party.bar(p, "Стой, кто идёт! Пограничная зона. Вернитесь назад или предъявите визу.");
+                Chat.bar(p, "Стой, кто идёт! Пограничная зона. Вернитесь назад или предъявите визу.");
             }
         }
     }
@@ -72,28 +84,28 @@ public final class Border {
 
         Long due = END_PENDING.get(id);
         if (due == null) {
-            if (Party.take(p, ModItems.VISA, 1)) {
+            if (Wallet.take(p, ModItems.VISA, 1)) {
                 PASS_UNTIL.put(id, now + PASS_TICKS);
                 Medals.inc(p, "crossings");
-                Party.say(p, "Загранпоездка в Край: виза проверена, таможня пройдена. У вас 20 минут.", ChatFormatting.GREEN);
+                Chat.say(p, "Загранпоездка в Край: виза проверена, таможня пройдена. У вас 20 минут.", ChatFormatting.GREEN);
                 return;
             }
             END_PENDING.put(id, now + END_WARNING);
-            Party.say(p, "Пограничник: предъявите визу на загранпоездку в Край, иначе будете задержаны!", ChatFormatting.DARK_RED);
+            Chat.say(p, "Пограничник: предъявите визу на загранпоездку в Край, иначе будете задержаны!", ChatFormatting.DARK_RED);
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, END_WARNING + 20, 3));
             return;
         }
         if (now >= due) {
             END_PENDING.remove(id);
             int paid = Math.min(20, Currency.balance(p));
-            Party.take(p, ModItems.RUBLE, paid);
-            if (paid > 0) Ledger.add(p, "Штраф таможни", -paid);
-            Party.add(p, -10);
+            Wallet.take(p, ModItems.RUBLE, paid);
+            if (paid > 0) Ledger.add(p, "Штраф таможни", Money.of(-paid));
+            SovietWorld.active().profile(p.getUUID()).changeRating(-10);
             p.teleportTo(ow, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 0f, 0f);
-            Party.say(p, "ЗАДЕРЖАНИЕ на таможне! Депортация в Союз. Штраф " + paid + " р., рейтинг −10.", ChatFormatting.DARK_RED);
+            Chat.say(p, "ЗАДЕРЖАНИЕ на таможне! Депортация в Союз. Штраф " + paid + " р., рейтинг −10.", ChatFormatting.DARK_RED);
         }
     }
 
-    static void reset() { PASS_UNTIL.clear(); END_PENDING.clear(); }
+    public static void reset() { PASS_UNTIL.clear(); END_PENDING.clear(); }
 
 }

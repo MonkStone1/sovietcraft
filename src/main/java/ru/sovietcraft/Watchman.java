@@ -1,5 +1,20 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.ui.Command;
+import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.PanelBuilder;
+
+import ru.sovietcraft.ui.Ui;
+
+import ru.sovietcraft.economy.Currency;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.player.Wallet;
+
+import ru.sovietcraft.core.GameClock;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -53,33 +68,32 @@ public final class Watchman {
     }
 
     public static void open(ServerPlayer p) {
-        long time = p.getServer().overworld().getDayTime() % 24000L;
+        long time = new GameClock().timeOfDay(p.getServer());
         boolean night = time >= 13000 && time < 23000;
         int rub = Currency.balance(p);
-        Panel pan = new Panel("Вахтёр");
+        PanelBuilder pan = PanelBuilder.of("Вахтёр");
         pan.text(night
                 ? "Вахтёр: «Школа закрыта ночью. Куда прёшь?.. Ладно, только тихо, чтобы я тебя не видел.»"
                 : "Вахтёр: «Проходите. Не опаздывайте — у нас тут всё по звонку.»",
             "Вестибюль: кабинеты 101–104 (1 этаж), 201–204 (2 этаж).",
             "Шпаргалка — " + CHEATSHEET_PRICE + " р.: один верный ответ. Только осторожно: кто увидит — тому КГБ.");
-        pan.button("Купить шпаргалку — " + CHEATSHEET_PRICE + " р.", "cheat_buy", "",
-            rub >= CHEATSHEET_PRICE, "Один верный ответ на один вопрос");
+        pan.button("Купить шпаргалку — " + CHEATSHEET_PRICE + " р.", Command.of(Kind.CHEAT_BUY), rub >= CHEATSHEET_PRICE, "Один верный ответ на один вопрос");
         pan.close();
         Ui.send(p, pan);
     }
 
     public static void buyCheatSheet(ServerPlayer p) {
         if (!near(p)) {
-            Party.say(p, "Вы отошли от входа в школу.", ChatFormatting.RED);
+            Chat.say(p, "Вы отошли от входа в школу.", ChatFormatting.RED);
             return;
         }
-        if (!Party.take(p, ModItems.RUBLE, CHEATSHEET_PRICE)) {
-            Party.say(p, "Не хватает денег: шпаргалка стоит " + CHEATSHEET_PRICE + " р.", ChatFormatting.RED);
+        if (!Wallet.take(p, ModItems.RUBLE, CHEATSHEET_PRICE)) {
+            Chat.say(p, "Не хватает денег: шпаргалка стоит " + CHEATSHEET_PRICE + " р.", ChatFormatting.RED);
             return;
         }
-        Ledger.add(p, "Вахтёр: шпаргалка", -CHEATSHEET_PRICE);
-        Party.give(p, new ItemStack(ModItems.CHEATSHEET));
-        Party.bar(p, "Шпаргалка. Осторожнее на занятиях.");
+        Ledger.add(p, "Вахтёр: шпаргалка", Money.of(-CHEATSHEET_PRICE));
+        Wallet.give(p, new ItemStack(ModItems.CHEATSHEET));
+        Chat.bar(p, "Шпаргалка. Осторожнее на занятиях.");
         open(p);
     }
 }

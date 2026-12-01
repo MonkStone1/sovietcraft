@@ -1,5 +1,12 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.net.Net;
+import ru.sovietcraft.net.Hud;
+
+import ru.sovietcraft.economy.FiveYearPlan;
+
+import ru.sovietcraft.economy.Economy;
+
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -11,13 +18,20 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import ru.sovietcraft.core.SovietWorld;
+import ru.sovietcraft.core.UssrCommand;
 
 /** Точка входа мода: регистрация блоков, предметов, звуков и серверных событий. */
 public class SovietCraft implements ModInitializer {
     public static final String MOD_ID = "sovietcraft";
 
+    private SovietWorld world;
+
     @Override
     public void onInitialize() {
+        world = new SovietWorld();
+        SovietWorld.install(world);
+
         ModBlocks.init();
         ModBlockEntities.init();
         ModSounds.init();
@@ -25,11 +39,11 @@ public class SovietCraft implements ModInitializer {
         ModItems.init();
         Net.registerPayloads();
 
-        ServerLifecycleEvents.SERVER_STARTED.register(Persistence::load);
-        ServerLifecycleEvents.SERVER_STOPPING.register(Persistence::onStopping);
+        ServerLifecycleEvents.SERVER_STARTED.register(world::load);
+        ServerLifecycleEvents.SERVER_STOPPING.register(world::onStopping);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             Hud.forget(handler.getPlayer().getUUID());
-            Careers.ensureCase(handler.getPlayer());   // номер дела = порядок присоединения
+            world.ensureCase(handler.getPlayer());   // номер дела = порядок присоединения
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             if (handler.getPlayer() != null) Bench.disconnected(handler.getPlayer());
@@ -45,27 +59,11 @@ public class SovietCraft implements ModInitializer {
         UseEntityCallback.EVENT.register(Watchman::onUseEntity);       // вахтёр у входа в школу
         AttackEntityCallback.EVENT.register(Posters::onAttack);        // срыв плаката «Болтун»
         UseEntityCallback.EVENT.register(Queue::onUseEntity);          // очередь, магазин, приёмный пункт
-        PlayerBlockBreakEvents.AFTER.register(FivePlan::onBreak);      // трудовые подвиги
+        PlayerBlockBreakEvents.AFTER.register(FiveYearPlan::onBreak);      // трудовые подвиги
         ServerMessageEvents.CHAT_MESSAGE.register(Informer::onChat);   // бдительные граждане
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            City.tick(server);
-            Economy.tick(server);
-            Queue.tick(server);
-            Border.tick(server);
-            Kgb.tick(server);
-            Farcovshik.tick(server);
-            Npcs.tick(server);
-            Bench.tick();
-            Transport.tick(server);
-            Radio.tick(server);
-            Board.tick(server);
-            HonorRoll.tick(server);   // доска отличников у школы
-            Hud.tick(server);
-            Medals.tick(server);
-            Persistence.tick(server);
-        });
+        ServerTickEvents.END_SERVER_TICK.register(world::tick);
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> Ussr.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> UssrCommand.register(dispatcher));
     }
 }

@@ -1,5 +1,19 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.ui.Command;
+import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.PanelBuilder;
+
+import ru.sovietcraft.ui.Ui;
+
+import ru.sovietcraft.economy.Currency;
+import ru.sovietcraft.economy.Talons;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.player.Wallet;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -53,8 +67,8 @@ public final class Canteen {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
         // присесть + клик: пустая рука — купить талон; предмет — сырьё принимают в цеху
         if (sp.isShiftKeyDown()) {
-            if (sp.getMainHandItem().isEmpty()) Currency.buyTalon(sp);
-            else Party.say(sp, "Сырьё принимают на приёмке в цеху (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
+            if (sp.getMainHandItem().isEmpty()) Talons.buy(sp);
+            else Chat.say(sp, "Сырьё принимают на приёмке в цеху (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
             return InteractionResult.SUCCESS;
         }
         open(sp);
@@ -62,68 +76,65 @@ public final class Canteen {
     }
 
     public static void open(ServerPlayer p) {
-        int talons = Party.count(p, ModItems.TALON), rub = Currency.balance(p);
-        Panel pan = new Panel("Столовая");
+        int talons = Wallet.count(p, ModItems.TALON), rub = Currency.balance(p);
+        PanelBuilder pan = PanelBuilder.of("Столовая");
         pan.text("Буфетчица: «Не задерживайте очередь, граждане!»",
             "Рублей: " + rub + " · продовольственных талонов: " + talons,
-            "Талоны: присесть + клик с пустой рукой — " + Currency.TALON_PRICE
-                + " р. за штуку (не больше " + Currency.TALON_DAILY_LIMIT + " в сутки).");
-        pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", "canteen_buy", "cutlet",
-            rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
-        pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", "canteen_buy", "compote",
-            talons >= COMPOTE_TALONS, "Сытость 2");
-        pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", "canteen_buy", "sandwich",
-            rub >= SANDWICH_RUB, "Сытость 4");
-        pan.button("Газировка — " + SODA_RUB + " р.", "canteen_buy", "soda", rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
+            "Талоны: присесть + клик с пустой рукой — " + Talons.TALON_PRICE
+                + " р. за штуку (не больше " + Talons.TALON_DAILY_LIMIT + " в сутки).");
+        pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, "cutlet"), rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
+        pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, "compote"), talons >= COMPOTE_TALONS, "Сытость 2");
+        pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", Command.of(Kind.CANTEEN_BUY, "sandwich"), rub >= SANDWICH_RUB, "Сытость 4");
+        pan.button("Газировка — " + SODA_RUB + " р.", Command.of(Kind.CANTEEN_BUY, "soda"), rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
         pan.close();
         Ui.send(p, pan);
     }
 
     public static void buy(ServerPlayer p, String arg) {
         if (!near(p)) {
-            Party.say(p, "Вы отошли от буфета.", ChatFormatting.RED);
+            Chat.say(p, "Вы отошли от буфета.", ChatFormatting.RED);
             return;
         }
         switch (arg) {
             case "cutlet" -> {
-                if (Party.count(p, ModItems.TALON) >= CUTLET_TALONS) {
-                    Party.take(p, ModItems.TALON, CUTLET_TALONS);
-                    Party.give(p, new ItemStack(ModItems.CUTLET));
-                } else if (Party.take(p, ModItems.RUBLE, CUTLET_RUB)) {
-                    Ledger.add(p, "Столовая: котлета", -CUTLET_RUB);
-                    Party.give(p, new ItemStack(ModItems.CUTLET));
+                if (Wallet.count(p, ModItems.TALON) >= CUTLET_TALONS) {
+                    Wallet.take(p, ModItems.TALON, CUTLET_TALONS);
+                    Wallet.give(p, new ItemStack(ModItems.CUTLET));
+                } else if (Wallet.take(p, ModItems.RUBLE, CUTLET_RUB)) {
+                    Ledger.add(p, "Столовая: котлета", Money.of(-CUTLET_RUB));
+                    Wallet.give(p, new ItemStack(ModItems.CUTLET));
                 } else return;
             }
             case "compote" -> {
-                if (!Party.take(p, ModItems.TALON, COMPOTE_TALONS)) return;
-                Party.give(p, new ItemStack(ModItems.COMPOTE));
+                if (!Wallet.take(p, ModItems.TALON, COMPOTE_TALONS)) return;
+                Wallet.give(p, new ItemStack(ModItems.COMPOTE));
             }
             case "sandwich" -> {
-                if (!Party.take(p, ModItems.RUBLE, SANDWICH_RUB)) return;
-                Ledger.add(p, "Столовая: бутерброд", -SANDWICH_RUB);
-                Party.give(p, new ItemStack(ModItems.SANDWICH));
+                if (!Wallet.take(p, ModItems.RUBLE, SANDWICH_RUB)) return;
+                Ledger.add(p, "Столовая: бутерброд", Money.of(-SANDWICH_RUB));
+                Wallet.give(p, new ItemStack(ModItems.SANDWICH));
             }
             case "soda" -> {
-                if (!Party.take(p, ModItems.RUBLE, SODA_RUB)) return;
-                Ledger.add(p, "Столовая: газировка", -SODA_RUB);
-                Party.give(p, new ItemStack(ModItems.SODA));
+                if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) return;
+                Ledger.add(p, "Столовая: газировка", Money.of(-SODA_RUB));
+                Wallet.give(p, new ItemStack(ModItems.SODA));
             }
             default -> { return; }
         }
-        Party.bar(p, "Получено. Приятного аппетита!");
+        Chat.bar(p, "Получено. Приятного аппетита!");
         open(p);
     }
 
     /** Автомат газировки: 1 рубль — один стакан. */
     public static void soda(ServerPlayer p) {
-        if (!Party.take(p, ModItems.RUBLE, SODA_RUB)) {
-            Party.bar(p, "Автомат не принимает: нужно " + SODA_RUB + " р.");
+        if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) {
+            Chat.bar(p, "Автомат не принимает: нужно " + SODA_RUB + " р.");
             return;
         }
-        Ledger.add(p, "Автомат газировки", -SODA_RUB);
-        Party.give(p, new ItemStack(ModItems.SODA));
+        Ledger.add(p, "Автомат газировки", Money.of(-SODA_RUB));
+        Wallet.give(p, new ItemStack(ModItems.SODA));
         p.level().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
             net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.0f);
-        Party.bar(p, "Газировка без сиропа — за 1 рубль.");
+        Chat.bar(p, "Газировка без сиропа — за 1 рубль.");
     }
 }

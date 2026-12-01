@@ -1,81 +1,68 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.persistence.WorldState;
+
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+import ru.sovietcraft.core.SovietWorld;
+import ru.sovietcraft.player.Rating;
+import ru.sovietcraft.player.Wallet;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
-/** Партийный рейтинг («социальный кредит») и общие помощники. */
+/**
+ * Переходный фасад старого API рейтинга, инвентаря и сообщений.
+ * @deprecated Используйте {@link Rating}, {@link Wallet}, {@link Chat} и {@link PlayerAccess}.
+ */
+@Deprecated
 public final class Party {
-    private static final Map<UUID, Integer> RATING = new HashMap<>();
-
-    public static final int STARVATION_THRESHOLD = -30;
+    public static final int STARVATION_THRESHOLD = Rating.STARVATION_THRESHOLD;
     /** Партбилет: номенклатурные должности требуют членства в партии. */
-    public static final int CARD_RATING = 80;
+    public static final int CARD_RATING = Rating.CARD_RATING;
 
-    public static int get(UUID id) { return RATING.getOrDefault(id, 0); }
-    public static void add(ServerPlayer p, int delta) { RATING.merge(p.getUUID(), delta, Integer::sum); }
-
-    public static String rank(int r) {
-        if (r <= STARVATION_THRESHOLD) return "Враг народа (лишён пайка)";
-        if (r < 0)  return "Неблагонадёжный";
-        if (r < 30) return "Беспартийный";
-        if (r < 80) return "Комсомолец";
-        return "Член партии";
+    public static int get(UUID id) { return SovietWorld.active().profile(id).rating().value(); }
+    public static void add(ServerPlayer p, int delta) {
+        SovietWorld.active().profile(p.getUUID()).changeRating(delta);
     }
 
-    /** В творческом режиме и спектаторе законы Союза не действуют. */
-    public static boolean exempt(ServerPlayer p) { return p.isCreative() || p.isSpectator(); }
+    public static String rank(int r) { return Rating.rank(r); }
 
-    public static void say(ServerPlayer p, String text, ChatFormatting color) {
-        p.sendSystemMessage(Component.literal(text).withStyle(color));
-    }
+    /** @deprecated Используйте {@link PlayerAccess#exempt(ServerPlayer)}. */
+    @Deprecated
+    public static boolean exempt(ServerPlayer p) { return PlayerAccess.exempt(p); }
 
-    public static void bar(ServerPlayer p, String text) {
-        p.displayClientMessage(Component.literal(text), true);
-    }
+    /** @deprecated Используйте {@link Chat#say(ServerPlayer, String, ChatFormatting)}. */
+    @Deprecated
+    public static void say(ServerPlayer p, String text, ChatFormatting color) { Chat.say(p, text, color); }
 
-    public static void give(ServerPlayer p, ItemStack stack) {
-        if (!p.getInventory().add(stack)) p.drop(stack, false);
-    }
+    /** @deprecated Используйте {@link Chat#bar(ServerPlayer, String)}. */
+    @Deprecated
+    public static void bar(ServerPlayer p, String text) { Chat.bar(p, text); }
 
-    public static int count(ServerPlayer p, Item item) {
-        int c = 0;
-        Inventory inv = p.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            ItemStack s = inv.getItem(i);
-            if (s.is(item)) c += s.getCount();
+    /** @deprecated Используйте {@link Wallet#give(ServerPlayer, ItemStack)}. */
+    @Deprecated
+    public static void give(ServerPlayer p, ItemStack stack) { Wallet.give(p, stack); }
+
+    /** @deprecated Используйте {@link Wallet#count(ServerPlayer, Item)}. */
+    @Deprecated
+    public static int count(ServerPlayer p, Item item) { return Wallet.count(p, item); }
+
+    /** @deprecated Используйте {@link Wallet#take(ServerPlayer, Item, int)}. */
+    @Deprecated
+    public static boolean take(ServerPlayer p, Item item, int n) { return Wallet.take(p, item, n); }
+
+    public static void save(WorldState d) {
+        for (var profile : SovietWorld.active().profiles()) {
+            if (profile.hasStoredRating()) d.ratings().map().put(profile.id().toString(), profile.rating().value());
         }
-        return c;
     }
 
-    public static boolean take(ServerPlayer p, Item item, int n) {
-        if (count(p, item) < n) return false;
-        Inventory inv = p.getInventory();
-        for (int i = 0; i < inv.getContainerSize() && n > 0; i++) {
-            ItemStack s = inv.getItem(i);
-            if (s.is(item)) {
-                int t = Math.min(n, s.getCount());
-                s.shrink(t);
-                n -= t;
-            }
-        }
-        return true;
-    }
-
-    static void save(Persistence.Data d) {
-        RATING.forEach((k, v) -> d.rating.put(k.toString(), v));
-    }
-
-    static void load(Persistence.Data d) {
-        RATING.clear();
-        d.rating.forEach((k, v) -> RATING.put(UUID.fromString(k), v));
+    public static void load(WorldState d) {
+        d.ratings().map().forEach((k, v) -> SovietWorld.active().profile(UUID.fromString(k)).restoreRating(new Rating(v)));
     }
 
 }

@@ -1,5 +1,16 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.economy.Currency;
+
+import ru.sovietcraft.player.Career;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+
+import ru.sovietcraft.core.GameClock;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,59 +62,59 @@ public final class Medals {
     }
 
     public static void inc(ServerPlayer p, String counter) {
-        Careers.get(p).counters.merge(counter, 1, Integer::sum);
+        SovietWorld.active().profile(p.getUUID()).career().incrementCounter(counter);
     }
 
-    public static int progress(ServerPlayer p, Careers.Career c, Medal m) {
+    public static int progress(ServerPlayer p, Career c, Medal m) {
         int v = switch (m) {
             case HOME -> Housing.registered(p) ? 1 : 0;
-            case SCHOOL -> Math.min(c.stage, 3);
-            case DIPLOMA, SECOND -> c.degrees.size();
-            case WORKER -> c.counters.getOrDefault("hires", 0);
-            case STAKHANOV -> c.counters.getOrDefault("plan200", 0);
-            case SHOCK -> c.counters.getOrDefault("plans", 0);
-            case SUBBOTNIK -> c.counters.getOrDefault("subbotniks", 0);
+            case SCHOOL -> Math.min(c.stage(), 3);
+            case DIPLOMA, SECOND -> c.degreeCount();
+            case WORKER -> c.counter("hires", 0);
+            case STAKHANOV -> c.counter("plan200", 0);
+            case SHOCK -> c.counter("plans", 0);
+            case SUBBOTNIK -> c.counter("subbotniks", 0);
             case SAVER -> Currency.balance(p);
-            case CLEAN -> c.counters.getOrDefault("clean", 0);
-            case PARTY, HERO -> Party.get(p.getUUID());
-            case SNITCH -> c.counters.getOrDefault("snitch", 0);
-            case BORDER -> c.counters.getOrDefault("crossings", 0);
-            case DEALER -> c.counters.getOrDefault("deals", 0);
-            case EXILE -> c.counters.getOrDefault("exiles", 0);
-            case BRIGADE -> c.counters.getOrDefault("brigade_wins", 0);
-            case RANK -> c.rank;
-            case SENIOR -> c.seniority;
-            case POSTGRAD, DOCTOR -> c.postgrad;
-            case RATIONAL -> c.counters.getOrDefault("inventions", 0);
-            case TRAIN -> c.counters.getOrDefault("train", 0);
-            case CONGRESS -> c.counters.getOrDefault("congress", 0);
+            case CLEAN -> c.counter("clean", 0);
+            case PARTY, HERO -> SovietWorld.active().profile(p.getUUID()).rating().value();
+            case SNITCH -> c.counter("snitch", 0);
+            case BORDER -> c.counter("crossings", 0);
+            case DEALER -> c.counter("deals", 0);
+            case EXILE -> c.counter("exiles", 0);
+            case BRIGADE -> c.counter("brigade_wins", 0);
+            case RANK -> c.rank();
+            case SENIOR -> c.seniority();
+            case POSTGRAD, DOCTOR -> c.postgrad();
+            case RATIONAL -> c.counter("inventions", 0);
+            case TRAIN -> c.counter("train", 0);
+            case CONGRESS -> c.counter("congress", 0);
             case PENSION -> Housing.daysInUnion(p);
-            case HONOR -> Party.get(p.getUUID());
-            case SPEC -> c.counters.getOrDefault("spec", 0);
-            case QUEUE -> c.counters.getOrDefault("queue", 0);
-            case UTIL -> c.counters.getOrDefault("utilities", 0);
-            case TRAM -> c.counters.getOrDefault("train", 0);
+            case HONOR -> SovietWorld.active().profile(p.getUUID()).rating().value();
+            case SPEC -> c.counter("spec", 0);
+            case QUEUE -> c.counter("queue", 0);
+            case UTIL -> c.counter("utilities", 0);
+            case TRAM -> c.counter("train", 0);
             case EXCELLENT -> {
                 int first = 0;
-                for (String id : c.lessons) if (c.attempts.getOrDefault(id, 1) == 1) first++;
+                for (String id : c.lessons()) if (c.attemptsFor(id, 1) == 1) first++;
                 yield first;
             }
-            case POLYGLOT -> c.degrees.size();
+            case POLYGLOT -> c.degreeCount();
         };
         return Math.max(0, v);
     }
 
-    public static boolean earned(Careers.Career c, Medal m) { return c.medals.contains(m.id()); }
+    public static boolean earned(Career c, Medal m) { return c.hasMedal(m.id()); }
 
     public static void tick(MinecraftServer server) {
-        if (server.getTickCount() % 40 != 0) return;
+        if (!new GameClock().every(server, 40)) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (Party.exempt(p)) continue;
-            Careers.Career c = Careers.get(p);
+            if (PlayerAccess.exempt(p)) continue;
+            Career c = SovietWorld.active().profile(p.getUUID()).career();
             for (Medal m : Medal.values()) {
                 if (earned(c, m) || progress(p, c, m) < m.goal) continue;
-                c.medals.add(m.id());
-                Party.say(p, "Награда: медаль «" + m.title + "»! " + m.desc + " (личное дело — клавиша J)", ChatFormatting.GOLD);
+                c.awardMedal(m.id());
+                Chat.say(p, "Награда: медаль «" + m.title + "»! " + m.desc + " (личное дело — клавиша J)", ChatFormatting.GOLD);
                 p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7f, 1.0f);
             }
         }

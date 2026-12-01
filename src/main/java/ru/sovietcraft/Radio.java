@@ -1,5 +1,11 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.economy.FiveYearPlan;
+
+import ru.sovietcraft.economy.Economy;
+
+import ru.sovietcraft.core.Chat;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -31,11 +37,11 @@ public final class Radio {
 
     public static void register(RadioBlockEntity be) { if (!RADIOS.contains(be)) RADIOS.add(be); }
     public static void unregister(RadioBlockEntity be) { RADIOS.remove(be); }
-    static void reset() {
+    public static void reset() {
         RADIOS.removeIf(be -> be.isRemoved() || be.getLevel() == null);
         HEARD.clear();
     }
-    static void clearAll() { RADIOS.clear(); HEARD.clear(); }
+    public static void clearAll() { RADIOS.clear(); HEARD.clear(); }
 
     /** Слышит ли игрок включённую радиоточку. */
     public static boolean hears(ServerPlayer p) {
@@ -60,14 +66,14 @@ public final class Radio {
         Set<String> heard = HEARD.computeIfAbsent(p.getUUID(), k -> new HashSet<>());
         if (heard.size() > 200) heard.clear();
         if (!heard.add(key)) return false;
-        Party.say(p, "Совинформбюро: " + text, ChatFormatting.AQUA);
+        Chat.say(p, "Совинформбюро: " + text, ChatFormatting.AQUA);
         return true;
     }
 
     /** Включили радио: коротко пересказать сегодняшнюю сводку. */
     public static void greet(ServerPlayer p) {
-        String plan = FivePlan.targetText();
-        Party.say(p, "Совинформбюро: на сегодня объявлен дефицит — "
+        String plan = FiveYearPlan.targetText();
+        Chat.say(p, "Совинформбюро: на сегодня объявлен дефицит — "
             + Economy.deficitItem().getDescription().getString() + " (по " + Economy.deficitPrice() + " тал.). Паёк — "
             + Economy.DAILY_TALONS + " талонов."
             + (plan == null ? "" : " Задача пятилетки: " + plan + "."), ChatFormatting.AQUA);
