@@ -40,40 +40,66 @@ public final class DominoGame {
     /** Раскладка дубля: квадрат поперёк линии, торчит на полклетки в обе стороны. */
     private static final int DOUBLE = 3;
 
-    public static final class Pos {
-        public int x, y;
-        public Pos() { }
-        public Pos(int x, int y) { this.x = x; this.y = y; }
-        @Override public boolean equals(Object o) {
-            if (!(o instanceof Pos p)) return false;
-            return x == p.x && y == p.y;
-        }
-        @Override public int hashCode() { return x * 31 + y; }
-    }
+    /** Клетка стыка на сукне: значение, поэтому запись. */
+    public record Pos(int x, int y) { }
 
     public enum Phase { LOBBY, PLAYING, ROUND_END, GAME_OVER }
 
-    public static final class Tile {
-        public int a, b;
-        public Tile() { }
-        public Tile(int a, int b) { this.a = a; this.b = b; }
+    /** Кость «a:b»: значение, поэтому запись. */
+    public record Tile(int a, int b) {
         public int pips() { return a + b; }
         public boolean isDouble() { return a == b; }
     }
 
     public static final class Player {
         public final UUID id;
-        public String name;
-        public boolean bot;
-        public final List<Tile> hand = new ArrayList<>();
-        public int score;
-        public int eggs;
+        private String name;
+        private boolean bot;
+        private final List<Tile> hand = new ArrayList<>();
+        private int score;
+        private int eggs;
 
         public Player(UUID id, String name, boolean bot) {
             this.id = id;
             this.name = name;
             this.bot = bot;
         }
+
+        /** Возвращает имя игрока за столом. */
+        public String name() { return name; }
+
+        /** Задаёт имя игрока за столом. */
+        public void name(String value) { name = value; }
+
+        /** Управляется ли рука ботом. */
+        public boolean bot() { return bot; }
+
+        /** Переключает бота (человек занял место). */
+        public void bot(boolean value) { bot = value; }
+
+        /** Возвращает руку игрока; менять можно только через этот список. */
+        public List<Tile> hand() { return hand; }
+
+        /** Возвращает счёт круга в очках. */
+        public int score() { return score; }
+
+        /** Начисляет очки за круг. */
+        public void addScore(int value) { score += value; }
+
+        /** Возвращает накопленные «козлы» (штрафные яйца). */
+        public int eggs() { return eggs; }
+
+        /** Сбрасывает очки и яйца к новой партии. */
+        public void clearScore() {
+            score = 0;
+            eggs = 0;
+        }
+
+        /** Сбрасывает накопленные яйца. */
+        public void clearEggs() { eggs = 0; }
+
+        /** Записывает накопленные яйца за круг. */
+        public void setEggs(int value) { eggs = value; }
     }
 
     private final MinecraftServer server;
@@ -134,7 +160,7 @@ public final class DominoGame {
         }
         if (indexOf(p.getUUID()) >= 0) {
             Player existing = players.get(indexOf(p.getUUID()));
-            existing.bot = false;
+            existing.bot(false);
             return true;
         }
         Chat.say(p, "За этим столом партия уже идёт.", ChatFormatting.RED);
@@ -167,7 +193,7 @@ public final class DominoGame {
     }
 
     private void beginMatch() {
-        for (Player pl : players) { pl.score = 0; pl.eggs = 0; }
+        for (Player pl : players) pl.clearScore();
         round = 1;
         previousWinner = 0;
         gameLoser = -1;
@@ -187,9 +213,9 @@ public final class DominoGame {
             all.set(j, tmp);
         }
 
-        for (Player pl : players) pl.hand.clear();
+        for (Player pl : players) pl.hand().clear();
         for (int i = 0; i < handSize; i++)
-            for (Player pl : players) pl.hand.add(all.remove(0));
+            for (Player pl : players) pl.hand().add(all.remove(0));
 
         bazaar.clear();
         bazaar.addAll(all);
@@ -211,14 +237,14 @@ public final class DominoGame {
         }
 
         phase = Phase.PLAYING;
-        botDelay = current().bot ? 20 : 0;
+        botDelay = current().bot() ? 20 : 0;
     }
 
     /** Первый ход: дубль 1-1, затем 2-2 … 6-6, иначе наибольшая сумма (0-0 не участвует). */
     private void chooseStarter() {
         for (int d = 1; d <= MAX_PIP; d++) {
             for (int i = 0; i < players.size(); i++) {
-                Tile t = findTile(players.get(i).hand, d, d);
+                Tile t = findTile(players.get(i).hand(), d, d);
                 if (t != null) { turn = i; forcedFirst = t; return; }
             }
         }
@@ -226,8 +252,8 @@ public final class DominoGame {
         int best = 0, bestSum = -1;
         Tile bestTile = null;
         for (int i = 0; i < players.size(); i++) {
-            for (Tile t : players.get(i).hand) {
-                if (t.a == 0 && t.b == 0) continue;
+            for (Tile t : players.get(i).hand()) {
+                if (t.a() == 0 && t.b() == 0) continue;
                 if (t.pips() > bestSum) { bestSum = t.pips(); best = i; bestTile = t; }
             }
         }
@@ -236,7 +262,7 @@ public final class DominoGame {
     }
 
     private static Tile findTile(List<Tile> list, int a, int b) {
-        for (Tile t : list) if (t.a == a && t.b == b) return t;
+        for (Tile t : list) if (t.a() == a && t.b() == b) return t;
         return null;
     }
 
@@ -258,7 +284,7 @@ public final class DominoGame {
         if (list.isEmpty()) return false;
         if (board.isEmpty()) return true;
         for (Tile t : list)
-            if (t.a == left || t.b == left || t.a == right || t.b == right) return true;
+            if (t.a() == left || t.b() == left || t.a() == right || t.b() == right) return true;
         return false;
     }
 
@@ -266,18 +292,18 @@ public final class DominoGame {
         if (forcedFirst != null && !same(t, forcedFirst)) return false;
         if (board.isEmpty()) return true;
         int end = leftSide ? left : right;
-        return t.a == end || t.b == end;
+        return t.a() == end || t.b() == end;
     }
 
-    private static boolean same(Tile a, Tile b) { return a.a == b.a && a.b == b.b; }
+    private static boolean same(Tile a, Tile b) { return a.a() == b.a() && a.b() == b.b(); }
 
     // ------------------------------------------------------------------ действия
 
     public boolean place(ServerPlayer viewer, int index, boolean leftSide) {
         if (phase != Phase.PLAYING || indexOf(viewer.getUUID()) != turn) return false;
         Player me = current();
-        if (index < 0 || index >= me.hand.size()) return false;
-        if (!canPlace(me.hand.get(index), leftSide)) return false;
+        if (index < 0 || index >= me.hand().size()) return false;
+        if (!canPlace(me.hand().get(index), leftSide)) return false;
         placeInternal(me, index, leftSide);
         return true;
     }
@@ -364,28 +390,28 @@ public final class DominoGame {
     }
 
     private void placeInternal(Player me, int index, boolean leftSide) {
-        Tile t = me.hand.get(index);
+        Tile t = me.hand().get(index);
         if (board.isEmpty()) {
-            board.add(new Tile(t.a, t.b));
-            left = t.a;
-            right = t.b;
+            board.add(new Tile(t.a(), t.b()));
+            left = t.a();
+            right = t.b();
         } else if (leftSide) {
             // b — половина, которая примыкает к цепочке, a — внешняя
-            Tile placed = t.a == left ? new Tile(t.b, t.a) : new Tile(t.a, t.b);
+            Tile placed = t.a() == left ? new Tile(t.b(), t.a()) : new Tile(t.a(), t.b());
             board.add(0, placed);
-            left = placed.a;
+            left = placed.a();
         } else {
-            Tile placed = t.b == right ? new Tile(t.a, t.b) : new Tile(t.b, t.a);
+            Tile placed = t.b() == right ? new Tile(t.a(), t.b()) : new Tile(t.b(), t.a());
             board.add(placed);
-            right = placed.b;
+            right = placed.b();
         }
 
-        me.hand.remove(index);
+        me.hand().remove(index);
         forcedFirst = null;
         passCount = 0;
         layout();
 
-        if (me.hand.isEmpty()) {
+        if (me.hand().isEmpty()) {
             endRound(players.indexOf(me));
             return;
         }
@@ -396,8 +422,8 @@ public final class DominoGame {
     public boolean draw(ServerPlayer viewer) {
         if (phase != Phase.PLAYING || indexOf(viewer.getUUID()) != turn) return false;
         Player me = current();
-        if (bazaar.size() <= 1 || hasMove(me.hand)) return false;
-        me.hand.add(bazaar.remove(0));
+        if (bazaar.size() <= 1 || hasMove(me.hand())) return false;
+        me.hand().add(bazaar.remove(0));
         refresh();
         return true;
     }
@@ -405,7 +431,7 @@ public final class DominoGame {
     public boolean pass(ServerPlayer viewer) {
         if (phase != Phase.PLAYING || indexOf(viewer.getUUID()) != turn) return false;
         Player me = current();
-        if (hasMove(me.hand) || bazaar.size() > 1) return false;
+        if (hasMove(me.hand()) || bazaar.size() > 1) return false;
         passInternal();
         return true;
     }
@@ -422,12 +448,12 @@ public final class DominoGame {
 
     private void nextTurn() {
         turn = (turn + 1) % players.size();
-        botDelay = current().bot ? 20 : 0;
+        botDelay = current().bot() ? 20 : 0;
     }
 
     /** Вызывается каждый серверный тик: мужики думают с задержкой. */
     public void tick() {
-        if (phase != Phase.PLAYING || !current().bot) return;
+        if (phase != Phase.PLAYING || !current().bot()) return;
         if (botDelay > 0) { botDelay--; return; }
         botAct();
     }
@@ -435,8 +461,8 @@ public final class DominoGame {
     private void botAct() {
         Player me = current();
 
-        for (int i = 0; i < me.hand.size(); i++) {
-            Tile t = me.hand.get(i);
+        for (int i = 0; i < me.hand().size(); i++) {
+            Tile t = me.hand().get(i);
             boolean canLeft = canPlace(t, true);
             boolean canRight = canPlace(t, false);
             if (canLeft || canRight) {
@@ -447,7 +473,7 @@ public final class DominoGame {
         }
 
         if (bazaar.size() > 1) {
-            me.hand.add(bazaar.remove(0));
+            me.hand().add(bazaar.remove(0));
             botDelay = 10;
             refresh();
             return;
@@ -460,7 +486,7 @@ public final class DominoGame {
     private void endRound(int winner) {
         previousWinner = winner;
         Player w = players.get(winner);
-        w.eggs = 0;
+        w.clearEggs();
         ServerPlayer winnerPlayer = server != null ? server.getPlayerList().getPlayer(w.id) : null;
         if (winnerPlayer != null) Bench.reward(winnerPlayer);
         for (int i = 0; i < players.size(); i++)
@@ -468,10 +494,10 @@ public final class DominoGame {
 
         if (checkGameOver()) {
             phase = Phase.GAME_OVER;
-            result = "Козёл — " + players.get(gameLoser).name + " (" + players.get(gameLoser).score + " очков).";
+            result = "Козёл — " + players.get(gameLoser).name() + " (" + players.get(gameLoser).score() + " очков).";
         } else {
             phase = Phase.ROUND_END;
-            result = w.name + " выиграл круг. Штрафы записаны.";
+            result = w.name() + " выиграл круг. Штрафы записаны.";
         }
         refresh();
     }
@@ -486,13 +512,13 @@ public final class DominoGame {
         previousWinner = minIndex;
 
         for (Player p : players) {
-            if (pips(p) == min) p.eggs = 0;
+            if (pips(p) == min) p.clearEggs();
             else applyLoss(p);
         }
 
         if (checkGameOver()) {
             phase = Phase.GAME_OVER;
-            result = "«Рыба!» Козёл — " + players.get(gameLoser).name + " (" + players.get(gameLoser).score + " очков).";
+            result = "«Рыба!» Козёл — " + players.get(gameLoser).name() + " (" + players.get(gameLoser).score() + " очков).";
         } else {
             phase = Phase.ROUND_END;
             result = "«Рыба!» Ни у кого нет хода. Штрафы записаны.";
@@ -502,25 +528,25 @@ public final class DominoGame {
 
     private void applyLoss(Player p) {
         int penalty = pips(p);
-        if (p.hand.size() == 1) {
-            Tile t = p.hand.get(0);
-            if (t.a == 0 && t.b == 0) penalty = 25;
-            else if (t.a == 6 && t.b == 6) penalty = 50;
+        if (p.hand().size() == 1) {
+            Tile t = p.hand().get(0);
+            if (t.a() == 0 && t.b() == 0) penalty = 25;
+            else if (t.a() == 6 && t.b() == 6) penalty = 50;
         }
-        p.score += penalty + p.eggs;
-        p.eggs = penalty < 13 ? penalty : 0;
+        p.addScore(penalty + p.eggs());
+        p.setEggs(penalty < 13 ? penalty : 0);
     }
 
     private static int pips(Player p) {
         int sum = 0;
-        for (Tile t : p.hand) sum += t.pips();
+        for (Tile t : p.hand()) sum += t.pips();
         return sum;
     }
 
     private boolean checkGameOver() {
         int max = -1, idx = -1;
         for (int i = 0; i < players.size(); i++) {
-            if (players.get(i).score > max) { max = players.get(i).score; idx = i; }
+            if (players.get(i).score() > max) { max = players.get(i).score(); idx = i; }
         }
         if (max >= TARGET) { gameLoser = idx; return true; }
         return false;
@@ -536,7 +562,7 @@ public final class DominoGame {
 
     public void newGame(ServerPlayer viewer) {
         if (!isInitiator(viewer)) return;
-        for (Player pl : players) { pl.score = 0; pl.eggs = 0; }
+        for (Player pl : players) pl.clearScore();
         round = 1;
         previousWinner = 0;
         gameLoser = -1;
@@ -551,14 +577,14 @@ public final class DominoGame {
             if (idEquals(initiator, id) && !players.isEmpty()) initiator = players.get(0).id;
         } else {
             for (Player pl : players) {
-                if (pl.id.equals(id) && !pl.bot) {
-                    pl.bot = true;
-                    pl.name = pl.name + " (вышел)";
+                if (pl.id.equals(id) && !pl.bot()) {
+                    pl.bot(true);
+                    pl.name(pl.name() + " (вышел)");
                 }
             }
             if (idEquals(initiator, id)) {
                 for (Player pl : players) {
-                    if (!pl.bot) { initiator = pl.id; break; }
+                    if (!pl.bot()) { initiator = pl.id; break; }
                 }
             }
         }
@@ -583,13 +609,13 @@ public final class DominoGame {
         }
         players.remove(idx);
         boolean anyHuman = false;
-        for (Player pl : players) if (!pl.bot) { anyHuman = true; break; }
+        for (Player pl : players) if (!pl.bot()) { anyHuman = true; break; }
         if (!anyHuman) {
             players.clear();
             return true;
         }
         if (idEquals(initiator, viewer.getUUID())) {
-            for (Player pl : players) if (!pl.bot) { initiator = pl.id; break; }
+            for (Player pl : players) if (!pl.bot()) { initiator = pl.id; break; }
         }
         if (idx < turn) turn--;
         if (turn >= players.size()) turn = 0;
@@ -639,8 +665,8 @@ public final class DominoGame {
 
         Panel.Domino d = new Panel.Domino();
         Player me = players.get(vi);
-        for (Tile t : me.hand) d.hand.add(new Panel.Tile(t.a, t.b));
-        for (Tile t : board) d.board.add(new Panel.Tile(t.a, t.b));
+        for (Tile t : me.hand()) d.hand.add(new Panel.Tile(t.a(), t.b()));
+        for (Tile t : board) d.board.add(new Panel.Tile(t.a(), t.b()));
         for (Pos pc : boardCoords) d.boardPos.add(new Panel.Pos(pc.x, pc.y));
         d.boardSpan.addAll(boardSpan);
         d.boardOrient.addAll(boardOrient);
@@ -665,17 +691,17 @@ public final class DominoGame {
         d.phase = phase.name();
         d.turnPlayer = turn;
         d.yourTurn = phase == Phase.PLAYING && turn == vi;
-        d.canDraw = d.yourTurn && bazaar.size() > 1 && !hasMove(me.hand);
-        d.canPass = d.yourTurn && bazaar.size() <= 1 && !hasMove(me.hand);
-        d.forcedFirst = forcedFirst != null ? new Panel.Tile(forcedFirst.a, forcedFirst.b) : null;
+        d.canDraw = d.yourTurn && bazaar.size() > 1 && !hasMove(me.hand());
+        d.canPass = d.yourTurn && bazaar.size() <= 1 && !hasMove(me.hand());
+        d.forcedFirst = forcedFirst != null ? new Panel.Tile(forcedFirst.a(), forcedFirst.b()) : null;
 
         for (int i = 0; i < players.size(); i++) {
             Player pl = players.get(i);
             Panel.PlayerInfo info = new Panel.PlayerInfo();
-            info.name = pl.name;
-            info.hand = pl.hand.size();
-            info.score = pl.score;
-            info.bot = pl.bot;
+            info.name = pl.name();
+            info.hand = pl.hand().size();
+            info.score = pl.score();
+            info.bot = pl.bot();
             info.turn = phase == Phase.PLAYING && i == turn;
             info.you = i == vi;
             d.players.add(info);
@@ -727,7 +753,7 @@ public final class DominoGame {
     public void forEachViewer(BiConsumer<ServerPlayer, Panel> action) {
         if (server == null) return;
         for (Player pl : players) {
-            if (pl.bot) continue;
+            if (pl.bot()) continue;
             ServerPlayer sp = server.getPlayerList().getPlayer(pl.id);
             if (sp == null) continue;
             Panel p = toPanel(sp);

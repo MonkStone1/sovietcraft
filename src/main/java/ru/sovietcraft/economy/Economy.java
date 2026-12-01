@@ -2,13 +2,11 @@ package ru.sovietcraft.economy;
 
 import ru.sovietcraft.persistence.WorldState;
 
-import ru.sovietcraft.Campaign;
 import ru.sovietcraft.Canteen;
 import ru.sovietcraft.Housing;
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Radio;
-import ru.sovietcraft.Subbotnik;
 import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.core.Day;
 import ru.sovietcraft.core.GameClock;
@@ -105,15 +103,7 @@ public final class Economy {
         }
     }
 
-    /** @deprecated Tick-цикл мира публикует ежедневное событие через {@link ru.sovietcraft.core.SovietWorld}. */
-    @Deprecated
-    public static void tick(MinecraftServer server) {
-        tick(server, day -> {
-            FiveYearPlan.onNewDay(server, day.value());
-            Subbotnik.onNewDay(server, day.value());
-            Housing.onNewDay(server, day.value());
-            Campaign.onNewDay(server, day.value());
-        });
+
     }
 
     private static void dailyRoutine(ServerPlayer p, long day) {
@@ -202,7 +192,7 @@ public final class Economy {
             Chat.say(p, "Промтоварный магазин: дефицит «" + deficit.item().getDescription().getString()
                 + "» за " + price + " промтоварных талонов.", ChatFormatting.GREEN);
         }
-        Ledger.add(p, "Промтоварный магазин", Money.of(0));
+        MoneyJournal.add(p, "Промтоварный магазин", Money.of(0));
         return true;
     }
 

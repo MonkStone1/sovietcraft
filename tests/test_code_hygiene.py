@@ -64,20 +64,6 @@ LEGACY_PRIVATE_STATIC_COLLECTIONS = {
     "Subbotnik.java:PLANTED",
 }
 
-LEGACY_PUBLIC_MUTABLE_FIELDS = {
-    "world/domino/DominoGame.java:x",
-    "world/domino/DominoGame.java:y", "world/domino/DominoGame.java:a", "world/domino/DominoGame.java:b",
-    "world/domino/DominoGame.java:name", "world/domino/DominoGame.java:bot", "world/domino/DominoGame.java:hand",
-    "world/domino/DominoGame.java:score", "world/domino/DominoGame.java:eggs",
-    "Housing.java:residents", "Ledger.java:day",
-    "Ledger.java:text", "Ledger.java:amount", "Mail.java:day", "Mail.java:from",
-    "Mail.java:subject", "Mail.java:body", "Mail.java:read",
-}
-
-LEGACY_CLIENT_SERVER_IMPORTS = {
-    "client/SeatRenderer.java:ru.sovietcraft.Seat",
-}
-
 # DTO и реестры, которым разрешено пересекать клиентско-серверную границу.
 DTO_SOURCE_FILES = {"Panel.java", "Journal.java", "WorldState.java"}
 FABRIC_REGISTRY_CLASSES = {
@@ -366,19 +352,13 @@ def test_no_new_private_static_mutable_collections():
     )
 
 
-def test_no_new_public_mutable_fields_outside_dtos():
-    """Новые публичные поля-мешки запрещены; DTO и реестры Fabric исключены."""
-    _no_new_legacy_findings(
-        _public_mutable_fields(),
-        LEGACY_PUBLIC_MUTABLE_FIELDS,
-        "public mutable fields outside DTOs",
-    )
+def test_no_public_mutable_fields_outside_dtos():
+    """Публичные поля-мешки запрещены; исключение — только DTO и реестры Fabric."""
+    found = sorted(_public_mutable_fields())
+    assert not found, "public mutable fields outside DTOs:\n  " + "\n  ".join(found)
 
 
-def test_no_new_client_server_cross_layer_imports():
-    """Новые зависимости client ↔ server запрещены вне DTO/net/Mod* границы."""
-    _no_new_legacy_findings(
-        _cross_layer_imports(),
-        LEGACY_CLIENT_SERVER_IMPORTS,
-        "client/server imports",
-    )
+def test_no_client_server_cross_layer_imports():
+    """Клиент зависит только от client/ui/net/Mod*; серверные классы клиенту недоступны."""
+    found = sorted(_cross_layer_imports())
+    assert not found, "client/server imports:\n  " + "\n  ".join(found)

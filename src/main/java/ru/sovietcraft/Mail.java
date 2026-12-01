@@ -33,12 +33,43 @@ public final class Mail {
     public static final int SHOWN = 8;
     public static final int BOX_RANGE = 8;
 
+    /** Письмо в ящике: имена полей совпадают с прежним JSON-контрактом. */
     public static final class Letter {
-        public int day;
-        public String from = "";
-        public String subject = "";
-        public String body = "";
-        public boolean read;
+        private int day;
+        private String from = "";
+        private String subject = "";
+        private String body = "";
+        private boolean read;
+
+        /** Конструктор для Gson. */
+        public Letter() {
+        }
+
+        /** Создаёт письмо на указанные сутки. */
+        public Letter(int day, String from, String subject, String body) {
+            this.day = day;
+            this.from = from;
+            this.subject = subject;
+            this.body = body;
+        }
+
+        /** Возвращает сутки отправки. */
+        public int day() { return day; }
+
+        /** Возвращает отправителя. */
+        public String from() { return from; }
+
+        /** Возвращает тему письма. */
+        public String subject() { return subject; }
+
+        /** Возвращает текст письма. */
+        public String body() { return body; }
+
+        /** Прочитано ли письмо. */
+        public boolean read() { return read; }
+
+        /** Помечает письмо прочитанным. */
+        public void markRead() { read = true; }
     }
 
     private static final Map<Integer, List<Letter>> BOXES = new HashMap<>();
@@ -50,11 +81,8 @@ public final class Mail {
 
     public static void send(int apartment, long day, String from, String subject, String body) {
         List<Letter> list = BOXES.computeIfAbsent(apartment, k -> new ArrayList<>());
-        Letter l = new Letter();
-        l.day = (int) day;
-        l.from = from;
-        l.subject = subject;
-        l.body = body.length() > 200 ? body.substring(0, 200) : body;
+        Letter l = new Letter((int) day, from, subject,
+            body.length() > 200 ? body.substring(0, 200) : body);
         list.add(l);
         while (list.size() > MAX_LETTERS) list.remove(0);
     }
@@ -77,7 +105,7 @@ public final class Mail {
 
     static int unread(int apartment) {
         int n = 0;
-        for (Letter l : letters(apartment)) if (!l.read) n++;
+        for (Letter l : letters(apartment)) if (!l.read()) n++;
         return n;
     }
 
@@ -152,7 +180,7 @@ public final class Mail {
         int shown = 0;
         for (int i = ls.size() - 1; i >= 0 && shown < SHOWN; i--, shown++) {
             Letter l = ls.get(i);
-            pan.button((l.read ? "" : "● ") + "Сут. " + l.day + " · " + l.from + ": " + l.subject, Command.of(Kind.MAIL_READ, apt + ":" + i));
+            pan.button((l.read() ? "" : "● ") + "Сут. " + l.day() + " · " + l.from() + ": " + l.subject(), Command.of(Kind.MAIL_READ, apt + ":" + i));
         }
         pan.button("К ящикам", Command.of(Kind.MAIL_BACK));
         pan.close();
@@ -174,9 +202,9 @@ public final class Mail {
         List<Letter> ls = letters(apt);
         if (idx < 0 || idx >= ls.size()) return null;
         Letter l = ls.get(idx);
-        l.read = true;
-        PanelBuilder pan = PanelBuilder.of(l.subject);
-        pan.text("От: " + l.from + ", сутки " + l.day, "", l.body, "", "Прочитано.");
+        l.markRead();
+        PanelBuilder pan = PanelBuilder.of(l.subject());
+        pan.text("От: " + l.from() + ", сутки " + l.day(), "", l.body(), "", "Прочитано.");
         pan.button("К письмам", Command.of(Kind.MAIL_LIST, String.valueOf(apt)));
         pan.close();
         return pan.build();

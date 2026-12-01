@@ -1,9 +1,6 @@
 package ru.sovietcraft.core;
 
-import ru.sovietcraft.Careers;
-import ru.sovietcraft.Ledger;
 import ru.sovietcraft.Mail;
-import ru.sovietcraft.Party;
 import ru.sovietcraft.Posters;
 import ru.sovietcraft.education.Education;
 import ru.sovietcraft.work.Brigades;
@@ -191,15 +188,15 @@ public final class SovietWorld {
 
         resetProfiles();
         try {
-            Party.load(state);
+            ProfileStore.loadRatings(state);
             Housing.load(state);
             Economy.load(state);
             FiveYearPlan.load(state);
             Subbotnik.load(state);
             Kgb.load(state);
             Talons.load(state);
-            Careers.load(state);
-            Ledger.load(state);
+            ProfileStore.loadCareers(state);
+            ProfileStore.loadLedgers(state);
             Brigades.load(state);
             Production.load(state);
             Campaign.load(state);
@@ -228,15 +225,15 @@ public final class SovietWorld {
     public void save(MinecraftServer server) {
         if (!loaded) return;
         WorldState state = freshState();
-        Party.save(state);
+        ProfileStore.saveRatings(state);
         Housing.save(state);
         Economy.save(state);
         FiveYearPlan.save(state);
         Subbotnik.save(state);
         Kgb.save(state);
         Talons.save(state);
-        Careers.save(state);
-        Ledger.save(state);
+        ProfileStore.saveCareers(state);
+        ProfileStore.saveLedgers(state);
         Brigades.save(state);
         Production.save(state);
         Campaign.save(state);

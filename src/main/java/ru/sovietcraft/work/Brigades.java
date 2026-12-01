@@ -8,7 +8,7 @@ import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
 
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Npcs;
@@ -118,7 +118,7 @@ public final class Brigades {
             Chat.say(p, "Создание бригады стоит " + CREATE_FEE + " р.", ChatFormatting.RED);
             return open(p);
         }
-        Ledger.add(p, "Создание бригады", Money.of(-CREATE_FEE));
+        MoneyJournal.add(p, "Создание бригады", Money.of(-CREATE_FEE));
         Brigade b = Brigade.create(name, p.getUUID());
         registry().put(key(name), b);
         SovietWorld.active().profile(p.getUUID()).career().setBrigade(name);
@@ -177,7 +177,7 @@ public final class Brigades {
                     ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(s));
                     if (p == null || PlayerAccess.exempt(p)) continue;
                     Currency.give(p, Money.of(WIN_PAY));
-                    Ledger.add(p, "Премия бригады", Money.of(WIN_PAY));
+                    MoneyJournal.add(p, "Премия бригады", Money.of(WIN_PAY));
                     SovietWorld.active().profile(p.getUUID()).changeRating(WIN_RATING);
                     Medals.inc(p, "brigade_wins");
                     Chat.say(p, "Бригада «" + b.name() + "» выполнила план на 100 %! Премия " + WIN_PAY

@@ -1,6 +1,6 @@
 package ru.sovietcraft.economy;
 
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.core.SovietWorld;
@@ -40,7 +40,7 @@ public final class Talons {
             return;
         }
         bought = state.recordTalonPurchase(day);
-        Ledger.add(player, "Покупка талона", Money.of(-TALON_PRICE));
+        MoneyJournal.add(player, "Покупка талона", Money.of(-TALON_PRICE));
         Wallet.give(player, new ItemStack(ModItems.TALON));
         Chat.say(player, "Талон куплен (" + bought + "/" + TALON_DAILY_LIMIT + " за сутки).", ChatFormatting.GREEN);
     }

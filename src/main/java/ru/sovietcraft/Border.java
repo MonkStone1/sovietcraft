@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.economy.Currency;
 
 import ru.sovietcraft.core.SovietWorld;
@@ -99,7 +100,7 @@ public final class Border {
             END_PENDING.remove(id);
             int paid = Math.min(20, Currency.balance(p));
             Wallet.take(p, ModItems.RUBLE, paid);
-            if (paid > 0) Ledger.add(p, "Штраф таможни", Money.of(-paid));
+            if (paid > 0) MoneyJournal.add(p, "Штраф таможни", Money.of(-paid));
             SovietWorld.active().profile(p.getUUID()).changeRating(-10);
             p.teleportTo(ow, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 0f, 0f);
             Chat.say(p, "ЗАДЕРЖАНИЕ на таможне! Депортация в Союз. Штраф " + paid + " р., рейтинг −10.", ChatFormatting.DARK_RED);

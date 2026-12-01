@@ -1,6 +1,6 @@
 package ru.sovietcraft.world;
 
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Npcs;
@@ -90,7 +90,7 @@ public final class Train {
         }
         if (Currency.balance(p) >= TRAIN_FARE_RUBLE) {
             Wallet.take(p, ModItems.RUBLE, TRAIN_FARE_RUBLE);
-            Ledger.add(p, "Проезд", Money.of(-TRAIN_FARE_RUBLE));
+            MoneyJournal.add(p, "Проезд", Money.of(-TRAIN_FARE_RUBLE));
             return true;
         }
         Chat.say(p, "Билет стоит " + TRAIN_FARE_TALON + " транспортных талона или "

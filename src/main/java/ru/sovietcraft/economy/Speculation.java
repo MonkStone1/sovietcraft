@@ -1,7 +1,7 @@
 package ru.sovietcraft.economy;
 
 import ru.sovietcraft.Kgb;
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.core.SovietWorld;
@@ -35,7 +35,7 @@ public final class Speculation {
         int total = Economy.deficitPrice() * 2 * count;
         stack.shrink(count);
         Currency.give(player, Money.of(total));
-        Ledger.add(player, "Спекуляция", Money.of(total));
+        MoneyJournal.add(player, "Спекуляция", Money.of(total));
         Medals.inc(player, "spec");
         profile.changeRating(-2);
         Chat.say(player, "Дефицит сдан по спекулятивной цене: " + total + " р. Но об этом уже знают. Рейтинг −2.", ChatFormatting.GOLD);

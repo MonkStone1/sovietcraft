@@ -8,7 +8,7 @@ import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
 
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Npcs;
 import ru.sovietcraft.city.City;
@@ -80,7 +80,7 @@ public final class Station {
             return open(p);
         }
         c.incrementCounter("tt_n");
-        Ledger.add(p, "Транспортный талон", Money.of(-TALON_PRICE));
+        MoneyJournal.add(p, "Транспортный талон", Money.of(-TALON_PRICE));
         Wallet.give(p, new net.minecraft.world.item.ItemStack(ModItems.TALON_TRANSPORT));
         Chat.say(p, "Куплен транспортный талон (" + c.counter("tt_n", 0) + "/" + TALON_DAILY + " за сутки).", ChatFormatting.GREEN);
         return open(p);

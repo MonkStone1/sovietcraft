@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.economy.FiveYearPlan;
@@ -181,13 +182,13 @@ public final class Posters {
         TEAR.put(sp.getUUID(), now);
 
         SovietWorld.active().profile(sp.getUUID()).changeRating(-2);
-        Ledger.add(sp, "Срыв агитации", Money.of(0));
+        MoneyJournal.add(sp, "Срыв агитации", Money.of(0));
         Chat.say(sp, "Вы сорвали агитплакат! Рейтинг −2. Кто-то мог это видеть...", ChatFormatting.RED);
         Kgb.tip(server, sp);
 
         Housing.Flat f = Housing.flatOf(sp.getUUID());
         if (f != null) {
-            for (UUID u : f.residents) {
+            for (UUID u : f.residents()) {
                 ServerPlayer o = server.getPlayerList().getPlayer(u);
                 if (o != null && o != sp) Chat.say(o, "Кто-то сорвал агитацию в вашей квартире.", ChatFormatting.GRAY);
             }

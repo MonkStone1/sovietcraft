@@ -7,7 +7,7 @@ import ru.sovietcraft.ui.PanelBuilder;
 
 
 import ru.sovietcraft.education.Education;
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.Npcs;
 import ru.sovietcraft.economy.Currency;
@@ -77,7 +77,7 @@ public final class Jobs {
             if (c.seniority() != SENIORITY_BONUS_DAYS[i]) continue;
             int pay = SENIORITY_BONUS_PAY[i];
             Currency.give(p, Money.of(pay));
-            Ledger.add(p, "Премия за выслугу", Money.of(pay));
+            MoneyJournal.add(p, "Премия за выслугу", Money.of(pay));
             SovietWorld.active().profile(p.getUUID()).changeRating(10);
             Chat.say(p, "Премия за выслугу " + c.seniority() + " сут.: " + pay + " р., рейтинг +10.",
                 ChatFormatting.GOLD);

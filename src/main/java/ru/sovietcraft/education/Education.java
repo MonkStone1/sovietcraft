@@ -10,7 +10,7 @@ import ru.sovietcraft.ui.Journal;
 import ru.sovietcraft.city.City;
 import ru.sovietcraft.city.CityGeometry;
 import ru.sovietcraft.Kgb;
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.ModSounds;
 import ru.sovietcraft.Npcs;
@@ -377,7 +377,7 @@ public final class Education {
                 Chat.say(p, "Не хватает денег: поступление стоит " + ENROLL_FEE + " р.", ChatFormatting.RED);
                 return open(p, "university");
             }
-            Ledger.add(p, "Поступление", Money.of(-ENROLL_FEE));
+            MoneyJournal.add(p, "Поступление", Money.of(-ENROLL_FEE));
         }
         c.setFaculty(f.name());
         Chat.say(p, "Вы зачислены: " + f.title + (extra(c) ? " (за " + ENROLL_FEE + " р.)." : "."), ChatFormatting.GREEN);
@@ -404,7 +404,7 @@ public final class Education {
             Chat.say(p, "Не хватает денег: поступление стоит " + fee + " р.", ChatFormatting.RED);
             return open(p, "university");
         }
-        Ledger.add(p, "Поступление: " + pg.shortTitle, Money.of(-fee));
+        MoneyJournal.add(p, "Поступление: " + pg.shortTitle, Money.of(-fee));
         c.setPostgradStudy(lvl);
         Chat.say(p, "Вы зачислены: " + pg.title + " (за " + fee + " р.).", ChatFormatting.GREEN);
         return open(p, "university");
@@ -461,7 +461,7 @@ public final class Education {
                     Chat.say(p, "Экзамен платный: нужно " + fee + " р.", ChatFormatting.RED);
                     return open(p, st.institution);
                 }
-                Ledger.add(p, "Экзамен: диплом", Money.of(-fee));
+                MoneyJournal.add(p, "Экзамен: диплом", Money.of(-fee));
                 Chat.say(p, "Оплачена попытка экзамена: " + fee + " р.", ChatFormatting.YELLOW);
             }
             s = newSession(st, f, null, SessionKind.REGULAR, st.institution);
@@ -493,7 +493,7 @@ public final class Education {
                 Chat.say(p, "Попытка платная: нужно " + fee + " р.", ChatFormatting.RED);
                 return open(p, "university");
             }
-            Ledger.add(p, "Экзамен: степень", Money.of(-fee));
+            MoneyJournal.add(p, "Экзамен: степень", Money.of(-fee));
             s = newSession(null, null, pg, SessionKind.POSTGRAD, "university");
             setSession(id, s);
         }
@@ -527,7 +527,7 @@ public final class Education {
             return null;
         }
         c.setCounter("course_day", (int) today);
-        Ledger.add(p, "Курсы", Money.of(-COURSE_FEE));
+        MoneyJournal.add(p, "Курсы", Money.of(-COURSE_FEE));
         s = newSession(null, null, null, SessionKind.COURSE, "hr");
         s.clearQuestions();
         List<QuestionBank.Q> pool = new ArrayList<>(QuestionBank.coursePool());
@@ -665,7 +665,7 @@ public final class Education {
                 boolean grew = c.rank() < Jobs.MAX_RANK;   // рейтинг даётся, только пока есть куда расти
                 Jobs.addRank(p, 1, "курсы повышения квалификации");
                 Currency.give(p, Money.of(10));
-                Ledger.add(p, "Курсы сданы", Money.of(10));
+                MoneyJournal.add(p, "Курсы сданы", Money.of(10));
                 if (grew) SovietWorld.active().profile(p.getUUID()).changeRating(3);
                 pan.text("Курсы сданы! Присвоен разряд " + c.rank() + ", премия 10 р., рейтинг +3.");
             } else if (s.kind() == SessionKind.LESSON && s.lessonId() != null) {
@@ -676,7 +676,7 @@ public final class Education {
                 if (first && allCorePassed(c) && c.stage() == 3) {
                     c.setStage(4);
                     Currency.give(p, Money.of(GENERAL_REWARD));
-                    Ledger.add(p, "Стипендия: общие дисциплины", Money.of(GENERAL_REWARD));
+                    MoneyJournal.add(p, "Стипендия: общие дисциплины", Money.of(GENERAL_REWARD));
                     SovietWorld.active().profile(p.getUUID()).changeRating(GENERAL_RATING);
                     pan.text("Все общие дисциплины сданы! Общий курс закрыт: " + GENERAL_REWARD
                              + " р. и рейтинг +" + GENERAL_RATING + ".");
@@ -693,7 +693,7 @@ public final class Education {
                 c.setPostgradStudy(0);
                 Jobs.addRank(p, 1, "учёная степень");
                 Currency.give(p, Money.of(40));
-                Ledger.add(p, "Стипендия: степень", Money.of(40));
+                MoneyJournal.add(p, "Стипендия: степень", Money.of(40));
                 SovietWorld.active().profile(p.getUUID()).changeRating(12);
                 pan.text("Экзамен сдан! Вам присуждена степень «" + s.postgrad().shortTitle + "»: премия 40 р., "
                     + "рейтинг +12, разряд " + c.rank() + ".");
@@ -744,7 +744,7 @@ public final class Education {
             }
         }
         Currency.give(p, Money.of(rubles));
-        Ledger.add(p, st == Stage.UNI_1 || st == Stage.UNI_2 ? "Стипендия" : "Экзамен сдан", Money.of(rubles));
+        MoneyJournal.add(p, st == Stage.UNI_1 || st == Stage.UNI_2 ? "Стипендия" : "Экзамен сдан", Money.of(rubles));
         SovietWorld.active().profile(p.getUUID()).changeRating(rating);
         return "Награда: " + rubles + " р." + note + ", партийный рейтинг +" + rating + ".";
     }
@@ -853,7 +853,7 @@ public final class Education {
                 Chat.say(p, "Пересдача возможна через " + ((until - now) / 1000 + 1) + " с. (ускорить — " + fee + " р.)", ChatFormatting.RED);
                 return null;
             }
-            Ledger.add(p, "Досрочная пересдача: " + le.title(), Money.of(-fee));
+            MoneyJournal.add(p, "Досрочная пересдача: " + le.title(), Money.of(-fee));
             Chat.say(p, "Оплачена досрочная пересдача: " + fee + " р.", ChatFormatting.YELLOW);
             educationState.clearLessonRetryAt(le.id());
         }

@@ -40,7 +40,7 @@ def test_day_and_tick_conversions_are_centralized():
         assert not tick_pattern.search(source), f"{path.name}: прямой тик-гейт 20/40 вне GameClock"
 
 
-def test_rating_is_a_value_object_behind_the_legacy_party_api():
+def test_rating_is_a_value_object_owned_by_the_profile():
     rating = javasrc.strip_comments(javasrc.read_java("player/Rating"))
     assert "public record Rating(int value)" in rating
     assert "STARVATION_THRESHOLD = -30" in rating
@@ -50,10 +50,10 @@ def test_rating_is_a_value_object_behind_the_legacy_party_api():
     for threshold in ("rating <= STARVATION_THRESHOLD", "rating < 0", "rating < 30", "rating < CARD_RATING"):
         assert threshold in rank
 
-    party = javasrc.strip_comments(javasrc.read_java("Party"))
-    assert "SovietWorld.active().profile(id).rating().value()" in party
-    assert "SovietWorld.active().profile(p.getUUID()).changeRating(delta);" in party
-    assert "profile.hasStoredRating()" in javasrc.method_body(party, "static void save(")
+    store = javasrc.strip_comments(javasrc.read_java("core/ProfileStore"))
+    assert "profile.hasStoredRating()" in javasrc.method_body(store, "saveRatings(WorldState")
+    assert "d.ratings().map().put(profile.id().toString(), profile.rating().value());" in store
+    assert "restoreRating(new Rating(value))" in javasrc.method_body(store, "loadRatings(WorldState")
     profile = javasrc.strip_comments(javasrc.read_java("player/PlayerProfile"))
     assert "private Rating rating;" in profile
     assert "public Rating rating()" in profile
@@ -61,15 +61,18 @@ def test_rating_is_a_value_object_behind_the_legacy_party_api():
     assert "public void restoreRating(Rating value)" in profile
 
 
-def test_party_facades_delegate_to_access_chat_and_wallet():
-    party = javasrc.strip_comments(javasrc.read_java("Party"))
-    assert "return PlayerAccess.exempt(p);" in party
-    assert "Chat.say(p, text, color);" in party
-    assert "Chat.bar(p, text);" in party
-    assert "Wallet.give(p, stack);" in party
-    assert "Wallet.count(p, item);" in party
-    assert "Wallet.take(p, item, n);" in party
-    assert "@Deprecated" in party
+def test_legacy_facades_are_gone_and_apis_live_in_their_packages():
+    """Фаза 8: Party/Careers/Ledger удалены, а их работу делают core/player."""
+    for name in ("Party", "Careers", "Ledger"):
+        assert not javasrc.java_path(name).exists(), f"переходный фасад {name} должен быть удалён"
+    access = javasrc.strip_comments(javasrc.read_java("core/PlayerAccess"))
+    assert "public static boolean exempt(ServerPlayer player)" in access
+    chat = javasrc.strip_comments(javasrc.read_java("core/Chat"))
+    assert "public static void say(" in chat and "public static void bar(" in chat
+    wallet = javasrc.strip_comments(javasrc.read_java("player/Wallet"))
+    for signature in ("public static void give(", "public static int count(", "public static boolean take("):
+        assert signature in wallet, f"нет {signature} в player/Wallet"
+    assert "@Deprecated" not in javasrc.strip_comments(javasrc.read_java("core/MoneyJournal"))
 
 
 def test_money_is_a_ruble_value_and_is_exposed_by_currency_apis():
@@ -82,12 +85,15 @@ def test_money_is_a_ruble_value_and_is_exposed_by_currency_apis():
     currency = javasrc.strip_comments(javasrc.read_java("economy/Currency"))
     assert "give(ServerPlayer player, Money amount)" in currency
     assert "balanceMoney(ServerPlayer player)" in currency
-    assert "Money.of(amount)" in currency
+    assert "Money.of(Wallet.count(player, ModItems.RUBLE))" in currency
     assert "Speculation.trySell(player, stack)" in currency
     assert "RawBuyer.sell(player, stack)" in currency
-    ledger = javasrc.strip_comments(javasrc.read_java("Ledger"))
-    assert "add(ServerPlayer p, String text, Money amount)" in ledger
-    assert "add(p, text, Money.of(amount));" in ledger
+    journal = javasrc.strip_comments(javasrc.read_java("core/MoneyJournal"))
+    body = javasrc.method_body(journal, "public static void add(ServerPlayer p, String text, Money amount)")
+    assert "new GameClock().day(p.getServer())" in body, "день записи берётся из игровых часов"
+    assert ".profile(p.getUUID()).ledger().add(day, text, amount);" in body
+    assert "add(ServerPlayer p, String text, int amount)" not in journal, "целочисленной перегрузки нет"
+    assert "give(ServerPlayer player, int amount)" not in currency
 
 
 def test_world_owns_ticks_and_publishes_daily_event_in_legacy_order():
@@ -130,18 +136,16 @@ def test_world_profiles_own_career_and_rating_state():
     assert "public void submitLab(String id)" in career
     assert "public int incrementCounter(String id)" in career
 
-    careers = javasrc.strip_comments(javasrc.read_java("Careers"))
-    assert "private static final Map<UUID, Career> MAP" not in careers
-    assert "SovietWorld.active().profile(id).career()" in careers
-    assert "world.profile(UUID.fromString(e.getKey())).restoreCareer(c);" in careers
+    store = javasrc.strip_comments(javasrc.read_java("core/ProfileStore"))
+    assert "private static final Map" not in store, "состояние хранится в профилях, а не в статике"
+    assert "world.profile(UUID.fromString(e.getKey())).restoreCareer(c);" in store
+    assert "profile.hasCareer()" in javasrc.method_body(store, "saveCareers(WorldState")
 
     ledger = javasrc.strip_comments(javasrc.read_java("player/Ledger"))
     assert "private final List<Entry> entries" in ledger
     assert "MAX_ENTRIES = 40" in ledger
     assert "entries.add(0, new Entry((int) day.value(), text, amount.rubles()));" in ledger
-    legacy_ledger = javasrc.strip_comments(javasrc.read_java("Ledger"))
-    assert "private static final Map" not in legacy_ledger
-    assert "SovietWorld.active().profile(p.getUUID()).ledger().add(day, text, amount);" in legacy_ledger
+    assert "public List<Entry> entries()" in ledger
 
 
 def test_currency_limits_belong_to_player_profiles_and_keep_the_v8_shape():

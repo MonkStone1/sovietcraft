@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.economy.Currency;
@@ -144,7 +145,7 @@ public final class Kgb {
         int fine = Math.min(200, 20 + 2 * seized);
         int paid = Math.min(fine, Currency.balance(p));
         Wallet.take(p, ModItems.RUBLE, paid);
-        if (paid > 0) Ledger.add(p, "Штраф КГБ", Money.of(-paid));
+        if (paid > 0) MoneyJournal.add(p, "Штраф КГБ", Money.of(-paid));
         int unpaid = fine - paid;
         int drop = Math.min(40, 15 + seized) + unpaid / 5;
         SovietWorld.active().profile(p.getUUID()).changeRating(-drop);

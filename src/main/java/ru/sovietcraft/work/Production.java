@@ -8,7 +8,7 @@ import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
 
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Npcs;
@@ -133,7 +133,7 @@ public final class Production {
         if (state.batchProgress() >= BATCH) {
             state.resetBatch();
             Currency.give(p, Money.of(BATCH_PAY));
-            Ledger.add(p, "Премия за партию", Money.of(BATCH_PAY));
+            MoneyJournal.add(p, "Премия за партию", Money.of(BATCH_PAY));
             SovietWorld.active().profile(p.getUUID()).changeRating(3);
             Chat.say(p, "Партия без брака (" + BATCH + " ед.)! Премия " + BATCH_PAY + " р., рейтинг +3.",
                 ChatFormatting.GOLD);
@@ -221,7 +221,7 @@ public final class Production {
         Wallet.take(p, idea.cost(), idea.count());
         SovietWorld.active().profile(p.getUUID()).production().addIdea(idea.title());
         Currency.give(p, Money.of(idea.pay()));
-        Ledger.add(p, "Рацпредложение", Money.of(idea.pay()));
+        MoneyJournal.add(p, "Рацпредложение", Money.of(idea.pay()));
         SovietWorld.active().profile(p.getUUID()).changeRating(idea.rating());
         Medals.inc(p, "inventions");
         int n = SovietWorld.active().profile(p.getUUID()).career().counter("inventions", 0);

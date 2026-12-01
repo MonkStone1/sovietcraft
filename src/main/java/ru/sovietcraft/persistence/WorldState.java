@@ -3,7 +3,6 @@ package ru.sovietcraft.persistence;
 
 import ru.sovietcraft.Mail;
 import ru.sovietcraft.player.Career;
-import ru.sovietcraft.Ledger;
 import ru.sovietcraft.work.Brigade;
 
 import java.util.ArrayList;
@@ -50,7 +49,7 @@ public final class WorldState {
     private int cityX, cityY, cityZ, cityStep;
     private List<String> assigned = new ArrayList<>();
 
-    private Map<String, List<Ledger.Entry>> ledger = new HashMap<>();
+    private Map<String, List<LedgerEntry>> ledger = new HashMap<>();
     private int nextCase = 1;
     private int planNo = 0;
 
@@ -200,7 +199,7 @@ public final class WorldState {
     public final class LedgerSection {
         private LedgerSection() { }
         /** Записи журнала по игрокам. */
-        public Map<String, List<Ledger.Entry>> map() { return ledger; }
+        public Map<String, List<LedgerEntry>> map() { return ledger; }
     }
 
     /** Секция бригад. */

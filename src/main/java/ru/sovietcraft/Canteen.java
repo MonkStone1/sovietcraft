@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
 import ru.sovietcraft.ui.Panel;
@@ -102,7 +103,7 @@ public final class Canteen {
                     Wallet.take(p, ModItems.TALON, CUTLET_TALONS);
                     Wallet.give(p, new ItemStack(ModItems.CUTLET));
                 } else if (Wallet.take(p, ModItems.RUBLE, CUTLET_RUB)) {
-                    Ledger.add(p, "Столовая: котлета", Money.of(-CUTLET_RUB));
+                    MoneyJournal.add(p, "Столовая: котлета", Money.of(-CUTLET_RUB));
                     Wallet.give(p, new ItemStack(ModItems.CUTLET));
                 } else return null;
             }
@@ -112,12 +113,12 @@ public final class Canteen {
             }
             case "sandwich" -> {
                 if (!Wallet.take(p, ModItems.RUBLE, SANDWICH_RUB)) return null;
-                Ledger.add(p, "Столовая: бутерброд", Money.of(-SANDWICH_RUB));
+                MoneyJournal.add(p, "Столовая: бутерброд", Money.of(-SANDWICH_RUB));
                 Wallet.give(p, new ItemStack(ModItems.SANDWICH));
             }
             case "soda" -> {
                 if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) return null;
-                Ledger.add(p, "Столовая: газировка", Money.of(-SODA_RUB));
+                MoneyJournal.add(p, "Столовая: газировка", Money.of(-SODA_RUB));
                 Wallet.give(p, new ItemStack(ModItems.SODA));
             }
             default -> { return null; }
@@ -132,7 +133,7 @@ public final class Canteen {
             Chat.bar(p, "Автомат не принимает: нужно " + SODA_RUB + " р.");
             return;
         }
-        Ledger.add(p, "Автомат газировки", Money.of(-SODA_RUB));
+        MoneyJournal.add(p, "Автомат газировки", Money.of(-SODA_RUB));
         Wallet.give(p, new ItemStack(ModItems.SODA));
         p.level().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
             net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.0f);

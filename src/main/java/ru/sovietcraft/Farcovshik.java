@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.city.City;
 
 import ru.sovietcraft.economy.Currency;
@@ -59,7 +60,7 @@ public final class Farcovshik {
             Wallet.take(sp, Items.EMERALD, cost);
         } else if (Currency.balance(sp) >= rubles) {
             Wallet.take(sp, ModItems.RUBLE, rubles);
-            Ledger.add(sp, "У фарцовщика", Money.of(-rubles));
+            MoneyJournal.add(sp, "У фарцовщика", Money.of(-rubles));
         } else {
             Chat.say(sp, "«Тсс... Пропуск в Преисподнюю — " + PASS_COST + " зелёных или " + PASS_RUBLES
                 + " р., джинсы (присядь и кликни) — " + JEANS_COST + " зелёных или " + JEANS_RUBLES + " р.»", ChatFormatting.GRAY);
@@ -92,7 +93,7 @@ public final class Farcovshik {
                 p.teleportTo(ow, sp.getX() + 0.5, y + 1, sp.getZ() + 0.5, p.getYRot(), p.getXRot());
                 int fine = Math.min(10, Currency.balance(p));
                 Wallet.take(p, ModItems.RUBLE, fine);
-                if (fine > 0) Ledger.add(p, "Штраф: граница", Money.of(-fine));
+                if (fine > 0) MoneyJournal.add(p, "Штраф: граница", Money.of(-fine));
                 SovietWorld.active().profile(p.getUUID()).changeRating(-10);
                 Chat.say(p, "Незаконный переход границы! Задержаны и возвращены. Штраф " + fine + " р., рейтинг −10. Пропуск покупают у фарцовщика.", ChatFormatting.RED);
             }

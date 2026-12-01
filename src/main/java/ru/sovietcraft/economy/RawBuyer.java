@@ -1,6 +1,6 @@
 package ru.sovietcraft.economy;
 
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.player.Money;
 
@@ -34,7 +34,7 @@ public final class RawBuyer {
         int total = price * count;
         stack.shrink(count);
         Currency.give(player, Money.of(total));
-        Ledger.add(player, "Сдача товара", Money.of(total));
+        MoneyJournal.add(player, "Сдача товара", Money.of(total));
         Chat.say(player, "Сдано государству. Получено " + total + " р. Спасибо за сознательность!", ChatFormatting.GREEN);
     }
 }

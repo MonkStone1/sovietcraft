@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.work.Jobs;
@@ -57,7 +58,7 @@ public final class Campaign {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (PlayerAccess.exempt(p)) continue;
             Currency.give(p, Money.of(CONGRESS_PAY));
-            Ledger.add(p, "Премия съезда", Money.of(CONGRESS_PAY));
+            MoneyJournal.add(p, "Премия съезда", Money.of(CONGRESS_PAY));
             SovietWorld.active().profile(p.getUUID()).changeRating(10);
             Economy.giveGoods(p, 5);
             Wallet.give(p, new net.minecraft.world.item.ItemStack(ModItems.TALON_TRANSPORT, 2));
@@ -75,7 +76,7 @@ public final class Campaign {
             if (PlayerAccess.exempt(p)) continue;
             if (Jobs.current(p) == null) continue;
             Currency.give(p, Money.of(REFORM_PAY));
-            Ledger.add(p, "Надбавка реформы", Money.of(REFORM_PAY));
+            MoneyJournal.add(p, "Надбавка реформы", Money.of(REFORM_PAY));
             Economy.giveGoods(p, 1);
             SovietWorld.active().profile(p.getUUID()).changeRating(2);
             Chat.say(p, "Реформы: надбавка " + REFORM_PAY + " р., промтоварный талон, рейтинг +2.",

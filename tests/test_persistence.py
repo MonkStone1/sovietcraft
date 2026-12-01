@@ -112,12 +112,15 @@ def test_world_owns_loading_and_saving_of_substates():
 
     load = javasrc.method_body(world, "public void load(MinecraftServer server)")
     save = javasrc.method_body(world, "public void save(MinecraftServer server)")
-    order = ["Party", "Housing", "Economy", "FiveYearPlan", "Subbotnik", "Kgb", "Talons",
-             "Careers", "Ledger", "Brigades", "Production", "Campaign", "Transport", "Mail", "Bench",
-             "Posters"]
-    load_positions = [load.index(f"{name}.load(state)") for name in order]
+    order = ["ProfileStore.loadRatings(state)", "Housing.load(state)", "Economy.load(state)",
+             "FiveYearPlan.load(state)", "Subbotnik.load(state)", "Kgb.load(state)", "Talons.load(state)",
+             "ProfileStore.loadCareers(state)", "ProfileStore.loadLedgers(state)", "Brigades.load(state)",
+             "Production.load(state)", "Campaign.load(state)", "Transport.load(state)", "Mail.load(state)",
+             "Bench.load(state)", "Posters.load(state)"]
+    load_positions = [load.index(call) for call in order]
     assert load_positions == sorted(load_positions), "порядок загрузки систем изменился"
-    save_positions = [save.index(f"{name}.save(state)") for name in order]
+    saved = [re.sub(r"\.load(\w*)\(state\)", r".save\1(state)", call) for call in order]
+    save_positions = [save.index(call) for call in saved]
     assert save_positions == sorted(save_positions), "порядок сохранения систем изменился"
     resets = ["Radio.reset();", "Education.reset();", "Hud.reset();", "Npcs.reset();", "City.load(state);",
               "Queue.reset();", "Border.reset();", "Farcovshik.reset();", "Transport.reset();"]
@@ -131,25 +134,39 @@ def test_world_owns_loading_and_saving_of_substates():
 
 
 def test_hevy_systems_write_only_their_own_substate():
-    expected = {
-        "Housing": "housing()",
-        "economy/Economy": "economy()",
-        "economy/FiveYearPlan": "plan()",
-        "work/Production": "production()",
-        "work/Brigades": "brigades()",
-        "Party": "ratings()",
-        "Kgb": "kgb()",
-        "Ledger": "ledger()",
-        "Mail": "mail()",
-        "Bench": "bench()",
-        "Posters": "posters()",
-        "Subbotnik": "subbotnik()",
-        "Campaign": "campaign()",
-        "city/City": "city()",
-        "Careers": "careers()",
-    }
-    for path, section in expected.items():
+    expected = [
+        ("Housing", "save(WorldState", "housing()"),
+        ("Housing", "load(WorldState", "housing()"),
+        ("economy/Economy", "save(WorldState", "economy()"),
+        ("economy/Economy", "load(WorldState", "economy()"),
+        ("economy/FiveYearPlan", "save(WorldState", "plan()"),
+        ("economy/FiveYearPlan", "load(WorldState", "plan()"),
+        ("work/Production", "save(WorldState", "production()"),
+        ("work/Production", "load(WorldState", "production()"),
+        ("work/Brigades", "save(WorldState", "brigades()"),
+        ("work/Brigades", "load(WorldState", "brigades()"),
+        ("core/ProfileStore", "saveRatings(WorldState", "ratings()"),
+        ("core/ProfileStore", "loadRatings(WorldState", "ratings()"),
+        ("core/ProfileStore", "saveCareers(WorldState", "careers()"),
+        ("core/ProfileStore", "loadCareers(WorldState", "careers()"),
+        ("core/ProfileStore", "saveLedgers(WorldState", "ledger()"),
+        ("core/ProfileStore", "loadLedgers(WorldState", "ledger()"),
+        ("Kgb", "save(WorldState", "kgb()"),
+        ("Kgb", "load(WorldState", "kgb()"),
+        ("Mail", "save(WorldState", "mail()"),
+        ("Mail", "load(WorldState", "mail()"),
+        ("Bench", "save(WorldState", "bench()"),
+        ("Bench", "load(WorldState", "bench()"),
+        ("Posters", "save(WorldState", "posters()"),
+        ("Posters", "load(WorldState", "posters()"),
+        ("Subbotnik", "save(WorldState", "subbotnik()"),
+        ("Subbotnik", "load(WorldState", "subbotnik()"),
+        ("Campaign", "save(WorldState", "campaign()"),
+        ("Campaign", "load(WorldState", "campaign()"),
+        ("city/City", "save(WorldState", "city()"),
+        ("city/City", "load(WorldState", "city()"),
+    ]
+    for path, method, section in expected:
         text = javasrc.strip_comments(javasrc.read_java(path))
-        for method in ("save(WorldState", "load(WorldState"):
-            body = javasrc.method_body(text, method)
-            assert f"d.{section}" in body or f"data.{section}" in body, f"{path} пишет не своё подсостояние"
+        body = javasrc.method_body(text, method)
+        assert f"d.{section}" in body or f"data.{section}" in body, f"{path} {method} пишет не своё подсостояние"

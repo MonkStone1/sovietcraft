@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
 import ru.sovietcraft.ui.Panel;
@@ -92,7 +93,7 @@ public final class Watchman {
             Chat.say(p, "Не хватает денег: шпаргалка стоит " + CHEATSHEET_PRICE + " р.", ChatFormatting.RED);
             return null;
         }
-        Ledger.add(p, "Вахтёр: шпаргалка", Money.of(-CHEATSHEET_PRICE));
+        MoneyJournal.add(p, "Вахтёр: шпаргалка", Money.of(-CHEATSHEET_PRICE));
         Wallet.give(p, new ItemStack(ModItems.CHEATSHEET));
         Chat.bar(p, "Шпаргалка. Осторожнее на занятиях.");
         return open(p);

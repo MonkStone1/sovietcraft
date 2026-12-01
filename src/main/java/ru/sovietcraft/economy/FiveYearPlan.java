@@ -6,7 +6,7 @@ import ru.sovietcraft.work.Jobs;
 
 import ru.sovietcraft.work.Brigades;
 import ru.sovietcraft.Housing;
-import ru.sovietcraft.Ledger;
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Mail;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.ModItems;
@@ -98,7 +98,7 @@ public final class FiveYearPlan {
                 Wallet.give(p, new ItemStack(ModItems.TALON, 12));
                 Wallet.give(p, new ItemStack(ModItems.TALON_GOODS, 8));
                 Currency.give(p, Money.of(50));
-                Ledger.add(p, "Премия 200%", Money.of(50));
+                MoneyJournal.add(p, "Премия 200%", Money.of(50));
                 Medals.inc(p, "plan200");
                 Medals.inc(p, "plans");
                 SovietWorld.active().profile(p.getUUID()).changeRating(25);
@@ -108,7 +108,7 @@ public final class FiveYearPlan {
                 Wallet.give(p, new ItemStack(ModItems.TALON, 8));
                 Wallet.give(p, new ItemStack(ModItems.TALON_GOODS, 4));
                 Currency.give(p, Money.of(20));
-                Ledger.add(p, "Премия за план", Money.of(20));
+                MoneyJournal.add(p, "Премия за план", Money.of(20));
                 Medals.inc(p, "plans");
                 SovietWorld.active().profile(p.getUUID()).changeRating(15);
             } else if (done >= need / 2) {

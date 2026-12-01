@@ -24,12 +24,6 @@ public final class Currency {
         }
     }
 
-    /** @deprecated Передавайте сумму в рублях как {@link Money}. */
-    @Deprecated
-    public static void give(ServerPlayer player, int amount) {
-        give(player, Money.of(amount));
-    }
-
     /** Возвращает баланс рублёвого кошелька в типизированном виде. */
     public static Money balanceMoney(ServerPlayer player) {
         return Money.of(Wallet.count(player, ModItems.RUBLE));

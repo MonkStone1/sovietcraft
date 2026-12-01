@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.city.City;
@@ -43,10 +44,29 @@ public final class Housing {
         public final BlockPos pos;
         public final int capacity;
         public final String label;
-        public final Set<UUID> residents = new LinkedHashSet<>();
+        private final Set<UUID> residents = new LinkedHashSet<>();
+
         Flat(int id, BlockPos pos, int capacity, String label) {
             this.id = id; this.pos = pos; this.capacity = capacity; this.label = label;
         }
+
+        /** Возвращает жильцов только для чтения. */
+        public Set<UUID> residents() { return Collections.unmodifiableSet(residents); }
+
+        /** Сколько человек прописано. */
+        public int size() { return residents.size(); }
+
+        /** Есть ли свободные места. */
+        public boolean isEmpty() { return residents.isEmpty(); }
+
+        /** Прописан ли игрок в этой квартире. */
+        public boolean has(UUID id) { return residents.contains(id); }
+
+        /** Прописывает игрока. */
+        public void join(UUID id) { residents.add(id); }
+
+        /** Выписывает игрока. */
+        public void leave(UUID id) { residents.remove(id); }
     }
 
     public static final int APT_ID_BASE = 100000;
@@ -78,7 +98,7 @@ public final class Housing {
     public static boolean registered(ServerPlayer p) { return flatOf(p.getUUID()) != null; }
     public static boolean isCommunal(ServerPlayer p) {
         Flat f = flatOf(p.getUUID());
-        return f != null && f.residents.size() >= 2;
+        return f != null && f.size() >= 2;
     }
     public static boolean sameFlat(ServerPlayer a, ServerPlayer b) {
         Flat f = flatOf(a.getUUID());
@@ -89,7 +109,7 @@ public final class Housing {
     public static void noteSeen(ServerPlayer p, long day) {
         if (state(p.getUUID()).recordFirstDay(day)) {
             Currency.give(p, Money.of(WELCOME_RUBLES));
-            Ledger.add(p, "Подъёмные", Money.of(WELCOME_RUBLES));
+            MoneyJournal.add(p, "Подъёмные", Money.of(WELCOME_RUBLES));
             String tail = City.isLegacy()
                 ? " Пропишитесь: присядьте и кликните по своей кровати пустой рукой (пошлина " + REG_FEE
                   + " р.). Без прописки со второго дня нет ни зарплаты, ни пайка."
@@ -119,17 +139,17 @@ public final class Housing {
         Jobs.daily(p);              // стаж, разряд, премии, выговоры
         Jobs.checkDismissal(p);
         int wage = Jobs.wageFor(p);
-        int rent = f.residents.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
+        int rent = f.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
         if (wage > 0) {
             Currency.give(p, Money.of(wage));
-            Ledger.add(p, "Зарплата", Money.of(wage));
+            MoneyJournal.add(p, "Зарплата", Money.of(wage));
             Chat.say(p, "Зарплата (" + Jobs.titleOf(p) + "): " + wage + " р.", ChatFormatting.YELLOW);
         } else {
             Chat.say(p, "Вы пока ученик без должности: зарплата не положена. Идите в отдел кадров (личное дело — клавиша J).", ChatFormatting.RED);
         }
         Posters.dailyPlan(p);   // плакат «Выполним пятилетку досрочно!»
         if (Wallet.take(p, ModItems.RUBLE, rent)) {
-            Ledger.add(p, "Квартплата", Money.of(-rent));
+            MoneyJournal.add(p, "Квартплата", Money.of(-rent));
             Mail.sendTo(p, "ЖЭК", "Квитанция", "Квартплата " + rent + " р. Уплачено.");
             Chat.say(p, "Квартплата списана: " + rent + " р.", ChatFormatting.YELLOW);
         } else {
@@ -153,13 +173,13 @@ public final class Housing {
         // Пенсия: 1000 суток в Союзе, выплата раз в 30 суток.
         if (daysInUnion(p) >= PENSION_DAYS && day % PENSION_PERIOD == 0) {
             Currency.give(p, Money.of(PENSION_PAY));
-            Ledger.add(p, "Пенсия", Money.of(PENSION_PAY));
+            MoneyJournal.add(p, "Пенсия", Money.of(PENSION_PAY));
             Chat.say(p, "Пенсия ветерана: " + PENSION_PAY + " р. Спасибо за долгий труд.", ChatFormatting.GOLD);
         }
 
-        if (f.residents.size() >= 2 && p.getRandom().nextFloat() < 0.25f && Wallet.take(p, ModItems.TALON, 1)) {
+        if (f.size() >= 2 && p.getRandom().nextFloat() < 0.25f && Wallet.take(p, ModItems.TALON, 1)) {
             Chat.say(p, "У вас пропал талон с общей кухни. Подозрение падает на соседей...", ChatFormatting.RED);
-            List<UUID> others = new ArrayList<>(f.residents);
+            List<UUID> others = new ArrayList<>(f.residents());
             others.remove(p.getUUID());
             Collections.shuffle(others);
             for (UUID u : others) {
@@ -185,7 +205,7 @@ public final class Housing {
         CityFlats.Apartment best = null;
         for (CityFlats.Apartment a : SovietWorld.active().cityFlats().apartments()) {
             Flat f = registry().flat(APT_ID_BASE + a.index());
-            int n = f == null ? 0 : f.residents.size();
+            int n = f == null ? 0 : f.size();
             if (n == 0) { best = a; break; }
             if (best == null && n < a.capacity()) best = a;
         }
@@ -260,7 +280,7 @@ public final class Housing {
             CityFlats.Apartment best = null;
             for (CityFlats.Apartment a : SovietWorld.active().cityFlats().apartments()) {
                 Flat f = registry().flat(APT_ID_BASE + a.index());
-                int n = f == null ? 0 : f.residents.size();
+                int n = f == null ? 0 : f.size();
                 if (n == 0) { best = a; break; }
                 if (best == null && n < a.capacity()) best = a;
             }
@@ -283,7 +303,7 @@ public final class Housing {
     private static boolean registerApartment(ServerPlayer p, CityFlats.Apartment apt, boolean free) {
         int fid = APT_ID_BASE + apt.index();
         Flat f = registry().flat(fid);
-        if (f != null && f.residents.size() >= f.capacity) {
+        if (f != null && f.size() >= f.capacity) {
             Chat.say(p, "Жилплощадь исчерпана: в этой квартире уже " + f.capacity + " жильца.", ChatFormatting.RED);
             return false;
         }
@@ -291,13 +311,13 @@ public final class Housing {
             Chat.say(p, "Госпошлина за прописку: " + REG_FEE + " р.", ChatFormatting.RED);
             return false;
         }
-        if (!free) Ledger.add(p, "Прописка", Money.of(-REG_FEE));
-        boolean joined = f != null && !f.residents.isEmpty();
+        if (!free) MoneyJournal.add(p, "Прописка", Money.of(-REG_FEE));
+        boolean joined = f != null && !f.isEmpty();
         if (f == null) {
             f = new Flat(fid, apt.bed(), apt.capacity(), apt.label());
             registry().put(f);
         }
-        f.residents.add(p.getUUID());
+        f.join(p.getUUID());
         state(p.getUUID()).registerIn(fid);
         state(p.getUUID()).clearHousingQueue();
         state(p.getUUID()).setName(p.getGameProfile().getName());
@@ -305,7 +325,7 @@ public final class Housing {
         p.setRespawnPosition(Level.OVERWORLD, s, 0f, true, false);
 
         if (joined) {
-            Chat.say(p, "Вы прописаны в коммуналке: " + apt.label() + " (жильцов: " + f.residents.size()
+            Chat.say(p, "Вы прописаны в коммуналке: " + apt.label() + " (жильцов: " + f.size()
                 + "). Квартплата " + RENT_COMMUNAL + " р., но соседи следят друг за другом. "
                 + "Донос на соседа: присесть и кликнуть по нему листом бумаги.", ChatFormatting.GREEN);
         } else if (!free) {
@@ -334,7 +354,7 @@ public final class Housing {
         for (Flat f : registry().flats()) {
             if (f.id < APT_ID_BASE && f.pos.distSqr(bed) <= JOIN_RADIUS * JOIN_RADIUS) { target = f; break; }
         }
-        if (target != null && target.residents.size() >= target.capacity) {
+        if (target != null && target.size() >= target.capacity) {
             Chat.say(p, "Жилплощадь исчерпана: в доме уже " + target.capacity + " жильцов.", ChatFormatting.RED);
             return;
         }
@@ -342,20 +362,20 @@ public final class Housing {
             Chat.say(p, "Госпошлина за прописку: " + REG_FEE + " р.", ChatFormatting.RED);
             return;
         }
-        Ledger.add(p, "Прописка", Money.of(-REG_FEE));
+        MoneyJournal.add(p, "Прописка", Money.of(-REG_FEE));
         boolean joined = target != null;
         if (!joined) {
             target = new Flat(registry().allocateFlatId(), bed, MAX_RESIDENTS,
                 "частный дом (" + bed.getX() + ", " + bed.getY() + ", " + bed.getZ() + ")");
             registry().put(target);
         }
-        target.residents.add(p.getUUID());
+        target.join(p.getUUID());
         state(p.getUUID()).registerIn(target.id);
         state(p.getUUID()).clearHousingQueue();
         state(p.getUUID()).setName(p.getGameProfile().getName());
 
         if (joined) {
-            Chat.say(p, "Вы прописаны в коммуналке: " + target.label + " (жильцов: " + target.residents.size()
+            Chat.say(p, "Вы прописаны в коммуналке: " + target.label + " (жильцов: " + target.size()
                 + "). Квартплата теперь " + RENT_COMMUNAL + " р., но соседи следят друг за другом.", ChatFormatting.GREEN);
         } else {
             Chat.say(p, "Вы прописаны: " + target.label + ". Квартплата " + RENT_SOLO + " р./сутки.", ChatFormatting.GREEN);
@@ -365,9 +385,9 @@ public final class Housing {
     public static boolean unregister(ServerPlayer p) {
         Flat f = flatOf(p.getUUID());
         if (f == null) return false;
-        f.residents.remove(p.getUUID());
+        f.leave(p.getUUID());
         state(p.getUUID()).unregister();
-        if (f.residents.isEmpty() && f.id < APT_ID_BASE) registry().remove(f.id);
+        if (f.isEmpty() && f.id < APT_ID_BASE) registry().remove(f.id);
         return true;
     }
 
@@ -379,12 +399,12 @@ public final class Housing {
             return "Прописка: отсутствует (присядьте и кликните по кровати пустой рукой)";
         }
         List<String> names = new ArrayList<>();
-        for (UUID u : f.residents) {
+        for (UUID u : f.residents()) {
             String name = state(u).name();
             names.add(name == null ? "неизвестный" : name);
         }
-        String kind = f.residents.size() == 1 ? "отдельная" : "коммуналка";
-        int rent = f.residents.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
+        String kind = f.size() == 1 ? "отдельная" : "коммуналка";
+        int rent = f.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
         return "Прописка: " + f.label + " [" + f.pos.getX() + ", " + f.pos.getY() + ", " + f.pos.getZ() + "] ("
             + kind + "; жильцы: " + String.join(", ", names) + "). Квартплата " + rent + " р./сутки";
     }
@@ -427,7 +447,7 @@ public final class Housing {
             fd.z = f.pos.getZ();
             fd.capacity = f.capacity;
             fd.label = f.label;
-            for (UUID u : f.residents) fd.residents.add(u.toString());
+            for (UUID u : f.residents()) fd.join(u.toString());
             d.housing().flats().add(fd);
         }
         for (var profile : SovietWorld.active().profiles()) {
@@ -447,7 +467,7 @@ public final class Housing {
             Flat f = new Flat(fd.id, new BlockPos(fd.x, fd.y, fd.z), Math.max(1, fd.capacity), label);
             for (String s : fd.residents) {
                 UUID u = UUID.fromString(s);
-                f.residents.add(u);
+                f.join(u);
                 state(u).registerIn(f.id);
             }
             registry().put(f);
@@ -472,8 +492,8 @@ public final class Housing {
                 return List.of("Очередь на квартиру", "Место " + queuePosition(p.getUUID()) + " · ждите ордер");
             return List.of("Не прописан", "Присядьте и кликните по кровати пустой рукой");
         }
-        int rent = f.residents.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
+        int rent = f.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
         return List.of(f.label, "[" + f.pos.getX() + ", " + f.pos.getY() + ", " + f.pos.getZ() + "] · жильцов: "
-            + f.residents.size() + " · квартплата " + rent + " р./сут.");
+            + f.size() + " · квартплата " + rent + " р./сут.");
     }
 }

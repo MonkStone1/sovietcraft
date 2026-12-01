@@ -1,5 +1,6 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.economy.Currency;
@@ -75,7 +76,7 @@ public final class Subbotnik {
             } else {
                 int fine = Math.min(NO_SHOW_FINE, Currency.balance(p));
                 Wallet.take(p, ModItems.RUBLE, fine);
-                if (fine > 0) Ledger.add(p, "Штраф: субботник", Money.of(-fine));
+                if (fine > 0) MoneyJournal.add(p, "Штраф: субботник", Money.of(-fine));
                 SovietWorld.active().profile(p.getUUID()).changeRating(-10);
                 Chat.say(p, "Неявка на субботник (" + n + "/" + NEED + ")! Штраф " + fine + " р., рейтинг −10.", ChatFormatting.RED);
             }
