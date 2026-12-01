@@ -92,9 +92,9 @@ Jar: build/libs/sovietcraft-0.1.0.jar → в папку mods вместе с Fab
 | Пакет | Что внутри | Правило |
 |---|---|---|
 | `ru.sovietcraft` (корень) | системы мира: `Housing` (+`HousingQueue`, `HousingDaily`), `Kgb`, `Queue`, `Border`, `Mail`, `Posters`, `Radio`, `Bench`, `Canteen`, `Farcovshik`, `Informer`, `Subbotnik`, `Campaign`, `Medals`, `Npcs`, `SovietCraft` и реестры `Mod*` | состояние — в профиле игрока или в реестре мира, не в `static`-коллекциях |
-| `core` | `SovietWorld` (оркестратор и реестры состояния), `ProfileStore`, `MoneyJournal`, `Chat`, `GameClock`, `Day`, `Rating`, события `DayStarted` | единственное место, где создаются «глобальные» карты — реестры мира |
-| `player` | `PlayerProfile` и мелкие состояния: `HousingState`, `KgbState`, `Career`, `RationState`, `EducationState` | value-объекты, без знаний о мире |
-| `economy` | `Economy`, `FiveYearPlan`, `Talons`, `Wallet`, `Currency`, `Money` | рубли пишутся только через `MoneyJournal.add` |
+| `core` | `SovietWorld` (оркестратор и реестры состояния), `ProfileStore`, `MoneyJournal`, `HousingRegistry`, `PlayerAccess`, `Chat`, `GameClock`, `Day`, событие `DayStarted` | единственное место, где создаются «глобальные» карты — реестры мира |
+| `player` | `PlayerProfile`, `Rating`, `Wallet`, `Money`, `Ledger` и мелкие состояния: `HousingState`, `KgbState`, `Career`, `RationState`, `EducationState`, `PlanState`, `ProductionState`, `CurrencyState`, `TransportState`, `PersonalSession` | value-объекты, без знаний о мире |
+| `economy` | `Economy`, `FiveYearPlan`, `Talons`, `Currency`, `RawBuyer`, `Speculation` | рубли пишутся только через `MoneyJournal.add` |
 | `work` | `Jobs`, `Job` (должности), `Production`, `Brigade` | требования к должности — в enum `Job`, кадровые правила — в `Jobs` |
 | `education` | `Education` (константы и публичный вход) + `EducationJournal`/`EducationSession`/`EducationExams`/`EducationPanels`/`EducationRooms`/`EducationDeans`/`EducationLessons`/`EducationLabs`, `QuestionBank`, `LessonNotes`, `Stage`/`Faculty`/`Postgrad`, `Teacher` | окна, экзамены, уроки и практика режутся по доменам, а не по экранам |
 | `city` | `City` (оркестратор стройки), `CityPlan`, `CityDecor`, `CityBuilder` + `CityProps`/`CityGreenery`/`CityYards`/`CityHouses`/`CityInstitutions`/`CitySigns`, `CityGeometry`, `CityFlats`, `Pen` | геометрия — данные, стройка — именованные шаги `BuildStep` |
