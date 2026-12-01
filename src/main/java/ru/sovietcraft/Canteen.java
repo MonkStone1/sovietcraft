@@ -84,21 +84,38 @@ public final class Canteen {
             "Рублей: " + rub + " · продовольственных талонов: " + talons,
             "Талоны: присесть + клик с пустой рукой — " + Talons.TALON_PRICE
                 + " р. за штуку (не больше " + Talons.TALON_DAILY_LIMIT + " в сутки).");
-        pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, "cutlet"), rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
-        pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, "compote"), talons >= COMPOTE_TALONS, "Сытость 2");
-        pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", Command.of(Kind.CANTEEN_BUY, "sandwich"), rub >= SANDWICH_RUB, "Сытость 4");
-        pan.button("Газировка — " + SODA_RUB + " р.", Command.of(Kind.CANTEEN_BUY, "soda"), rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
+        pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, Dish.CUTLET.wire), rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
+        pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, Dish.COMPOTE.wire), talons >= COMPOTE_TALONS, "Сытость 2");
+        pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", Command.of(Kind.CANTEEN_BUY, Dish.SANDWICH.wire), rub >= SANDWICH_RUB, "Сытость 4");
+        pan.button("Газировка — " + SODA_RUB + " р.", Command.of(Kind.CANTEEN_BUY, Dish.SODA.wire), rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
         pan.close();
         return pan.build();
     }
 
-    public static Panel buy(ServerPlayer p, String arg) {
+    /** Что можно взять в буфете. Строка wire — только для кнопки меню, разбор идёт по перечислению. */
+    enum Dish {
+        CUTLET("cutlet"), COMPOTE("compote"), SANDWICH("sandwich"), SODA("soda");
+
+        final String wire;
+
+        Dish(String wire) { this.wire = wire; }
+
+        /** Разбор полезной нагрузки кнопки; неизвестная — null, а не «случайное блюдо». */
+        static Dish of(String wire) {
+            for (Dish dish : values()) if (dish.wire.equals(wire)) return dish;
+            return null;
+        }
+    }
+
+    public static Panel buy(ServerPlayer p, String wire) {
+        Dish dish = Dish.of(wire);
+        if (dish == null) return null;
         if (!near(p)) {
             Chat.say(p, "Вы отошли от буфета.", ChatFormatting.RED);
             return null;
         }
-        switch (arg) {
-            case "cutlet" -> {
+        switch (dish) {
+            case CUTLET -> {
                 if (Wallet.count(p, ModItems.TALON) >= CUTLET_TALONS) {
                     Wallet.take(p, ModItems.TALON, CUTLET_TALONS);
                     Wallet.give(p, new ItemStack(ModItems.CUTLET));
@@ -107,16 +124,16 @@ public final class Canteen {
                     Wallet.give(p, new ItemStack(ModItems.CUTLET));
                 } else return null;
             }
-            case "compote" -> {
+            case COMPOTE -> {
                 if (!Wallet.take(p, ModItems.TALON, COMPOTE_TALONS)) return null;
                 Wallet.give(p, new ItemStack(ModItems.COMPOTE));
             }
-            case "sandwich" -> {
+            case SANDWICH -> {
                 if (!Wallet.take(p, ModItems.RUBLE, SANDWICH_RUB)) return null;
                 MoneyJournal.add(p, "Столовая: бутерброд", Money.of(-SANDWICH_RUB));
                 Wallet.give(p, new ItemStack(ModItems.SANDWICH));
             }
-            case "soda" -> {
+            case SODA -> {
                 if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) return null;
                 MoneyJournal.add(p, "Столовая: газировка", Money.of(-SODA_RUB));
                 Wallet.give(p, new ItemStack(ModItems.SODA));

@@ -316,6 +316,104 @@ def _cross_layer_imports():
     return findings
 
 
+# ------------------------------------------------------- размеры классов и методов
+
+# Классы-данные: их длина — это таблицы, дробление ничего не улучшает.
+DATA_CLASSES = {"city/CityGeometry", "education/QuestionBank", "persistence/WorldState"}
+
+# Долги по размеру, которые ещё не разобраны. Список только сокращается:
+# как только класс уложился в бюджет, строку нужно удалить (тест это проверит).
+OVERSIZED = {
+    "education/Education": 1334,
+    "city/CityBuilder": 786,
+    "world/domino/DominoGame": 763,
+}
+CLASS_LINE_BUDGET = 300
+METHOD_LINE_BUDGET = 40
+
+METHOD_DECLARATION = re.compile(
+    r"^[ \t]*(?:(?:public|protected|private|static|final|abstract|synchronized|native|strictfp|default)\s+)*"
+    r"(?:<[^>]+>\s+)?[\w.$<>\[\], ?]+\s+(?P<name>\w+)\s*\([^;{}]*\)\s*(?:throws [\w., ]+)?\{",
+    re.M,
+)
+
+
+def _class_key(path):
+    return path.relative_to(javasrc.MAIN_PKG).with_suffix("").as_posix()
+
+
+def _class_lengths():
+    return {_class_key(path): len(text.splitlines()) for path, text in sources()}
+
+
+def _method_lengths():
+    """Длины методов по эвристике: от строки объявления до парной закрывающей скобки."""
+    found = []
+    for path, text in sources():
+        code = javasrc.strip_comments(text)
+        for match in METHOD_DECLARATION.finditer(code):
+            start = code.count("\n", 0, match.start()) + 1
+            depth, i = 0, code.index("{", match.start())
+            while i < len(code):
+                if code[i] == "{":
+                    depth += 1
+                elif code[i] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                i += 1
+            end = code.count("\n", 0, i) + 1
+            found.append((_class_key(path), match.group("name"), end - start + 1))
+    return found
+
+
+def test_classes_fit_line_budget():
+    """Класс — не свалка: 300 строк, кроме табличных данных и ещё не разобранных долгов."""
+    lengths = _class_lengths()
+    over = []
+    for key, length in sorted(lengths.items()):
+        if key in DATA_CLASSES:
+            continue
+        limit = OVERSIZED.get(key, CLASS_LINE_BUDGET)
+        if length > limit:
+            over.append(f"{key}.java: {length} строк (бюджет {limit})")
+    assert not over, "классы толще бюджета:\n  " + "\n  ".join(over)
+    stale = [f"{key}: {length} <= {OVERSIZED[key]}" for key, length in lengths.items()
+             if key in OVERSIZED and length <= CLASS_LINE_BUDGET]
+    assert not stale, "долг закрыт — уберите из OVERSIZED:\n  " + "\n  ".join(stale)
+
+
+def test_methods_fit_line_budget():
+    """Метод длиннее 40 строк — сигнал разрезать. Пока предупреждение, не запрет."""
+    long_methods = [f"{key}.java:{name} — {length} строк"
+                    for key, name, length in _method_lengths() if length > METHOD_LINE_BUDGET]
+    if long_methods:
+        print("  [warn] длинные методы (бюджет %d строк): %d" % (METHOD_LINE_BUDGET, len(long_methods)))
+        for item in long_methods[:10]:
+            print("         ", item)
+        if len(long_methods) > 10:
+            print("          … и ещё %d" % (len(long_methods) - 10))
+
+
+def test_no_switch_over_string_commands():
+    """Полезная нагрузка кнопок разбирается перечислением, а не switch по строке.
+
+    Ключи контента (id преподавателя, тег места, название плаката) — это данные мира,
+    их разбор живёт рядом с данными; а вот wire-команды от клиента проходят через
+    ui/Command и обязаны превращаться в перечисление на границе.
+    """
+    offenders = []
+    for path, text in sources():
+        code = javasrc.strip_comments(text)
+        for match in re.finditer(r"switch\s*\(\s*(\w+)\s*\)", code):
+            name = match.group(1)
+            if not re.fullmatch(r"(?:cmd|command|action|wire|payload|arg)", name):
+                continue
+            if re.search(rf"\bString\s+{re.escape(name)}\b", code):
+                offenders.append(f"{_class_key(path)}.java: switch ({name})")
+    assert not offenders, "switch по строковым командам:\n  " + "\n  ".join(offenders)
+
+
 def test_no_private_static_mutable_collections():
     """Глобальных коллекций нет: состояние систем живёт в профилях и реестрах мира."""
     found = sorted(_private_static_mutable_collections())
