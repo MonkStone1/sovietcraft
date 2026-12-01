@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * Описание окна: заголовок, текст, кнопки. Строится на сервере через {@link PanelBuilder},
- * рисуется клиентским PanelScreen. JSON-контракт не меняется: кнопка по-прежнему
+ * рисуется клиентскими PanelScreen (текст) и DominoScreen (стол). JSON-контракт не
+ * меняется: кнопка по-прежнему
  * сериализуется парой строк action/arg.
  */
 public final class Panel {

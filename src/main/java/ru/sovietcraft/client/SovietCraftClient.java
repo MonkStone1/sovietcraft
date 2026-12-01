@@ -59,7 +59,13 @@ public class SovietCraftClient implements ClientModInitializer {
     private static void openPanel(Minecraft mc, String json) {
         Panel p = Panel.fromJson(json);
         if (p == null) return;
-        if (mc.screen instanceof PanelScreen ps) ps.update(p);
-        else mc.setScreen(new PanelScreen(p));
+        if (p.domino != null) {
+            // партия в домино — отдельный экран со своим drag-and-drop
+            if (mc.screen instanceof DominoScreen ds) ds.update(p);
+            else mc.setScreen(new DominoScreen(p));
+        } else {
+            if (mc.screen instanceof PanelScreen ps) ps.update(p);
+            else mc.setScreen(new PanelScreen(p));
+        }
     }
 }

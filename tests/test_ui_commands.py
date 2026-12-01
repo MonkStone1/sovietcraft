@@ -123,10 +123,12 @@ def test_wire_payload_keeps_string_pair_and_client_sends_commands():
     assert "Command.parse(payload.action(), payload.arg())" in net
 
     screen = javasrc.strip_comments(javasrc.read_java("client/PanelScreen"))
-    pressed = javasrc.method_body(screen, "private void onPressed(Panel.Btn b)")
+    assert "private void onPressed(Panel.Btn b)" in screen
+    frame = javasrc.strip_comments(javasrc.read_java("client/PanelFrame"))
+    pressed = javasrc.method_body(frame, "static boolean press(Panel.Btn b)")
     assert "Command.parse(b.action" in pressed
     assert "switch (command.kind())" in pressed
-    assert "switch (b.action)" not in screen, "клиент не должен разбирать строки действий"
+    assert "switch (b.action)" not in frame + screen, "клиент не должен разбирать строки действий"
     assert "Net.payload(command)" in pressed
 
     client = javasrc.strip_comments(javasrc.read_java("client/SovietCraftClient"))

@@ -368,7 +368,9 @@ public static final class Letter {
 ### 6.5 Файлы
 
 - `blocks/BenchBlock.java`, `Bench.java`, `DominoGame.java`, `Panel.java`,
-  `client/PanelScreen.java`.
+  `client/PanelScreen.java` (лобби и итоги), `client/DominoScreen.java` (стол и
+  drag-and-drop), `client/DominoLayout.java` (клетки и подгонка панели),
+  `client/PanelFrame.java` (общая рамка и кнопки).
 - `ModBlocks.java`.
 - `assets/.../blockstates/bench.json`, `models/block/bench.json`,
   `textures/block/bench.png`, `lang`.
@@ -627,15 +629,12 @@ A1–A2 — P0-контент, A3–A5 — P1, A6 — P2.
 
 ### 14.3 Состояние
 
-В `JournalScreen` добавить поля:
+Тайминги живут в `client/fx/JournalFx.java` (`OPEN_MS`, `CLOSE_MS`,
+`STAMP_DELAY_MS`, `STAMP_MS`, `ANIMATE`), а состояние окна — в `JournalScreen`:
 
 ```java
-private static final long OPEN_MS = 300L;
-private static final long CLOSE_MS = 220L;
-private static final long STAMP_DELAY_MS = 220L;
-private static final long STAMP_MS = 120L;
-
-private long animStart = System.currentTimeMillis();
+private final long animStart = System.currentTimeMillis();
+private final JournalFx fx = new JournalFx();
 private boolean closing;
 private long closeStart;
 private boolean stampPlayed;
@@ -802,7 +801,8 @@ private static SoundEvent register(String name) {
 
 ### 14.9 Файлы
 
-- `client/JournalScreen.java` — `animStart`, `closing`, `easeOutCubic`, `stamp` offset.
+- `client/JournalScreen.java` — `animStart`, `closing`, сдвиг/масштаб папки.
+- `client/fx/JournalFx.java` — тайминги, `easeOutCubic`, `stampPhase`, звук и антиспам.
 - `ModSounds.java` — регистрация двух звуков.
 - `assets/sovietcraft/sounds.json` — описание.
 - `assets/sovietcraft/sounds/paper_rustle.ogg`, `stamp_hit.ogg` — заглушки.

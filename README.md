@@ -156,8 +156,11 @@ pytest tests                     # если удобнее pytest
 
 План и целевая архитектура: [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
 Рефакторинг выполняется строго по фазам и без изменения игрового поведения.
-Фазы 5 и 6 завершены: геометрия, стройка, транспорт и домино разделены по владельцам,
-а команды кнопок, окна и сохранения собраны в `ui`/`net`/`persistence`/`core`.
+Фазы 5, 6 и 7 завершены: геометрия, стройка, транспорт и домино разделены по владельцам,
+команды кнопок, окна и сохранения собраны в `ui`/`net`/`persistence`/`core`, а клиент
+разложен на мелкие классы — `JournalLayout`/`Paper`/`LedgerView`/`NotesView`/`MedalGrid`/
+`DossierView`/`HonorView`/`JournalChrome`/`PortraitRenderer`/`StampRenderer` для «Личного дела»,
+`PanelFrame`/`DominoScreen`/`DominoLayout` для панелей и `client.fx` для звука и анимаций.
 Службы возвращают `Panel`, а показывает его оболочка (`Ui.show` из `ui.Actions`,
 `Npcs`, `MailboxBlock`, `UssrCommand`, обработчиков взаимодействия и `Bench`);
 см. подробности в [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
@@ -168,7 +171,7 @@ pytest tests                     # если удобнее pytest
 assets/sovietcraft/sounds/*.ogg (моно, 48 кГц, Ogg Vorbis), генератор — gen_sounds.py (numpy + soundfile):
 шуршание бумаги `paper_rustle` (+ два варианта), шелест страницы `page_flip` (+ вариант) и удар печати
 `stamp_hit` (+ вариант). Заголовки событий — в sounds.json: у каждого звука несколько сэмплов с весами,
-поэтому бумага и печать не повторяются «пулемётом». В коде `JournalScreen` добавляет к громкости/тону
+поэтому бумага и печать не повторяются «пулемётом». В коде `client.fx.JournalFx` добавляет к громкости/тону
 микро-вариации (±4.5 % тона, ±8 % громкости) и не даёт шуршанию накладываться чаще, чем раз в 90 мс.
 
 
