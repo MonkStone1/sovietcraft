@@ -88,7 +88,7 @@ public final class Medals {
             case RATIONAL -> c.counter("inventions", 0);
             case TRAIN -> c.counter("train", 0);
             case CONGRESS -> c.counter("congress", 0);
-            case PENSION -> Housing.daysInUnion(p);
+            case PENSION -> HousingDaily.daysInUnion(p);
             case HONOR -> SovietWorld.active().profile(p.getUUID()).rating().value();
             case SPEC -> c.counter("spec", 0);
             case QUEUE -> c.counter("queue", 0);

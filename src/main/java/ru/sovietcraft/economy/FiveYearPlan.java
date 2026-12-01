@@ -5,7 +5,7 @@ import ru.sovietcraft.persistence.WorldState;
 import ru.sovietcraft.work.Jobs;
 
 import ru.sovietcraft.work.Brigades;
-import ru.sovietcraft.Housing;
+import ru.sovietcraft.HousingDaily;
 import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.Mail;
 import ru.sovietcraft.Medals;
@@ -166,7 +166,7 @@ public final class FiveYearPlan {
         sb.append("Талонов на руках: ").append(Wallet.count(p, ModItems.TALON)).append("\n");
         sb.append("Рублей на руках: ").append(Wallet.count(p, ModItems.RUBLE)).append("\n");
         sb.append("Сегодняшний дефицит: ").append(Economy.deficitItem().getDescription().getString()).append("\n");
-        sb.append(Housing.describe(p)).append("\n");
+        sb.append(HousingDaily.describe(p)).append("\n");
         sb.append(Subbotnik.status(p.getUUID(), day));
         return sb.toString();
     }

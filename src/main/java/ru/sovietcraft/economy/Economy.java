@@ -3,7 +3,7 @@ package ru.sovietcraft.economy;
 import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.Canteen;
-import ru.sovietcraft.Housing;
+import ru.sovietcraft.HousingDaily;
 import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Radio;
@@ -108,10 +108,10 @@ public final class Economy {
 
     private static void dailyRoutine(ServerPlayer p, long day) {
         if (PlayerAccess.exempt(p)) return;
-        Housing.noteSeen(p, day);   // подъёмные новичку
-        Housing.daily(p);           // зарплата, квартплата, соседи
+        HousingDaily.noteSeen(p, day);   // подъёмные новичку
+        HousingDaily.daily(p);           // зарплата, квартплата, соседи
 
-        if (!Housing.canReceiveRation(p, day)) {
+        if (!HousingDaily.canReceiveRation(p, day)) {
             Chat.say(p, "Продовольственный паёк не выдан: вы не прописаны (присядьте и кликните по кровати пустой рукой).", ChatFormatting.RED);
             return;
         }

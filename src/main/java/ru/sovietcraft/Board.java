@@ -90,7 +90,7 @@ public final class Board {
         ServerPlayer top = null, bottom = null;
         int count = 0;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (PlayerAccess.exempt(p) || Housing.daysInUnion(p) < 1) continue;   // новички и альты не считаются
+            if (PlayerAccess.exempt(p) || HousingDaily.daysInUnion(p) < 1) continue;   // новички и альты не считаются
             count++;
             int r = SovietWorld.active().profile(p.getUUID()).rating().value();
             if (top == null || r > SovietWorld.active().profile(top.getUUID()).rating().value()) top = p;

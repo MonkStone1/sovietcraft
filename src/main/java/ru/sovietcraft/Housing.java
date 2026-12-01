@@ -3,24 +3,19 @@ package ru.sovietcraft;
 import ru.sovietcraft.core.MoneyJournal;
 import ru.sovietcraft.persistence.WorldState;
 
-import ru.sovietcraft.city.City;
 import ru.sovietcraft.city.CityFlats;
-import ru.sovietcraft.work.Jobs;
 
-import ru.sovietcraft.economy.Currency;
 
 import ru.sovietcraft.core.HousingRegistry;
 import ru.sovietcraft.core.SovietWorld;
 
 import ru.sovietcraft.player.HousingState;
-import ru.sovietcraft.player.PlayerProfile;
 import ru.sovietcraft.player.Money;
 
 import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.core.PlayerAccess;
 import ru.sovietcraft.player.Wallet;
 
-import ru.sovietcraft.core.GameClock;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -31,7 +26,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -83,11 +77,11 @@ public final class Housing {
     public static final int PENSION_PERIOD = 30;   // выплата раз в 30 суток
     public static final int PENSION_PAY = 100;
 
-    private static HousingState state(UUID id) {
+    static HousingState state(UUID id) {
         return SovietWorld.active().profile(id).housing();
     }
 
-    private static HousingRegistry registry() {
+    static HousingRegistry registry() {
         return SovietWorld.active().housingRegistry();
     }
 
@@ -106,94 +100,16 @@ public final class Housing {
     }
 
     /** Первый день игрока в Союзе: подъёмные и «временная регистрация» на сутки. */
-    public static void noteSeen(ServerPlayer p, long day) {
-        if (state(p.getUUID()).recordFirstDay(day)) {
-            Currency.give(p, Money.of(WELCOME_RUBLES));
-            MoneyJournal.add(p, "Подъёмные", Money.of(WELCOME_RUBLES));
-            String tail = City.isLegacy()
-                ? " Пропишитесь: присядьте и кликните по своей кровати пустой рукой (пошлина " + REG_FEE
-                  + " р.). Без прописки со второго дня нет ни зарплаты, ни пайка."
-                : " Жилплощадь выдаётся автоматически (ордер придёт, как только достроят город).";
-            Chat.say(p, "Добро пожаловать в Союз! Выданы подъёмные: " + WELCOME_RUBLES + " р." + tail
-                + " Личное дело — клавиша J; работу дают в отделе кадров.", ChatFormatting.GOLD);
-        }
-    }
 
-    public static boolean canReceiveRation(ServerPlayer p, long day) {
-        return registered(p) || state(p.getUUID()).isFirstDay(day);
-    }
 
     /** Сколько суток игрок живёт в Союзе (для пенсии и медали «Пенсионер»). */
-    public static int daysInUnion(ServerPlayer p) {
-        var resident = state(p.getUUID());
-        if (!resident.hasFirstDay()) return 0;
-        long day = new GameClock().day(p.getServer()).value();
-        return (int) Math.max(0, day - resident.firstDay());
-    }
 
     /** Ежедневно: зарплата, квартплата, соседские неприятности. */
-    public static void daily(ServerPlayer p) {
-        Flat f = flatOf(p.getUUID());
-        if (f == null) return;
-
-        Jobs.daily(p);              // стаж, разряд, премии, выговоры
-        Jobs.checkDismissal(p);
-        int wage = Jobs.wageFor(p);
-        int rent = f.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
-        if (wage > 0) {
-            Currency.give(p, Money.of(wage));
-            MoneyJournal.add(p, "Зарплата", Money.of(wage));
-            Chat.say(p, "Зарплата (" + Jobs.titleOf(p) + "): " + wage + " р.", ChatFormatting.YELLOW);
-        } else {
-            Chat.say(p, "Вы пока ученик без должности: зарплата не положена. Идите в отдел кадров (личное дело — клавиша J).", ChatFormatting.RED);
-        }
-        Posters.dailyPlan(p);   // плакат «Выполним пятилетку досрочно!»
-        if (Wallet.take(p, ModItems.RUBLE, rent)) {
-            MoneyJournal.add(p, "Квартплата", Money.of(-rent));
-            Mail.sendTo(p, "ЖЭК", "Квитанция", "Квартплата " + rent + " р. Уплачено.");
-            Chat.say(p, "Квартплата списана: " + rent + " р.", ChatFormatting.YELLOW);
-        } else {
-            Mail.sendTo(p, "ЖЭК", "Квитанция", "Квартплата " + rent + " р. Задолженность! Рейтинг снижен.");
-            SovietWorld.active().profile(p.getUUID()).changeRating(-3);
-            Chat.say(p, "Задолженность по квартплате! Соседи недовольны, рейтинг снижен.", ChatFormatting.RED);
-        }
-
-        // ЖЭК: коммунальные услуги (вода, свет) — раз в несколько дней, за талоны.
-        long day = new GameClock().day(p.getServer()).value();
-        if (day % UTILITIES_PERIOD == 0) {
-            if (Wallet.take(p, ModItems.TALON, UTILITIES_TALONS)) {
-                Medals.inc(p, "utilities");
-                Chat.say(p, "ЖЭК: коммунальные услуги оплачены (" + UTILITIES_TALONS + " талон).", ChatFormatting.GRAY);
-            } else {
-                SovietWorld.active().profile(p.getUUID()).changeRating(-1);
-                Chat.say(p, "ЖЭК: нет талонов на коммуналку. Отключили воду, соседи недовольны.", ChatFormatting.RED);
-            }
-        }
-
-        // Пенсия: 1000 суток в Союзе, выплата раз в 30 суток.
-        if (daysInUnion(p) >= PENSION_DAYS && day % PENSION_PERIOD == 0) {
-            Currency.give(p, Money.of(PENSION_PAY));
-            MoneyJournal.add(p, "Пенсия", Money.of(PENSION_PAY));
-            Chat.say(p, "Пенсия ветерана: " + PENSION_PAY + " р. Спасибо за долгий труд.", ChatFormatting.GOLD);
-        }
-
-        if (f.size() >= 2 && p.getRandom().nextFloat() < 0.25f && Wallet.take(p, ModItems.TALON, 1)) {
-            Chat.say(p, "У вас пропал талон с общей кухни. Подозрение падает на соседей...", ChatFormatting.RED);
-            List<UUID> others = new ArrayList<>(f.residents());
-            others.remove(p.getUUID());
-            Collections.shuffle(others);
-            for (UUID u : others) {
-                ServerPlayer o = p.getServer().getPlayerList().getPlayer(u);
-                if (o != null) {
-                    Wallet.give(o, new ItemStack(ModItems.TALON));
-                    Chat.say(o, "На кухне вам попался чужой талон. Совесть молчит.", ChatFormatting.GRAY);
-                    break;
-                }
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- ордер
+
+    /** Событие нового дня: очередь жилья двигает HousingQueue, слушатель остаётся здесь. */
+    public static void onNewDay(MinecraftServer server, long day) { HousingQueue.onNewDay(server, day); }
 
     /** Новому жителю города выдаётся квартира (сначала свободная, иначе подселение) и он отправляется домой. */
     public static void assignIfNeeded(ServerPlayer p) {
@@ -210,10 +126,10 @@ public final class Housing {
             if (best == null && n < a.capacity()) best = a;
         }
         if (best == null) {
-            enqueue(p);
+            HousingQueue.enqueue(p);
             return;
         }
-        if (!registerApartment(p, best, true)) return;
+        if (!HousingQueue.registerApartment(p, best, true)) return;
         resident.markOrderAssigned();
 
         ServerLevel ow = p.getServer().overworld();
@@ -226,113 +142,14 @@ public final class Housing {
     // ------------------------------------------------------------- очередь
 
     /** Нет свободного жилья — ставим в очередь (по времени подачи). */
-    private static void enqueue(ServerPlayer p) {
-        UUID id = p.getUUID();
-        if (state(id).isQueuedForHousing()) {
-            Chat.say(p, "Вы уже стоите в очереди на квартиру (место " + queuePosition(id) + ").", ChatFormatting.YELLOW);
-            return;
-        }
-        if (registered(p)) return;
-        state(id).enqueueForHousing(nextQueueOrder());
-        state(id).markOrderAssigned();   // чтобы assignIfNeeded не дёргал очередь каждый тик
-        Chat.say(p, "Свободного жилья нет. Вы поставлены на очередь на квартиру (место "
-            + queuePosition(id) + "). Ордер придёт, как только освободится жилплощадь.", ChatFormatting.YELLOW);
-    }
 
-    private static long nextQueueOrder() {
-        long next = 0;
-        for (var profile : SovietWorld.active().profiles()) {
-            var housing = profile.housing();
-            if (housing.isQueuedForHousing()) next = Math.max(next, housing.queueOrder() + 1);
-        }
-        return next;
-    }
 
-    private static List<UUID> queuedIds() {
-        List<PlayerProfile> queued = new ArrayList<>();
-        for (var profile : SovietWorld.active().profiles())
-            if (profile.housing().isQueuedForHousing()) queued.add(profile);
-        queued.sort(java.util.Comparator.comparingLong(profile -> profile.housing().queueOrder()));
-        List<UUID> ids = new ArrayList<>(queued.size());
-        for (var profile : queued) ids.add(profile.id());
-        return ids;
-    }
 
-    private static int queuePosition(UUID id) {
-        if (!state(id).isQueuedForHousing()) return -1;
-        int position = 1;
-        for (UUID queued : queuedIds()) {
-            if (queued.equals(id)) return position;
-            position++;
-        }
-        return -1;
-    }
 
     /** Ежедневно: раздаём освободившиеся квартиры первым в очереди. */
-    public static void onNewDay(MinecraftServer server, long day) {
-        List<UUID> queue = queuedIds();
-        if (queue.isEmpty()) return;
-        for (UUID id : queue) {
-            ServerPlayer p = server.getPlayerList().getPlayer(id);
-            if (p == null) continue;   // офлайн — ждёт
-            if (registered(p)) { state(id).clearHousingQueue(); continue; }
-
-            CityFlats.Apartment best = null;
-            for (CityFlats.Apartment a : SovietWorld.active().cityFlats().apartments()) {
-                Flat f = registry().flat(APT_ID_BASE + a.index());
-                int n = f == null ? 0 : f.size();
-                if (n == 0) { best = a; break; }
-                if (best == null && n < a.capacity()) best = a;
-            }
-            if (best == null) break;   // жилья всё ещё нет — ждём следующего дня
-            if (!registerApartment(p, best, true)) continue;
-            state(id).clearHousingQueue();
-            state(id).markOrderAssigned();
-            Medals.inc(p, "queue");
-            Mail.sendTo(p, "ЖЭК", "Ордер", "Подошла очередь. Квартира: " + best.label() + ".");
-            Radio.sayTo(p, "queue-" + id + "-" + day, "Подошла ваша очередь на жилплощадь.");
-            ServerLevel ow = server.overworld();
-            BlockPos s = best.spawn();
-            p.teleportTo(ow, s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 0f, 0f);
-            Chat.say(p, "Подошла ваша очередь! Выдан ордер: " + best.label() + ". Добро пожаловать домой.", ChatFormatting.GOLD);
-        }
-    }
 
     // -------------------------------------------------------------- прописка
 
-    private static boolean registerApartment(ServerPlayer p, CityFlats.Apartment apt, boolean free) {
-        int fid = APT_ID_BASE + apt.index();
-        Flat f = registry().flat(fid);
-        if (f != null && f.size() >= f.capacity) {
-            Chat.say(p, "Жилплощадь исчерпана: в этой квартире уже " + f.capacity + " жильца.", ChatFormatting.RED);
-            return false;
-        }
-        if (!free && !Wallet.take(p, ModItems.RUBLE, REG_FEE)) {
-            Chat.say(p, "Госпошлина за прописку: " + REG_FEE + " р.", ChatFormatting.RED);
-            return false;
-        }
-        if (!free) MoneyJournal.add(p, "Прописка", Money.of(-REG_FEE));
-        boolean joined = f != null && !f.isEmpty();
-        if (f == null) {
-            f = new Flat(fid, apt.bed(), apt.capacity(), apt.label());
-            registry().put(f);
-        }
-        f.join(p.getUUID());
-        state(p.getUUID()).registerIn(fid);
-        state(p.getUUID()).clearHousingQueue();
-        state(p.getUUID()).setName(p.getGameProfile().getName());
-        BlockPos s = apt.spawn();
-        p.setRespawnPosition(Level.OVERWORLD, s, 0f, true, false);
-
-        if (joined) {
-            Chat.say(p, "Вы прописаны в коммуналке: " + apt.label() + " (жильцов: " + f.size()
-                + "). Квартплата " + RENT_COMMUNAL + " р., но соседи следят друг за другом. "
-                + "Донос на соседа: присесть и кликнуть по нему листом бумаги.", ChatFormatting.GREEN);
-        } else if (!free) {
-            Chat.say(p, "Вы прописаны: " + apt.label() + ". Квартплата " + RENT_SOLO + " р./сутки.", ChatFormatting.GREEN);
-        }
-        return true;
-    }
 
     public static void register(ServerPlayer p, BlockPos bed) {
         if (p.level().dimension() != Level.OVERWORLD) {
@@ -391,23 +208,6 @@ public final class Housing {
         return true;
     }
 
-    public static String describe(ServerPlayer p) {
-        Flat f = flatOf(p.getUUID());
-        if (f == null) {
-            if (state(p.getUUID()).isQueuedForHousing())
-                return "Прописка: очередь на квартиру (место " + queuePosition(p.getUUID()) + ")";
-            return "Прописка: отсутствует (присядьте и кликните по кровати пустой рукой)";
-        }
-        List<String> names = new ArrayList<>();
-        for (UUID u : f.residents()) {
-            String name = state(u).name();
-            names.add(name == null ? "неизвестный" : name);
-        }
-        String kind = f.size() == 1 ? "отдельная" : "коммуналка";
-        int rent = f.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
-        return "Прописка: " + f.label + " [" + f.pos.getX() + ", " + f.pos.getY() + ", " + f.pos.getZ() + "] ("
-            + kind + "; жильцы: " + String.join(", ", names) + "). Квартплата " + rent + " р./сутки";
-    }
 
     /** Присесть + ПКМ по кровати пустой рукой: прописка; если уже прописан — выписка по повторному клику. */
     public static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
@@ -485,15 +285,4 @@ public final class Housing {
     }
 
     /** Две строки для модуля «Прописка» в личном деле. */
-    public static List<String> journalLines(ServerPlayer p) {
-        Flat f = flatOf(p.getUUID());
-        if (f == null) {
-            if (state(p.getUUID()).isQueuedForHousing())
-                return List.of("Очередь на квартиру", "Место " + queuePosition(p.getUUID()) + " · ждите ордер");
-            return List.of("Не прописан", "Присядьте и кликните по кровати пустой рукой");
-        }
-        int rent = f.size() == 1 ? RENT_SOLO : RENT_COMMUNAL;
-        return List.of(f.label, "[" + f.pos.getX() + ", " + f.pos.getY() + ", " + f.pos.getZ() + "] · жильцов: "
-            + f.size() + " · квартплата " + rent + " р./сут.");
-    }
 }

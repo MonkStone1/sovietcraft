@@ -1,7 +1,7 @@
 package ru.sovietcraft.ui;
 
 import ru.sovietcraft.Campaign;
-import ru.sovietcraft.Housing;
+import ru.sovietcraft.HousingDaily;
 import ru.sovietcraft.Medals;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.Subbotnik;
@@ -72,7 +72,7 @@ public final class JournalBuilder {
         j.job.add("Разряд: " + c.rank() + " · стаж: " + c.seniority() + " сут.");
         if (!j.brigade.isEmpty()) j.job.add("Бригада: " + j.brigade);
         if (!j.postgrad.isEmpty()) j.job.add("Степень: " + j.postgrad);
-        j.housing.addAll(Housing.journalLines(p));
+        j.housing.addAll(HousingDaily.journalLines(p));
         j.transport.addAll(Transport.journalLines(p));
         j.campaign = Campaign.status();
 
