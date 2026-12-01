@@ -15,7 +15,9 @@ DOUBLE = 3
 
 
 def domino_source():
-    return javasrc.strip_comments(javasrc.read_java("world/domino/DominoGame"))
+    """Состояние стола и его панель живут рядом: читаем оба файла как один."""
+    return javasrc.strip_comments(javasrc.read_java("world/domino/DominoGame")
+                                  + javasrc.read_java("world/domino/DominoPanel"))
 
 
 def grid_size():
@@ -183,8 +185,8 @@ def panel_frame_src():
 
 def test_server_sends_layout_and_client_draws_by_it():
     server = domino_source()
-    assert "d.boardSpan.addAll(boardSpan)" in server
-    assert "d.boardOrient.addAll(boardOrient)" in server
+    assert "d.boardSpan.addAll(game.boardSpan)" in server
+    assert "d.boardOrient.addAll(game.boardOrient)" in server
     panel = javasrc.read_java("ui/Panel")
     assert "List<Integer> boardSpan" in panel
     assert "List<Integer> boardOrient" in panel

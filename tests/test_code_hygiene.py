@@ -325,7 +325,6 @@ DATA_CLASSES = {"city/CityGeometry", "education/QuestionBank", "persistence/Worl
 # как только класс уложился в бюджет, строку нужно удалить (тест это проверит).
 OVERSIZED = {
     "education/Education": 1334,
-    "world/domino/DominoGame": 763,
 }
 CLASS_LINE_BUDGET = 300
 METHOD_LINE_BUDGET = 40
