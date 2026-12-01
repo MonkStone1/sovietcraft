@@ -1,5 +1,10 @@
 package ru.sovietcraft.client;
 
+import ru.sovietcraft.ui.Panel;
+import ru.sovietcraft.ui.Command;
+import ru.sovietcraft.ui.Journal;
+import ru.sovietcraft.net.Net;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -9,10 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
-import ru.sovietcraft.Journal;
 import ru.sovietcraft.ModEntities;
-import ru.sovietcraft.Net;
-import ru.sovietcraft.Panel;
 
 /** Клиентская точка входа: клавиша «Личного дела», экраны панелей, HUD и рендер NPC. */
 public class SovietCraftClient implements ClientModInitializer {
@@ -26,7 +28,7 @@ public class SovietCraftClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (journalKey.consumeClick()) {
                 if (client.player != null && client.screen == null) {
-                    ClientPlayNetworking.send(new Net.ActionPayload("journal", ""));
+                    ClientPlayNetworking.send(Net.payload(Command.of(Command.Kind.JOURNAL)));
                 }
             }
         });
@@ -57,7 +59,13 @@ public class SovietCraftClient implements ClientModInitializer {
     private static void openPanel(Minecraft mc, String json) {
         Panel p = Panel.fromJson(json);
         if (p == null) return;
-        if (mc.screen instanceof PanelScreen ps) ps.update(p);
-        else mc.setScreen(new PanelScreen(p));
+        if (p.domino != null) {
+            // партия в домино — отдельный экран со своим drag-and-drop
+            if (mc.screen instanceof DominoScreen ds) ds.update(p);
+            else mc.setScreen(new DominoScreen(p));
+        } else {
+            if (mc.screen instanceof PanelScreen ps) ps.update(p);
+            else mc.setScreen(new PanelScreen(p));
+        }
     }
 }

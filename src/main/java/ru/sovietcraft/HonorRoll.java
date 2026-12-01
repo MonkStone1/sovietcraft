@@ -1,5 +1,13 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.city.City;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.player.Career;
+
+import ru.sovietcraft.core.GameClock;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -26,7 +34,7 @@ public final class HonorRoll {
     private HonorRoll() { }
 
     /** Сброс счётчика суток (вызывается при пересборке города). */
-    static void invalidate() { lastDay = -1L; }
+    public static void invalidate() { lastDay = -1L; }
 
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % PERIOD_TICKS != 0 || !City.isDone()) return;
@@ -37,7 +45,7 @@ public final class HonorRoll {
             if (p.level() == ow && p.distanceToSqr(door.getX() + 0.5, door.getY(), door.getZ() + 0.5) < 48 * 48) { near = true; break; }
         }
         if (!near) return;   // рядом никого — доска может быть не загружена
-        long day = ow.getDayTime() / 24000L;
+        long day = new GameClock().day(server).value();
         if (day == lastDay && updateExisting(ow, build())) return;   // раз в сутки
         spawnOrUpdate(ow);
         lastDay = day;
@@ -66,7 +74,7 @@ public final class HonorRoll {
     }
 
     private static Component build() {
-        List<Careers.Career> top = Careers.topByLessons(3);
+        List<Career> top = SovietWorld.active().topCareersByLessons(3);
         StringBuilder sb = new StringBuilder("ДОСКА ОТЛИЧНИКОВ");
         if (top.isEmpty()) {
             sb.append('\n').append("———————");
@@ -77,9 +85,9 @@ public final class HonorRoll {
             return Component.literal(sb.toString()).withStyle(ChatFormatting.WHITE);
         }
         int place = 1;
-        for (Careers.Career c : top) {
-            String name = c.name == null || c.name.isBlank() ? "неизвестный" : c.name;
-            int n = c.lessons.size();
+        for (Career c : top) {
+            String name = c.name() == null || c.name().isBlank() ? "неизвестный" : c.name();
+            int n = c.lessonCount();
             sb.append('\n').append(place).append(". ").append(name).append(" — ")
               .append(n).append(' ').append(plural(n));
             place++;

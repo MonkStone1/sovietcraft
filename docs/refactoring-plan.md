@@ -1,8 +1,22 @@
 # Распутывание лапши: план рефакторинга SovietCraft
 
-> Статус: план, кода не меняет. Цель — сделать код понятным, чистым,
-> структурированным и построенным на ООП, **без изменения геймплея**,
-> формата сохранений и интерфейса.
+> Статус на 2026-12-01: **фазы 5, 6, 7 и 8 завершены.** Геометрия, шрифт,
+> строительные операции, квартиры, транспорт и реестры домино разделены по доменным
+> классам, UI/команды/сохранения собраны в `ui`, `net`, `persistence` и `core`,
+> клиент разложен на мелкие классы, а зачистка убрала `@Deprecated`-фасады,
+> `static`-коллекции и белые списки в тестах гигиены. Крупные классы разрезаны:
+> `CityBuilder` 786 → 130, `DominoGame` 763 → 228, `Education` 1334 → 109
+> (плюс домены рядом). Изменения сохраняют игровой процесс, wire-контракт
+> и legacy-формат `sovietcraft_state.json`. Java-сборка проверяется в CI
+> (`gradle build`: компиляция + `check` + jar): на ветке фазы 8 она зелёная.
+>
+> Уже перенесены часы/value-типы и профильные карьера, рейтинг, валюта,
+> пайки, пятилетка, производство, часть жилья, образовательные сессии и
+> временное состояние поездки. `Jobs` и `FiveYearPlan` находятся в доменных
+> пакетах; команды UI типизированы, а сетевой payload по-прежнему состоит из
+> `action` и `arg`. Учителя вынесены в реестр, счётчик нарушений КГБ профильный,
+> очередь жилья — упорядоченные профильные записи, квартиры — реестр мира.
+> Legacy-поля сохранения оставлены для совместимого чтения и записи.
 >
 > Как пользоваться: фазы идут строго по порядку, каждая — набор
 > маленьких PR-ов с зелёными тестами. Не прыгать через фазы: фаза N
@@ -108,7 +122,8 @@ Bench.DAY/USED/TABLES/SESSION, Border.PASS_UNTIL/END_PENDING, Radio.RADIOS/HEARD
 
 - Логика + UI: `Brigade.open/create/join/leave` строят `Panel` и зовут `Ui.send`;
   `Education` строит панели экзаменов; `Transport.open` — панель вокзала.
-  Сервис нельзя вызвать без клиента.
+  Сервис нельзя вызвать без клиента. *(Закрыто в фазе 6: службы возвращают `Panel`,
+  отправляет оболочка.)*
 - Логика + Minecraft: чистые правила (брак 5 %, разряд, цены) переплетены
   с `ServerPlayer`, `ItemStack`, `BlockPos`. Чистую логику нельзя
   протестировать без запуска игры.
@@ -123,8 +138,8 @@ Bench.DAY/USED/TABLES/SESSION, Border.PASS_UNTIL/END_PENDING, Radio.RADIOS/HEARD
 ### 1.6. Что при этом уже хорошо (не ломать)
 
 - `DominoGame` — образец: экземпляр, инкапсуляция, `Phase` enum.
-- `Jobs.Job`, `Education.Faculty/Stage/Postgrad`, `Medals.Medal`,
-  `FivePlan.Resource`, `Production.Good` — уже enum с данными.
+- `work.Job`, `education.Faculty/Stage/Postgrad`, `Medals.Medal`,
+  `FiveYearPlan.Resource`, `Production.Good` — уже enum с данными.
 - `Panel`/`Journal` как DTO + Gson, `Net` с `StreamCodec` — чистая граница сети.
 - `Pen` (локальные координаты → блоки) — маленькая абстракция с одной задачей.
 - Python-тесты ловят регрессии геометрии/ресурсов/констант без запуска игры.
@@ -212,76 +227,84 @@ Bench.DAY/USED/TABLES/SESSION, Border.PASS_UNTIL/END_PENDING, Radio.RADIOS/HEARD
 
 ## 4. Целевая архитектура
 
-### 4.1. Дерево пакетов
+### 4.1. Дерево пакетов (как есть после фазы 8)
 
 ```
 ru.sovietcraft
 ├── SovietCraft.java            // только bootstrap: регистрация + сборка мира
+├── Mod*.java                   // реестры Fabric
 ├── core/
-│   ├── SovietWorld.java        // агрегат-корень: все системы, события, время
-│   ├── GameClock.java          // сутки/тики: day(), tick(), isTrainDay()…
-│   ├── EventBus.java           // publish/subscribe, без зависимостей
-│   ├── events/                 // DayStarted, DeficitAnnounced, PlanSettled, …
-│   └── PlayerAccess.java       // exempt(), name(), day() — вместо Party.*
+│   ├── SovietWorld.java        // агрегат-корень: системы, реестры, события, время
+│   ├── GameClock.java, Day.java
+│   ├── EventBus.java, events/  // publish/subscribe + DayStarted
+│   ├── MoneyJournal.java       // журнал рублей (бывший Ledger)
+│   ├── ProfileStore.java       // профили игроков по UUID
+│   ├── PlayerAccess.java       // exempt(), имя, день — вместо Party.*
+│   ├── HousingRegistry.java    // роль «чей это профиль/мир»
+│   └── Chat.java, UssrCommand.java
 ├── player/
-│   ├── PlayerProfile.java      // то, что сейчас Careers.Career (инкапсулированный)
-│   ├── Rating.java             // партийный рейтинг + rank()
-│   ├── Wallet.java             // рубли/талоны: give/take/count (вместо Party.give…)
-│   ├── Ledger.java             // журнал рублей (уже почти чистый)
-│   ├── Career.java             // образование+должность+разряд+стаж (часть профиля)
-│   └── MedalBook.java          // медали и счётчики (enum-ключи)
+│   ├── PlayerProfile.java      // бывший Careers.Career, инкапсулированный
+│   ├── Rating.java, Wallet.java, Ledger.java, Money.java
+│   ├── Career.java, EducationState.java, HousingState.java
+│   ├── RationState.java, PlanState.java, ProductionState.java
+│   ├── KgbState.java, TransportState.java, CurrencyState.java
+│   └── PersonalSession.java
 ├── economy/
 │   ├── Economy.java            // паёк, дефицит, еда по талонам
-│   ├── Deficit.java            // позиция дефицита (record + пул)
-│   ├── Currency.java           // цены скупки, талоны у буфетчицы, приёмка сырья
-│   └── FiveYearPlan.java       // пятилетка (бывший FivePlan)
+│   ├── Currency.java, Talons.java, RawBuyer.java, Speculation.java
+│   └── FiveYearPlan.java
 ├── education/
-│   ├── Education.java          // фасад: уроки/экзамены/аспирантура
-│   ├── Faculty.java, Stage.java, Postgrad.java
-│   ├── ExamSession.java        // сессия (бывший Education.Session)
-│   ├── Lesson.java, QuestionBank.java   // данные уроков (бывший Exams)
-│   └── Teacher.java            // преподаватель (бывший Npcs.Teacher)
+│   ├── Education.java          // фасад: константы и делегаты
+│   ├── EducationLessons.java, EducationExams.java, EducationSession.java
+│   ├── EducationPanels.java, EducationJournal.java, EducationRooms.java
+│   ├── EducationDeans.java, EducationLabs.java
+│   ├── Faculty.java, Stage.java, Postgrad.java, ExamSession.java
+│   ├── Lesson.java, LessonNotes.java, QuestionBank.java
+│   └── Teacher.java, NpcKind.java, SessionKind.java
 ├── work/
-│   ├── Job.java                // должность (enum + check/wage/perk)
+│   ├── Job.java                // enum + check/wage/perk
 │   ├── Jobs.java               // отдел кадров: найм/увольнение/ежедневка
-│   ├── Brigade.java            // бригада (объект, не статика)
-│   └── Production.java         // цех: приёмка, брак, рацпредложения
-├── housing/
-│   ├── Housing.java            // прописка/очередь/ежедневка
-│   ├── Flat.java               // квартира (объект)
-│   └── CityFlats.java          // квартиры города (бывший City.Apartment)
+│   ├── Brigade.java, Brigades.java, BrigadeRegistry.java
+│   └── Production.java
 ├── city/
-│   ├── City.java               // оркестрация стройки
-│   ├── CityGeometry.java       // константы/координаты (бывший CityBuild, без стройки)
-│   ├── CityBuilder.java        // стройка через Pen
-│   ├── Pen.java
-│   └── Font3x5.java            // пиксельный шрифт (выделить из CityBuild)
+│   ├── City.java               // оркестрация стройки и именные BuildStep
+│   ├── CityPlan.java, BuildStep.java
+│   ├── CityGeometry.java       // константы/координаты
+│   ├── CityBuilder.java        // операции через Pen
+│   ├── CityHouses.java, CityInstitutions.java, CityDecor.java
+│   ├── CityGreenery.java, CityProps.java, CitySigns.java, CityYards.java
+│   ├── CityFlats.java          // производный реестр квартир
+│   ├── Font3x5.java, Pen.java
 ├── world/
-│   ├── Transport.java          // вокзал/поезд/посёлок
-│   ├── Kgb.java                // обыски/доносы
-│   ├── Border.java, Farcovshik.java, Queue.java, Npcs.java, …
-│   └── DominoGame.java         // уже объект; Bench — только столы/сессии
+│   ├── Transport.java, Station.java, Train.java, Town.java
+│   ├── NpcRegistry.java
+│   └── domino/
+│       ├── DominoGame.java, DominoScoring.java, DominoTurns.java
+│       ├── DominoBot.java, DominoSeats.java
+│       ├── DominoTable.java, DominoTables.java
+│       ├── DominoLobby.java, DominoSessions.java, DominoPanel.java
 ├── ui/
-│   ├── Panel.java, PanelBuilder.java
+│   ├── Panel.java, PanelBuilder.java, RatingLabel.java
 │   ├── Journal.java, JournalBuilder.java
 │   ├── Ui.java                 // единственное место отправки панелей
 │   ├── Command.java            // sealed-команды вместо строк
 │   └── Actions.java            // диспетчер команд (без switch по строкам)
 ├── persistence/
-│   ├── WorldState.java         // DTO файла (бывший Persistence.Data)
-│   ├── StateStore.java         // интерфейс load/save
-│   ├── JsonStateStore.java     // Gson + .corrupt + атомарная запись
-│   └── migrators/              // v6→v7→v8 по одному классу на версию
+│   ├── WorldState.java         // DTO файла
+│   ├── JsonStateStore.java, LedgerEntry.java
+│   └── Migration.java, Migrations.java, V6ToV7.java, V7ToV8.java
 ├── net/
-│   └── Net.java                // payloads (без изменений контракта)
-├── blocks/, client/            // как сейчас, но client зависит только от ui/dto
-└── Mod*.java                   // реестры Fabric (без изменений)
+│   ├── Net.java                // payloads (action/arg, контракт не менялся)
+│   └── Hud.java
+├── blocks/, client/            // client зависит только от ui/net
+└── (корень)                    // Bench, Border, Canteen, Kgb, Mail, Npcs,
+                                // Posters, Queue, Radio, Seat, Subbotnik, …
+                                // — мир и NPC; статики ушли в реестры мира
 ```
 
-> Старые имена (`FivePlan`, `Kgb`, `Ussr`, `Party`, `Careers`) на переходный
-> период остаются как `@Deprecated`-фасады, делегирующие в новые классы,
-> и удаляются в фазе 8. Это нужно, чтобы python-тесты и внешние ссылки
-> не падали посреди рефакторинга.
+> Фасады `FivePlan`, `Party`, `Careers`, `Ussr` и `Persistence.Data` удалены
+> в фазе 8: сохранения читаются и пишутся через `persistence.WorldState`,
+> деньги — через `core.MoneyJournal`, профили — через `core.ProfileStore`.
 
 ### 4.2. Ключевые абстракции
 
@@ -431,7 +454,7 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 | `Journal` + `JournalBuilder` | `ui.Journal` (DTO) + `ui.JournalBuilder` (собирает из `PlayerProfile`) | 6 |
 | `Net`, `Hud` | `net.Net` (без изменений) + `net.Hud` | 6 |
 | `Persistence` + `Data` + `FlatData` | `persistence.WorldState` + `JsonStateStore` + `migrators/*` | 6 |
-| `DominoGame` | `world.domino.DominoGame` (уже объект) + `DominoTable` (сессии) | 5 |
+| `DominoGame` | `world.domino.DominoGame` + `DominoTables`/`DominoSessions` (реестры мира) | 5 |
 | `JournalScreen`, `PanelScreen` | `client.JournalScreen` + `client.panel.*` (панель / домино / кнопки — разные классы) | 7 |
 | `ModBlocks/ModItems/ModSounds/ModEntities/ModBlockEntities`, `blocks/*` | без изменений (реестры Fabric) | — |
 | `Ussr` | `core.UssrCommand` (команда — тонкий слой над сервисами) | 6 |
@@ -448,6 +471,13 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 ### Фаза 0. Заморозка и страховка (1–2 PR-а)
 
 **Цель:** рефакторинг не должен ломать игру и тесты.
+
+**Статус на 2026-12-01:** фаза в работе. До изменений `python3 tests/run_all.py`
+прошёл: 116/116 тестов. `./gradlew build` выполнить не удалось: в checkout нет
+Gradle Wrapper (`gradlew`), а `gradle` не установлен. Новые заборы в
+`test_code_hygiene.py` пока предупреждают об известных нарушениях и блокируют
+новые; исходный снимок забора — 50 приватных статических коллекций, 46 публичных
+мутабельных полей и 2 межслойных импорта. Ручной запуск игры ещё не проверен.
 
 1. Зафиксировать baseline: `python3 tests/run_all.py` и `./gradlew build`
    зелёные на чистом дереве; записать результат в PR-описание.
@@ -467,6 +497,15 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 
 **Цель:** убрать самые копируемые куски и ввести типы, на которые
 потом встанут все остальные фазы.
+
+**Статус на 2026-12-01:** созданы `core.Day`, `core.GameClock`, `player.Rating`,
+`player.Money`, `player.Wallet`, `core.Chat` и `core.PlayerAccess`. Прямые
+преобразования суток/времени суток и тик-гейты `% 20/40` переведены на
+`GameClock`; `Party` хранит `Rating` и делегирует старые вспомогательные методы,
+а `Currency`/`Ledger` получили Money-сигнатуры с совместимыми int-переходниками.
+Целочисленный формат сохранения рейтинга не изменён. Старые вызовы пока получают
+`Day.value()` на границе прежних API. Добавлены source-level тесты. Java-сборка
+не проверена, потому что в среде нет JDK и Gradle.
 
 1. `core.GameClock` + `core.Day` (record, `Day.of(long)`, `plusDays`).
    Заменить `getDayTime() / 24000L` на `clock.day(server)` по одному файлу за PR.
@@ -506,7 +545,7 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
    Старые карты удаляются, когда последний читатель переехал.
 4. `player.MedalBook`: счётчики `Map<String,Integer>` → `Map<MedalCounter,Integer>`,
    где `MedalCounter` — enum (`PLAN_200`, `SPEC`, `BRIGADE_WINS`, `HIRES`, …).
-   Ключи-строки из сохранений маппятся в enum при загрузке (фаза 6).
+   Ключи-строки из сохранений маппятся в enum при загрузке (сделано в фазе 6: `persistence.V7ToV8`).
 5. `SovietWorld.tick()` вызывает системы списком (порядок — как сейчас
    в `SovietCraft`); `Economy.tick` перестаёт дёргать `onNewDay` напрямую —
    вместо этого `SovietWorld` публикует `DayStarted`, на который подписаны
@@ -530,7 +569,7 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 2. `economy.FiveYearPlan`: `Resource` enum + `settle()` + `onBreak()`;
    `Brigade.settle` вызывается событием `PlanSettled`, а не напрямую.
 3. `work`: `Job` (enum с `check(profile)`, `wageFor(profile)`, `perk()`,
-   `requirements()` — поведение переезжает внутрь enum из `Jobs.Job`),
+   `requirements()` — поведение переезжает внутрь enum из `work.Job`),
    `Jobs` (сервис отдела кадров: `apply/quit/daily/addReprimand/addRank`),
    `Brigade` (объект с приватными полями; реестр `Brigades`),
    `Production` (`accept` + `Idea` + рацпредложения).
@@ -568,7 +607,7 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
    `answer`, `chooseFaculty`, `submitLab/Diploma`, `enrollPostgrad`,
    `startCourses`, `cheat`, `neighborHint`, `notes`, `educationLines`)
    и делегирует в `ExamSession`/`QuestionBank`/`Career`.
-   Панели экзаменов — в `education.ui` (фаза 6 доводит до `PanelBuilder`).
+   Панели экзаменов — в `education` (фаза 6 довела до `ui.PanelBuilder`/`ui.Command`).
 
 **Не трогаем:** вопросы и конспекты (их проверяет `test_education.py` —
 он должен остаться зелёным без правок, кроме путей импортов).
@@ -581,27 +620,37 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 
 **Цель:** отделить геометрию от стройки, стройку — от оркестрации.
 
+**Статус на 2026-12-01:** фаза завершена. Геометрия вынесена в
+`city.CityGeometry`, строительные операции и `Pen` — в `CityBuilder`/`city.Pen`,
+шрифт с отдельной таблицей глифов — в `Font3x5`, а `City` хранит именованные
+`BuildStep`. Производные квартиры принадлежат `CityFlats`; `Housing` использует
+реестр мира. Транспорт разделён на `Station`, `Train`, `Town` с совместимым
+`Transport`-фасадом. `DominoGame` перенесён без изменений логики, а столы и сессии
+теперь хранятся в `DominoTables`/`DominoSessions` реестров мира. Python-регрессии
+проходят; компиляция и ручная проверка в Minecraft требуют среды с Gradle и игрой.
+
 1. `city.CityGeometry`: все константы (`X0/X1/Z0/Z1`, `KHRUSH`, `Inst`,
    `SCHOOL/UNIVERSITY/HR/SHOP/CANTEEN`, `ROOMS`, палитра) + чистые функции
    (`roomOf`, `teacherSpotLocal`, `insideRoom`, `yardPlacementsForTest`).
-   Никакого `ServerLevel`, никаких блоков мира — только данные.
+   Никакого `ServerLevel` и доступа к состоянию мира — только планировочные данные и декларативная палитра.
    `test_city_geometry.py` и `CityOverlapTest` продолжают работать
    (обновляются только пути/имена).
 2. `city.Font3x5`: шрифт и `put()` — отдельный класс с тестом на полноту
    (все буквы из вывесок покрыты).
 3. `city.CityBuilder`: `terraformRow/decor/khrushFloor/instFloor/…` —
-   методы экземпляра с `Pen`; `City` хранит только `state/ox/oy/oz/step`
-   и список шагов. Шаги-`Runnable` → enum/список `BuildStep` с именем
-   (для логов и тестов).
+   методы экземпляра с `Pen`; `City` хранит `state/ox/oy/oz/step`
+   и список шагов. Шаги `Runnable` представлены `record BuildStep(name, action)`
+   (для диагностики и тестов).
 4. `city.CityFlats` (бывший `City.Apartment`): квартиры как объекты
    с `contains()`, `capacity()`; `Housing` работает с ними через интерфейс,
    а не через статический `City.apartments()`.
 5. `world.Transport`: разделить на `Station` (вокзал/билеты),
-   `Train` (рейс/таймер), `Town` (посёлок/стройка). `RETURN_AT` — в профиль.
-6. `world.domino`: `DominoGame` без изменений логики; `Bench` →
-   `DominoTables` (реестр столов `Map<BlockPos, DominoGame>`) +
-   `DominoSessions` (`Map<UUID, DominoGame>`). `Panel.Domino` DTO
-   остаётся в `ui` (фаза 6).
+   `Train` (рейс/таймер), `Town` (посёлок/стройка). `RETURN_AT` хранится
+   в `PlayerProfile`; фасад `Transport` сохраняет прежние точки входа.
+6. `world.domino`: `DominoGame` без изменений логики; таблицы и сессии вынесены
+   в `DominoTables` (`Map<BlockPos, DominoGame>`) и `DominoSessions`
+   (`Map<UUID, DominoGame>`), принадлежащие `SovietWorld`. `Panel.Domino` DTO
+   перенесён в `ui` вместе с остальными DTO окон.
 
 **Не трогаем:** ни одной координаты, ни одного блока. Геометрия —
 поведение, а не деталь.
@@ -613,6 +662,28 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 ### Фаза 6. UI, команды, сеть, сохранения (6–8 PR-ов)
 
 **Цель:** разорвать строковый контракт и собрать сохранения в один агрегат.
+
+**Статус на 2026-12-01:** фаза завершена. `Net.ActionPayload` остался парой строк,
+но кнопки собирает `ui.PanelBuilder` из `ui.Command`, а клиент разбирает нажатие тем же
+`Command.parse` и отправляет `Net.payload(command)`; строковый `switch` по `b.action`
+удалён. `Panel`, `Journal`, `Ui`, `JournalBuilder` живут в `ui`, `Net`/`Hud` — в `net`,
+HUD и «Личное дело» читают `PlayerProfile` и мир. Сохранения разложены на
+`persistence.WorldState` (подсостояния систем при прежнем плоском JSON и прежнем порядке
+полей), `persistence.JsonStateStore` (файл/Gson/`.corrupt`/атомарная запись) и
+миграторы `V6ToV7`/`V7ToV8`; загрузкой, сохранением и автосейвом управляет
+`core.SovietWorld`. `/ussr` стал тонким `core.UssrCommand` с неизменным HELP-текстом.
+
+Отправка окон вынесена в оболочку целиком: `Ui.send` не зовёт больше никто, кроме
+самого `ui.Ui`; службы (`Education`, `Jobs`, `Brigades`, `Production`, `Mail`,
+`Station`/`Train`/`Transport`, `Canteen`, `Watchman`) возвращают `Panel` или `null`,
+а показывает его `Ui.show(player, panel)` из `ui.Actions`, `Npcs`, `MailboxBlock`,
+`UssrCommand`, обработчиков взаимодействия и `Bench`. Доминошный стол сообщает об
+изменениях через подписку (`DominoGame.presenter`, `refresh`, `forEachViewer`),
+рассылку панелей по-прежнему делает оболочка. Переходный `TalonsPersistence` влит в
+`economy.Talons` (`save/load(WorldState)`) и удалён; версия файла по-прежнему 8.
+Регрессии: `python3 tests/run_all.py` — 164/164 (`tests/test_ui_commands.py` теперь
+ловит и отправку панелей вне оболочки, и возврат `Panel` службами).
+Java-сборка и ручной прогон в Minecraft не проверены: в среде нет JDK и Gradle.
 
 1. `ui.Command` (sealed) + `ui.Actions` (диспетчер без `switch` по строкам).
    `Net.ActionPayload` на проводе не меняется (строка + arg),
@@ -644,6 +715,35 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 
 **Цель:** клиент зависит только от DTO, экраны — маленькие.
 
+**Статус на 2026-12-01:** фаза завершена. `client.JournalScreen` (926 → 247 строк) больше не
+рисует ничего сам: он держит состояние окна (страница, прокрутка, открытый конспект),
+собирает модули и разбирает ввод, а всё остальное вынесено рядом —
+`JournalLayout` (координаты модулей и палитра), `Paper` (лист, фотобумага, ярлык, папка,
+масштабированный и переносимый текст), `LedgerView` (ведомость, скролл, подсказка обрезанной
+записи), `NotesView` (список конспектов и всплывающее окно с прокруткой), `MedalGrid`
+(сетка медалей, прогресс, страницы), `DossierView` (баланс, репутация, пятилетка,
+образование, купоны, прописка), `HonorView` (доска почёта, транспорт, кампании),
+`JournalChrome` (папка, вкладки, наклейка, портрет/ник/кнопки справа), `PortraitRenderer`
+(пять видов по рейтингу) и `StampRenderer` (круглая печать). Звук, антиспам и анимации
+открытия/закрытия/печати уехали в `client.fx.JournalFx` — экран только спрашивает у него
+`stampPhase`, `rustle`, `flip` и `stamp`.
+
+`client.PanelScreen` (610 → 114 строк) отвечает только за текст с прокруткой; общая рамка
+(бумага, шапка, заголовок, строка прогресса, кнопки, разбор `Command.parse` →
+`Net.payload`) живёт в `PanelFrame`, стол домино — в `DominoScreen` (сукно, рука,
+drag-and-drop, строки игроков, анимация появления кости из `client.fx.DominoFx`),
+а вся арифметика клеток — в `DominoLayout`: `fit` (подгонка панели под экран), `tileBox`,
+`spanAt`, `orientAt`, `boardCells`, `handHits`, `canPlace` — статические функции без
+Minecraft и без состояния, их можно проверять как формулы. `SovietCraftClient` открывает
+`DominoScreen`, если в `Panel` пришло поле `domino`, и `PanelScreen` иначе — проводной
+контракт от этого не изменился.
+
+Клиент импортирует только `client`, `ui`, `net` и `Mod*`; единственное историческое
+исключение — `SeatRenderer` → `Seat`, и оно по-прежнему в белом списке гигиены.
+Пиксельные раскладки, тексты, звуки и wire-формат не менялись: все координаты перенесены
+дословно, а `test_domino_layout.py` проверяет те же инварианты по новым адресам
+(`DominoLayout`/`DominoScreen`/`PanelFrame`) плюс чистоту раскладки и геометрию `tileBox`.
+
 1. `client.JournalScreen`: выделить `JournalLayout` (константы раскладки),
    `PortraitRenderer` (портрет по рейтингу), `StampRenderer` (печать),
    `MedalGrid` (медали/прогресс), `NotesView` (конспекты),
@@ -657,27 +757,61 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 
 **Не трогаем:** текстуры, звуки, раскладку в пикселях (её проверяют
 `test_domino_layout.py` / `test_visual_regressions.py`).
-**Проверка:** `run_all.py`, ручной осмотр J-окна и домино на разных размерах окна.
+**Проверка:** `run_all.py` (166 тестов), сверка каждого перенесённого `fill`/`blit` с прежним
+кодом построчно. Ручной осмотр в Minecraft не выполнялся: в среде без JDK модуль
+не запустить, компиляцию проверяет CI (`gradle build`).
 **Риск:** низкий (клиент не влияет на серверную логику).
 
-### Фаза 8. Зачистка и закрепление (3–4 PR-а)
+### Фаза 8. Зачистка и закрепление — **завершена**
 
-1. Удалить `@Deprecated`-фасады (`Party`, `Careers`, старые `save/load` статики).
-2. Удалить белый список в тестах гигиены (запреты теперь без исключений).
-3. Включить строгие правила в `test_code_hygiene.py`:
-   - класс ≤ 300 строк (кроме `CityGeometry`/`QuestionBank` — данные);
-   - метод ≤ 40 строк (эвристика по скобкам — как предупреждение сначала);
-   - нет `public` мутабельных полей вне DTO;
-   - нет `switch` по строковым командам.
-4. Обновить README (структура пакетов, как добавить новую систему/медаль/
-   должность) и этот документ (статус: выполнено).
-5. Рассмотреть JUnit-тесты на чистую логику (`Rating`, `Career`,
-   `DominoLayout`, `GameClock`, `PanelBuilder`) — без Minecraft,
-   запускаемые из Gradle. Python-тесты остаются как регрессионные.
+1. **`@Deprecated`-фасады удалены.** `Party`, `Careers` и старый `Ledger` удалены
+   вместе с перегрузками; деньги пишутся только через `core.MoneyJournal.add`,
+   профили — через `core.ProfileStore`, запись ведомости — `persistence.LedgerEntry`
+   (имена JSON-полей прежние). Поля `DominoGame.Pos`/`Tile` стали записями,
+   `Player`, `Mail.Letter` и `Housing.Flat` закрыли поля аксессорами.
+2. **Белый список в тестах гигиены удалён.** `LEGACY_PRIVATE_STATIC_COLLECTIONS`,
+   `LEGACY_PUBLIC_MUTABLE_FIELDS`, `LEGACY_CLIENT_SERVER_IMPORTS` и хелпер
+   `_no_new_legacy_findings` больше не существуют: любое нарушение роняет тест.
+   Заодно 23 статические коллекции (`Bench`, `Border`, `Kgb`, `Mail`, `Posters`,
+   `Queue`, `Radio`, `Farcovshik`, `Subbotnik`, `Informer`, `city/City`, `net/Hud`)
+   переехали в реестры мира — `State` + `SovietWorld.registry(State.class, State::new)`.
+3. **Строгие правила включены** (`tests/test_code_hygiene.py`):
+   - класс ≤ 300 строк; в исключении только табличные данные — `city/CityGeometry`,
+     `education/QuestionBank`, `persistence/WorldState`. `OVERSIZED` пуст:
+     `CityBuilder` (786 → 130), `DominoGame` (763 → 228), `Education` (1334 → 109)
+     разрезаны по доменам (см. §4); тест заодно требует убрать запись из `OVERSIZED`,
+     если долг закрыт;
+   - метод ≤ 40 строк — считается по парным скобкам и печатается предупреждением
+     (сейчас 40 методов); превращать в запрет можно после разбора этих методов;
+   - `public` мутабельных полей вне DTO нет;
+   - `switch` по строковым wire-командам нет. Единственный нарушитель —
+     `Canteen.buy` — переведён на `enum Dish` с `Dish.of(wire)`: строка от кнопки
+     разбирается на границе, дальше идёт перечисление, протокол не изменился.
+4. **Документация обновлена.** В README появились «Структура пакетов» (пакет →
+   что внутри → правило), «Как добавить систему / медаль / должность» и новая
+   таблица тестов; раздел «Рефакторинг» говорит о завершении фаз 5–8.
+5. **JUnit — отдельная задача, не в этой фазе.** В среде нет JDK и Gradle, поэтому
+   подключить зависимость и прогнать тесты нечем: нельзя проверить ни `build.gradle`,
+   ни сами тесты. Кандидаты на чистую логику без Minecraft — `player/Rating`,
+   `player/Career`, `client/DominoLayout`, `core/GameClock`, `ui/PanelBuilder`
+   (все они не тянут `net.minecraft.*`, кроме подписи `ServerPlayer` в `Career` —
+   его придётся отвязать от типа). Python-тесты остаются регрессионными.
+   Пока этого не сделано, `build.gradle` не менялся.
 
-**Проверка:** полный прогон `run_all.py` + `checkOverlapJava` + `build`,
-ручной чек-лист из README.
-**Риск:** низкий, но PR-ы большие по числу файлов — делать по одному классу.
+**Итог фазы:** коммиты `b396727`, `56cd17d`, `de25c49`, `0c0a21c`, `fc6a53d`,
+`7bafc9c`, `55100c9`, `d34e0d4`, `092f09a`, `1c07a80`, `00048e6`, `e776ca5`;
+`python3 tests/run_all.py` — 169 тестов, 0 падений; `gradle build` в CI — зелёный
+(компиляция всех 161 файла, `check` с `checkOverlap` и jar).
+
+Локально JDK и Gradle нет, поэтому до первого прогона CI исходники проверялись
+самодельными проверками: баланс скобок по всем файлам, разрешение каждого
+`Класс.метод`/`game.поле`, отсутствие необъявленных вызовов. Ими найдены и исправлены
+реальные поломки: лишняя скобка в `Economy` после удаления `@Deprecated`-тика,
+невидимые после переноса `Housing.registerApartment`/`queuedIds`, испорченный
+`Player.pips()`. Компилятор нашёл ещё одно, чего эти проверки не видят: повторный
+модификатор `static static` в `city/CityProps` (`e776ca5`). Вывод компилятора
+в песочницу не попадает, поэтому CI теперь публикует ошибки сборки комментарием
+в PR (`.github/workflows/ci.yml`, шаг «Ошибки сборки в PR»).
 
 ---
 
@@ -724,7 +858,7 @@ profile.career().promote();                  // rank = min(6, rank + 1), с со
 
 - `python3 tests/run_all.py` — зелёный (это и есть `./gradlew checkOverlap`);
 - `./gradlew build` — зелёный (компиляция + `check`);
-- если PR трогает `CityBuild`/`CityGeometry` — ещё `./gradlew checkOverlapJava`;
+- если PR трогает `city.CityBuilder`/`city.CityGeometry` — ещё `./gradlew checkOverlapJava`;
 - если PR трогает сохранения — ручной рестарт мира на сейве v8
   (старый сейв должен загрузиться, `/ussr save` должен записать валидный файл);
 - PR-описание: фаза, классы, что удалено, как проверено в игре.

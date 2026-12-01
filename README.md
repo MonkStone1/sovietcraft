@@ -85,6 +85,65 @@ Jar: build/libs/sovietcraft-0.1.0.jar → в папку mods вместе с Fab
 Премии за выслугу 30 / 100 / 365 суток. Три выговора — снятие с должности и год без руководящих мест.
 Новый игрок — **«Ученик»**, безработный зарплату не получает. При рейтинге −30 и ниже (или ниже требуемого) — снятие с должности.
 
+## Структура пакетов
+
+Мод разложен по владельцам состояния: у каждой системы один класс состояния и один вход.
+
+| Пакет | Что внутри | Правило |
+|---|---|---|
+| `ru.sovietcraft` (корень) | системы мира: `Housing` (+`HousingQueue`, `HousingDaily`), `Kgb`, `Queue`, `Border`, `Mail`, `Posters`, `Radio`, `Bench`, `Canteen`, `Farcovshik`, `Informer`, `Subbotnik`, `Campaign`, `Medals`, `Npcs`, `SovietCraft` и реестры `Mod*` | состояние — в профиле игрока или в реестре мира, не в `static`-коллекциях |
+| `core` | `SovietWorld` (оркестратор и реестры состояния), `ProfileStore`, `MoneyJournal`, `HousingRegistry`, `PlayerAccess`, `Chat`, `GameClock`, `Day`, событие `DayStarted` | единственное место, где создаются «глобальные» карты — реестры мира |
+| `player` | `PlayerProfile`, `Rating`, `Wallet`, `Money`, `Ledger` и мелкие состояния: `HousingState`, `KgbState`, `Career`, `RationState`, `EducationState`, `PlanState`, `ProductionState`, `CurrencyState`, `TransportState`, `PersonalSession` | value-объекты, без знаний о мире |
+| `economy` | `Economy`, `FiveYearPlan`, `Talons`, `Currency`, `RawBuyer`, `Speculation` | рубли пишутся только через `MoneyJournal.add` |
+| `work` | `Jobs`, `Job` (должности), `Production`, `Brigade` | требования к должности — в enum `Job`, кадровые правила — в `Jobs` |
+| `education` | `Education` (константы и публичный вход) + `EducationJournal`/`EducationSession`/`EducationExams`/`EducationPanels`/`EducationRooms`/`EducationDeans`/`EducationLessons`/`EducationLabs`, `QuestionBank`, `LessonNotes`, `Stage`/`Faculty`/`Postgrad`, `Teacher` | окна, экзамены, уроки и практика режутся по доменам, а не по экранам |
+| `city` | `City` (оркестратор стройки), `CityPlan`, `CityDecor`, `CityBuilder` + `CityProps`/`CityGreenery`/`CityYards`/`CityHouses`/`CityInstitutions`/`CitySigns`, `CityGeometry`, `CityFlats`, `Pen` | геометрия — данные, стройка — именованные шаги `BuildStep` |
+| `world` | `Town`, `Station`, `Transport`, `NpcRegistry` и `world/domino`: `DominoGame` + `DominoTable`/`DominoPanel`/`DominoScoring`/`DominoLobby`/`DominoTurns`/`DominoSeats`/`DominoBot` | стол хранит состояние, панель его рисует, правила — отдельно |
+| `ui` | `Panel`/`Journal` (DTO), `PanelBuilder`, `Command`/`Kind`, `Actions`, `JournalBuilder` | команда от кнопки — всегда `Command`, никогда строка |
+| `net` | payloads и `Hud` | только транспорт, без игровой логики |
+| `persistence` | `WorldState` и его секции, `LedgerEntry` | формат сохранения; имена JSON-полей не меняются под видом рефакторинга |
+| `client` | экраны, раскладка, рендер мира, `client.fx` | клиент зависит только от `ui`, `net` и `Mod*` |
+| `blocks` | блоки мода (лавка, радио, автомат газировки) | |
+
+Проверяется тестом: класс ≤ 300 строк (данные — `CityGeometry`, `QuestionBank`,
+`WorldState` — в исключении), метод ≤ 40 строк считается и печатается предупреждением,
+`public`-полей-мешков и `static`-коллекций нет, `switch` по строковым командам нет,
+клиент не импортирует серверные домены. Все запреты — безусловные, белого списка нет.
+
+## Как добавить
+
+### Новую систему
+
+1. Состояние — в `player/<Имя>State`, если оно про игрока, или в реестр мира:
+   `private static final class State { ... }` и `state()` через
+   `SovietWorld.active().registry(State.class, State::new)`. Никаких `static`-карт.
+2. Сохранение — секция в `persistence/WorldState`, запись в `SovietWorld.save` и
+   чтение в `load`; тест формата — `tests/test_persistence.py`.
+3. Тик — вызов в `SovietWorld.tick` в нужном порядке; порядок проверяет
+   `test_core_values.py`, поэтому вставка «между» сломает тест, а не игру.
+4. Действия — `ui/Command.Kind` + ветка в `ui/Actions` (`switch` по перечислению).
+5. Окно — собрать `PanelBuilder`, вернуть `Panel`, показать через `Ui.show`.
+6. Тест — контрактный тест в `tests/`, читающий исходник; класс ≤ 300 строк.
+
+### Новую медаль
+
+1. Строка в `Medals.Medal`: `ID("Название", "Как получить.", порог)`.
+2. Ветка в `Medals.progress`: как считается текущий прогресс (счётчик профиля, рейтинг,
+   стаж). Полученная медаль не отзывается.
+3. Иконки `assets/sovietcraft/textures/gui/medals/<id>.png` и `<id>_off.png`
+   (генератор `gen_medals.py`), при необходимости — ключи в `lang/ru_ru.json` и `en_us.json`.
+4. Прогнать `python3 tests/run_all.py` — `test_resources.py` сверит иконки с enum.
+
+### Новую должность
+
+1. Строка в `work/Job`: `(название, минимальный этап школы, факультет, минимальный рейтинг,
+   оклад, надбавка за пятилетку, минимальный стаж, минимальная степень, номенклатура, ресурсы)`
+   — `null` и `-1000` значат «требования нет».
+2. Оклад с разрядом и кадровые правила считает `Jobs`; окно отдела кадров обходит
+   `Job.values()` и подхватит должность само.
+3. Строка в таблице «Должности» этого README — её сверяют тесты, как и цены.
+4. `python3 tests/run_all.py`: занятость и правила проверяет `tests/test_constants.py`.
+
 ## Клиент и сервер
 Мод нужен и на сервере, и на клиенте: окна рисует клиент, содержимое и проверки — сервер.
 Без клиентской части игрок получит в чате просьбу установить мод. NPC автоматически появляются
@@ -130,6 +189,8 @@ pytest tests                     # если удобнее pytest
 
 На GitHub всё это запускается само (`.github/workflows/ci.yml`): на каждый коммит в pull request
 и после мерджа в main — сначала python-тесты, затем `gradle build` (компиляция мода + `checkOverlap`).
+Если сборка падает, CI сам публикует ошибки компилятора комментарием в PR — удобно, когда
+локального JDK нет и `./gradlew build` не запустить.
 
 Тесты не запускают игру: они читают `src/main/java` и `src/main/resources` как текст,
 поэтому работают на любой машине с python3 (3.9+) и за секунду ловят то, что иначе
@@ -137,25 +198,44 @@ pytest tests                     # если удобнее pytest
 
 | Файл | Что проверяет |
 |---|---|
-| `tests/test_city_geometry.py` | раскладка города и посёлка: здания и площадки в границах и без наложений, площадки на газоне, столбы подъездов вне стен; тестовый список площадок сверяется с реальными вызовами `sandbox()/dome()/archRainbow()/…` |
+| `tests/test_city_geometry.py` | раскладка города и посёлка: здания и площадки в границах и без наложений, площадки на газоне, столбы подъездов вне стен; сверка вывесок со шрифтом `Font3x5`, квартир и именованных шагов стройки |
 | `tests/test_resources.py` | регистрации ↔ ресурсы: модели, blockstates, текстуры, лут-таблицы, `sounds.json` и .ogg, `painting_variant`, локали ru/en, entrypoints `fabric.mod.json` |
 | `tests/test_education.py` | банки вопросов и конспекты: 4 разных варианта, пул не короче `QUESTIONS`, ответы сверяются с конспектом и с константами (цены, стаж, разряды) |
 | `tests/test_constants.py` | согласованность экономики: премии за выслугу растут, дефицит дороже обычной еды, пайка хватает на дневной лимит талонов, цены аспирантуры/курсов не противоречат друг другу, «грабительский курс» фарцовщика в коридоре 7–9 р. за изумруд, числа в README и docs совпадают с кодом |
-| `tests/test_code_hygiene.py` | неиспользуемые импорты и приватные члены, `package` по пути, javadoc у публичных типов, отсутствие `System.out`/TODO, запрет API, которого нет в 1.21.1 (`TextDisplay.setSeeThrough`, `TallGrassBlock.HALF`, устаревший `isSolid()`) |
+| `tests/test_code_hygiene.py` | неиспользуемые импорты и приватные члены, `package` по пути, javadoc у публичных типов, отсутствие `System.out`/TODO и API, которого нет в 1.21.1; строгие запреты: `static`-коллекции, `public`-поля-мешки, импорты client↔server, `switch` по строковым командам. Бюджет класса — 300 строк (данные в исключении), метод длиннее 40 строк печатается предупреждением |
+| `tests/test_core_values.py` | API value-объектов `Day`, `Rating`, `Money`, мировые реестры и сохранение v8/wire-контракта, разделение транспорта с совместимым фасадом и профильный таймер поездки |
 
-| `CityOverlapTest.java` (`src/test/java`) | тот же тест раскладки без python; координаты в нём скопированы руками, поэтому `test_city_geometry.py` сверяет их с `CityBuild.java` |
+| `CityOverlapTest.java` (`src/test/java`) | тот же тест раскладки без python; координаты в нём скопированы руками, поэтому `test_city_geometry.py` сверяет их с `city/CityGeometry.java` |
 
 Логика раскладки не переписывается в тестах вручную: `tests/javasrc.py` вытаскивает
 из исходников константы, массивы и вызовы, а `tests/javapred.py` транслирует простые
-предикаты (`CityBuild.surface()`, `CityBuild.isNearBuilding()`) в python и исполняет их.
+предикаты (`CityGeometry.surface()`, `CityGeometry.isNearBuilding()`) в python и исполняет их.
 Если метод станет сложнее, чем умеет транслятор, тест упадёт с понятным сообщением —
 устаревшая копия логики проверяться не будет.
+
+## Рефакторинг
+
+План и целевая архитектура: [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
+Рефакторинг выполняется строго по фазам и без изменения игрового поведения.
+Фазы 5, 6, 7 и 8 завершены: геометрия, стройка, транспорт и домино разделены по владельцам,
+команды кнопок, окна и сохранения собраны в `ui`/`net`/`persistence`/`core`, а клиент
+разложен на мелкие классы — `JournalLayout`/`Paper`/`LedgerView`/`NotesView`/`MedalGrid`/
+`DossierView`/`HonorView`/`JournalChrome`/`PortraitRenderer`/`StampRenderer` для «Личного дела»,
+`PanelFrame`/`DominoScreen`/`DominoLayout` для панелей и `client.fx` для звука и анимаций.
+Службы возвращают `Panel`, а показывает его оболочка (`Ui.show` из `ui.Actions`,
+`Npcs`, `MailboxBlock`, `UssrCommand`, обработчиков взаимодействия и `Bench`);
+фаза 8 убрала `@Deprecated`-фасады и `static`-состояние (теперь реестры мира),
+разрезала `CityBuilder` (786), `DominoGame` (763) и `Education` (1334) по доменам
+и сделала запреты гигиены безусловными — белого списка в тестах больше нет.
+Подробности и статус — в [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
+Баланс, цены, тексты, геометрия города и формат сохранений не меняются под видом
+рефакторинга — такие изменения идут отдельными PR.
 
 ## Звуки
 assets/sovietcraft/sounds/*.ogg (моно, 48 кГц, Ogg Vorbis), генератор — gen_sounds.py (numpy + soundfile):
 шуршание бумаги `paper_rustle` (+ два варианта), шелест страницы `page_flip` (+ вариант) и удар печати
 `stamp_hit` (+ вариант). Заголовки событий — в sounds.json: у каждого звука несколько сэмплов с весами,
-поэтому бумага и печать не повторяются «пулемётом». В коде `JournalScreen` добавляет к громкости/тону
+поэтому бумага и печать не повторяются «пулемётом». В коде `client.fx.JournalFx` добавляет к громкости/тону
 микро-вариации (±4.5 % тона, ±8 % громкости) и не даёт шуршанию накладываться чаще, чем раз в 90 мс.
 
 

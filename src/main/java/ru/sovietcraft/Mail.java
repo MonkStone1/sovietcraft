@@ -1,8 +1,25 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.persistence.WorldState;
+
+import ru.sovietcraft.ui.Command;
+import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
+import ru.sovietcraft.ui.PanelBuilder;
+
+
+import ru.sovietcraft.city.City;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import ru.sovietcraft.core.Day;
+import ru.sovietcraft.core.GameClock;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,28 +33,63 @@ public final class Mail {
     public static final int SHOWN = 8;
     public static final int BOX_RANGE = 8;
 
+    /** Письмо в ящике: имена полей совпадают с прежним JSON-контрактом. */
     public static final class Letter {
-        public int day;
-        public String from = "";
-        public String subject = "";
-        public String body = "";
-        public boolean read;
+        private int day;
+        private String from = "";
+        private String subject = "";
+        private String body = "";
+        private boolean read;
+
+        /** Конструктор для Gson. */
+        public Letter() {
+        }
+
+        /** Создаёт письмо на указанные сутки. */
+        public Letter(int day, String from, String subject, String body) {
+            this.day = day;
+            this.from = from;
+            this.subject = subject;
+            this.body = body;
+        }
+
+        /** Возвращает сутки отправки. */
+        public int day() { return day; }
+
+        /** Возвращает отправителя. */
+        public String from() { return from; }
+
+        /** Возвращает тему письма. */
+        public String subject() { return subject; }
+
+        /** Возвращает текст письма. */
+        public String body() { return body; }
+
+        /** Прочитано ли письмо. */
+        public boolean read() { return read; }
+
+        /** Помечает письмо прочитанным. */
+        public void markRead() { read = true; }
     }
 
-    private static final Map<Integer, List<Letter>> BOXES = new HashMap<>();
-    private static final Map<UUID, BlockPos> OPENED = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<Integer, List<Letter>> boxes = new HashMap<>();
+        private final Map<UUID, BlockPos> opened = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     private Mail() { }
 
     // ---------------------------------------------------------------- отправка
 
     public static void send(int apartment, long day, String from, String subject, String body) {
-        List<Letter> list = BOXES.computeIfAbsent(apartment, k -> new ArrayList<>());
-        Letter l = new Letter();
-        l.day = (int) day;
-        l.from = from;
-        l.subject = subject;
-        l.body = body.length() > 200 ? body.substring(0, 200) : body;
+        List<Letter> list = state().boxes.computeIfAbsent(apartment, k -> new ArrayList<>());
+        Letter l = new Letter((int) day, from, subject,
+            body.length() > 200 ? body.substring(0, 200) : body);
         list.add(l);
         while (list.size() > MAX_LETTERS) list.remove(0);
     }
@@ -46,7 +98,8 @@ public final class Mail {
     public static void sendTo(ServerPlayer p, String from, String subject, String body) {
         int apt = aptOf(p.getUUID());
         if (apt < 0) return;
-        send(apt, p.getServer().overworld().getDayTime() / 24000L, from, subject, body);
+        Day day = new GameClock().day(p.getServer());
+        send(apt, day.value(), from, subject, body);
     }
 
     public static int aptOf(UUID id) {
@@ -55,45 +108,44 @@ public final class Mail {
         return f.id - Housing.APT_ID_BASE;
     }
 
-    static List<Letter> letters(int apartment) { return BOXES.getOrDefault(apartment, List.of()); }
+    static List<Letter> letters(int apartment) { return state().boxes.getOrDefault(apartment, List.of()); }
 
     static int unread(int apartment) {
         int n = 0;
-        for (Letter l : letters(apartment)) if (!l.read) n++;
+        for (Letter l : letters(apartment)) if (!l.read()) n++;
         return n;
     }
 
     // --------------------------------------------------------------------- окна
 
     /** ПКМ по блоку ящиков: список квартир подъезда. */
-    public static void openBox(ServerPlayer p, BlockPos pos) {
+    public static Panel openBox(ServerPlayer p, BlockPos pos) {
         int base = City.mailBase(pos);
         if (base < 0) {
-            Party.say(p, "Ящики пусты и заколочены.", ChatFormatting.GRAY);
-            return;
+            Chat.say(p, "Ящики пусты и заколочены.", ChatFormatting.GRAY);
+            return null;
         }
-        OPENED.put(p.getUUID(), pos);
+        state().opened.put(p.getUUID(), pos);
         int own = aptOf(p.getUUID());
         int section = base / 10;
-        Panel pan = new Panel("Почтовые ящики, подъезд " + (section % 3 + 1) + " (дом " + (section / 3 + 1) + ")");
+        PanelBuilder pan = PanelBuilder.of("Почтовые ящики, подъезд " + (section % 3 + 1) + " (дом " + (section / 3 + 1) + ")");
         pan.text("Свой ящик — по номеру квартиры. В чужой лучше не лезть: любопытство не поощряется.");
         for (int i = 0; i < 10; i++) {
             int apt = base + i;
             int number = (section % 3) * 10 + i + 1;
             if (apt == own) {
                 int u = unread(apt);
-                pan.button("★ Кв. " + number + " (ваша)" + (u > 0 ? " · новых: " + u : ""), "mail_box", String.valueOf(apt),
-                    true, "Открыть свой ящик");
+                pan.button("★ Кв. " + number + " (ваша)" + (u > 0 ? " · новых: " + u : ""), Command.of(Kind.MAIL_BOX, String.valueOf(apt)), true, "Открыть свой ящик");
             } else {
-                pan.button("Кв. " + number, "mail_box", String.valueOf(apt), true, "Чужой ящик");
+                pan.button("Кв. " + number, Command.of(Kind.MAIL_BOX, String.valueOf(apt)), true, "Чужой ящик");
             }
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     private static boolean nearBox(ServerPlayer p) {
-        BlockPos pos = OPENED.get(p.getUUID());
+        BlockPos pos = state().opened.get(p.getUUID());
         return pos != null && p.blockPosition().closerThan(pos, BOX_RANGE);
     }
 
@@ -102,81 +154,81 @@ public final class Mail {
     }
 
     /** Действие «mail_box»: выбрана ячейка. Своя — список писем, чужая — штраф. */
-    public static void box(ServerPlayer p, String arg) {
-        if (!nearBox(p)) return;
+    public static Panel box(ServerPlayer p, String arg) {
+        if (!nearBox(p)) return null;
         int apt = parse(arg);
-        if (apt < 0 || apt >= 120) return;
-        if (apt == aptOf(p.getUUID())) { list(p, apt); return; }
+        if (apt < 0 || apt >= 120) return null;
+        if (apt == aptOf(p.getUUID())) { return list(p, apt); }
 
-        if (!Party.exempt(p)) {
-            Party.add(p, -1);
-            Party.say(p, "Любопытство не поощряется. Рейтинг −1.", ChatFormatting.RED);
+        if (!PlayerAccess.exempt(p)) {
+            SovietWorld.active().profile(p.getUUID()).changeRating(-1);
+            Chat.say(p, "Любопытство не поощряется. Рейтинг −1.", ChatFormatting.RED);
             if (Radio.hears(p) && p.getRandom().nextFloat() < 0.10f) {
-                Party.say(p, "Сосед по подъезду всё видел...", ChatFormatting.DARK_RED);
+                Chat.say(p, "Сосед по подъезду всё видел...", ChatFormatting.DARK_RED);
                 Kgb.schedule(p.getServer(), p, 200);
             }
         }
+        return null;
     }
 
     /** Действие «mail_list»: список писем своего ящика. */
-    public static void list(ServerPlayer p, String arg) {
-        if (!nearBox(p)) return;
+    public static Panel list(ServerPlayer p, String arg) {
+        if (!nearBox(p)) return null;
         int apt = parse(arg);
-        if (apt == aptOf(p.getUUID())) list(p, apt);
+        if (apt == aptOf(p.getUUID())) return list(p, apt);
+        return null;
     }
 
-    private static void list(ServerPlayer p, int apt) {
+    private static Panel list(ServerPlayer p, int apt) {
         List<Letter> ls = letters(apt);
-        Panel pan = new Panel("Ваш почтовый ящик");
+        PanelBuilder pan = PanelBuilder.of("Ваш почтовый ящик");
         if (ls.isEmpty()) pan.text("В ящике пусто. Только пыль и реклама пятилетки.");
         else pan.text("Последние письма (новые сверху). Клик — прочитать.");
         int shown = 0;
         for (int i = ls.size() - 1; i >= 0 && shown < SHOWN; i--, shown++) {
             Letter l = ls.get(i);
-            pan.button((l.read ? "" : "● ") + "Сут. " + l.day + " · " + l.from + ": " + l.subject,
-                "mail_read", apt + ":" + i);
+            pan.button((l.read() ? "" : "● ") + "Сут. " + l.day() + " · " + l.from() + ": " + l.subject(), Command.of(Kind.MAIL_READ, apt + ":" + i));
         }
-        pan.button("К ящикам", "mail_back", "");
+        pan.button("К ящикам", Command.of(Kind.MAIL_BACK));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    public static void back(ServerPlayer p) {
-        BlockPos pos = OPENED.get(p.getUUID());
-        if (pos != null) openBox(p, pos);
+    public static Panel back(ServerPlayer p) {
+        BlockPos pos = state().opened.get(p.getUUID());
+        return pos == null ? null : openBox(p, pos);
     }
 
     /** Действие «mail_read»: «квартира:номер письма». */
-    public static void read(ServerPlayer p, String arg) {
-        if (!nearBox(p)) return;
+    public static Panel read(ServerPlayer p, String arg) {
+        if (!nearBox(p)) return null;
         String[] a = arg.split(":");
-        if (a.length != 2) return;
+        if (a.length != 2) return null;
         int apt = parse(a[0]), idx = parse(a[1]);
-        if (apt != aptOf(p.getUUID())) return;
+        if (apt != aptOf(p.getUUID())) return null;
         List<Letter> ls = letters(apt);
-        if (idx < 0 || idx >= ls.size()) return;
+        if (idx < 0 || idx >= ls.size()) return null;
         Letter l = ls.get(idx);
-        l.read = true;
-        Panel pan = new Panel(l.subject);
-        pan.text("От: " + l.from + ", сутки " + l.day, "", l.body, "", "Прочитано.");
-        pan.button("К письмам", "mail_list", String.valueOf(apt));
+        l.markRead();
+        PanelBuilder pan = PanelBuilder.of(l.subject());
+        pan.text("От: " + l.from() + ", сутки " + l.day(), "", l.body(), "", "Прочитано.");
+        pan.button("К письмам", Command.of(Kind.MAIL_LIST, String.valueOf(apt)));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     // ------------------------------------------------------------ сохранение
 
-    static void reset() { BOXES.clear(); OPENED.clear(); }
+    public static void reset() { state().boxes.clear(); state().opened.clear(); }
 
-    static void save(Persistence.Data d) {
-        d.mail.clear();
-        BOXES.forEach((k, v) -> d.mail.put(k, new ArrayList<>(v)));
+    public static void save(WorldState d) {
+        d.mail().boxes().clear();
+        state().boxes.forEach((k, v) -> d.mail().boxes().put(k, new ArrayList<>(v)));
     }
 
-    static void load(Persistence.Data d) {
-        BOXES.clear();
-        OPENED.clear();
-        if (d.mail == null) return;
-        d.mail.forEach((k, v) -> { if (k != null && v != null) BOXES.put(k, new ArrayList<>(v)); });
+    public static void load(WorldState d) {
+        state().boxes.clear();
+        state().opened.clear();
+        d.mail().boxes().forEach((k, v) -> { if (k != null && v != null) state().boxes.put(k, new ArrayList<>(v)); });
     }
 }

@@ -1,5 +1,19 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
+import ru.sovietcraft.persistence.WorldState;
+
+import ru.sovietcraft.economy.FiveYearPlan;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+
+import ru.sovietcraft.core.GameClock;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,9 +56,16 @@ public final class Posters {
         "poster_boltun", "poster_plan", "poster_drink", "poster_light");
 
     private static final long TEAR_COOLDOWN_TICKS = 20L * 60 * 10;   // не чаще раза в 10 минут
-    private static final Map<UUID, Long> TEAR = new HashMap<>();
-    private static final Map<UUID, Long> PLAN_DAY = new HashMap<>();   // последний день бонуса «Пятилетки»
-    private static final Map<UUID, Integer> SELECTED = new HashMap<>();   // выбор в руке (−1 — случайный)
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<UUID, Long> tear = new HashMap<>();
+        private final Map<UUID, Long> planDay = new HashMap<>();   // последний день бонуса «Пятилетки»
+        private final Map<UUID, Integer> selected = new HashMap<>();   // выбор в руке (−1 — случайный)
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     private Posters() { }
 
@@ -92,10 +113,10 @@ public final class Posters {
         public PaintingItem(Properties props) { super(props); }
 
         private static void cycle(Player pl) {
-            int cur = SELECTED.getOrDefault(pl.getUUID(), -1);
+            int cur = state().selected.getOrDefault(pl.getUUID(), -1);
             int next = (cur + 1) % ALL.size();
-            SELECTED.put(pl.getUUID(), next);
-            if (pl instanceof ServerPlayer sp) Party.bar(sp, "Выбрана картина: " + title(ALL.get(next)));
+            state().selected.put(pl.getUUID(), next);
+            if (pl instanceof ServerPlayer sp) Chat.bar(sp, "Выбрана картина: " + title(ALL.get(next)));
         }
 
         @Override
@@ -120,7 +141,7 @@ public final class Posters {
             if (ctx.getLevel().isClientSide) return InteractionResult.SUCCESS;
             ServerLevel sl = (ServerLevel) ctx.getLevel();
             BlockPos pos = ctx.getClickedPos().relative(face);
-            int sel = SELECTED.getOrDefault(pl.getUUID(), -1);
+            int sel = state().selected.getOrDefault(pl.getUUID(), -1);
             String name = sel >= 0 ? ALL.get(sel) : ALL.get(sl.random.nextInt(ALL.size()));
             Painting p = make(sl, pos, face, name);
             if (p == null && sel < 0) {   // случайная не влезла — пробуем самые маленькие
@@ -130,7 +151,7 @@ public final class Posters {
                 }
             }
             if (p == null) {
-                Party.bar((ServerPlayer) pl, "Тут не повесить: нужна ровная свободная стена.");
+                Chat.bar((ServerPlayer) pl, "Тут не повесить: нужна ровная свободная стена.");
                 return InteractionResult.FAIL;
             }
             sl.addFreshEntity(p);
@@ -158,28 +179,28 @@ public final class Posters {
     /** Удар по картине: если это «Болтун» — срыв агитации. */
     public static InteractionResult onAttack(Player player, Level level, InteractionHand hand, Entity entity,
                                              @Nullable EntityHitResult hit) {
-        if (level.isClientSide || !(player instanceof ServerPlayer sp) || Party.exempt(sp)) return InteractionResult.PASS;
+        if (level.isClientSide || !(player instanceof ServerPlayer sp) || PlayerAccess.exempt(sp)) return InteractionResult.PASS;
         if (!BOLTUN.equals(nameOf(entity))) return InteractionResult.PASS;
 
         MinecraftServer server = sp.getServer();
         long now = server.getTickCount();
-        Long last = TEAR.get(sp.getUUID());
+        Long last = state().tear.get(sp.getUUID());
         if (last != null && now - last < TEAR_COOLDOWN_TICKS) return InteractionResult.PASS;   // защита от абуза
-        TEAR.put(sp.getUUID(), now);
+        state().tear.put(sp.getUUID(), now);
 
-        Party.add(sp, -2);
-        Ledger.add(sp, "Срыв агитации", 0);
-        Party.say(sp, "Вы сорвали агитплакат! Рейтинг −2. Кто-то мог это видеть...", ChatFormatting.RED);
+        SovietWorld.active().profile(sp.getUUID()).changeRating(-2);
+        MoneyJournal.add(sp, "Срыв агитации", Money.of(0));
+        Chat.say(sp, "Вы сорвали агитплакат! Рейтинг −2. Кто-то мог это видеть...", ChatFormatting.RED);
         Kgb.tip(server, sp);
 
         Housing.Flat f = Housing.flatOf(sp.getUUID());
         if (f != null) {
-            for (UUID u : f.residents) {
+            for (UUID u : f.residents()) {
                 ServerPlayer o = server.getPlayerList().getPlayer(u);
-                if (o != null && o != sp) Party.say(o, "Кто-то сорвал агитацию в вашей квартире.", ChatFormatting.GRAY);
+                if (o != null && o != sp) Chat.say(o, "Кто-то сорвал агитацию в вашей квартире.", ChatFormatting.GRAY);
             }
             if (Housing.isCommunal(sp) && sp.getRandom().nextFloat() < 0.05f) {
-                Party.say(sp, "Сосед по коммуналке уже пишет на вас донос...", ChatFormatting.DARK_RED);
+                Chat.say(sp, "Сосед по коммуналке уже пишет на вас донос...", ChatFormatting.DARK_RED);
                 Kgb.schedule(server, sp, 200);
             }
         }
@@ -191,39 +212,39 @@ public final class Posters {
     /** Раз в сутки: «Выполним пятилетку досрочно!» в квартире (не дальше 16 блоков от кровати). */
     public static void dailyPlan(ServerPlayer p) {
         Housing.Flat f = Housing.flatOf(p.getUUID());
-        if (f == null || Party.exempt(p)) return;
+        if (f == null || PlayerAccess.exempt(p)) return;
         ServerLevel ow = p.getServer().overworld();
         AABB box = new AABB(f.pos).inflate(16);
         List<Painting> found = ow.getEntitiesOfClass(Painting.class, box, e -> PLAN.equals(nameOf(e)));
         if (found.isEmpty()) return;
 
-        long day = ow.getDayTime() / 24000L;
-        Long last = PLAN_DAY.get(p.getUUID());
+        long day = new GameClock().day(p.getServer()).value();
+        Long last = state().planDay.get(p.getUUID());
         if (last != null && last == day) return;
-        PLAN_DAY.put(p.getUUID(), day);
+        state().planDay.put(p.getUUID(), day);
 
-        String target = FivePlan.targetText();
-        if (FivePlan.progressOf(p.getUUID()) > 0) {
-            Party.add(p, 1);
-            Party.say(p, "Плакат на стене: «Выполним пятилетку досрочно!» Задача: " + (target == null ? "—" : target)
+        String target = FiveYearPlan.targetText();
+        if (FiveYearPlan.progressOf(p.getUUID()) > 0) {
+            SovietWorld.active().profile(p.getUUID()).changeRating(1);
+            Chat.say(p, "Плакат на стене: «Выполним пятилетку досрочно!» Задача: " + (target == null ? "—" : target)
                 + ". Вы в деле — рейтинг +1.", ChatFormatting.GOLD);
         } else {
-            Party.say(p, "Плакат напоминает: план не выполняется. Задача: " + (target == null ? "—" : target) + ".",
+            Chat.say(p, "Плакат напоминает: план не выполняется. Задача: " + (target == null ? "—" : target) + ".",
                 ChatFormatting.YELLOW);
         }
     }
 
     // --------------------------------------------------------------- сохранение
 
-    static void reset() { TEAR.clear(); PLAN_DAY.clear(); }
+    public static void reset() { state().tear.clear(); state().planDay.clear(); }
 
-    static void save(Persistence.Data d) {
-        d.posterDay.clear();
-        PLAN_DAY.forEach((k, v) -> d.posterDay.put(k.toString(), v));
+    public static void save(WorldState d) {
+        d.posters().days().clear();
+        state().planDay.forEach((k, v) -> d.posters().days().put(k.toString(), v));
     }
 
-    static void load(Persistence.Data d) {
+    public static void load(WorldState d) {
         reset();
-        if (d.posterDay != null) d.posterDay.forEach((k, v) -> PLAN_DAY.put(UUID.fromString(k), v));
+        d.posters().days().forEach((k, v) -> state().planDay.put(UUID.fromString(k), v));
     }
 }

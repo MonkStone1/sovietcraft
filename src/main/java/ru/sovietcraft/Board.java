@@ -1,5 +1,11 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.city.City;
+
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.core.PlayerAccess;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -84,11 +90,11 @@ public final class Board {
         ServerPlayer top = null, bottom = null;
         int count = 0;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (Party.exempt(p) || Housing.daysInUnion(p) < 1) continue;   // новички и альты не считаются
+            if (PlayerAccess.exempt(p) || HousingDaily.daysInUnion(p) < 1) continue;   // новички и альты не считаются
             count++;
-            int r = Party.get(p.getUUID());
-            if (top == null || r > Party.get(top.getUUID())) top = p;
-            if (bottom == null || r < Party.get(bottom.getUUID())) bottom = p;
+            int r = SovietWorld.active().profile(p.getUUID()).rating().value();
+            if (top == null || r > SovietWorld.active().profile(top.getUUID()).rating().value()) top = p;
+            if (bottom == null || r < SovietWorld.active().profile(bottom.getUUID()).rating().value()) bottom = p;
         }
         ArmorStand topName = find(ow, TOP), bottomName = find(ow, BOTTOM);
         if (count < 2) {
@@ -99,12 +105,12 @@ public final class Board {
             return;
         }
         if (topName != null) topName.setCustomName(Component.literal("Лучший ударник: " + top.getGameProfile().getName()
-            + " — " + Party.get(top.getUUID())).withStyle(ChatFormatting.GOLD));
+            + " — " + SovietWorld.active().profile(top.getUUID()).rating().value()).withStyle(ChatFormatting.GOLD));
         setHead(find(ow, TOP_HEAD), top);
-        boolean shame = Party.get(bottom.getUUID()) < 0 && bottom != top;
+        boolean shame = SovietWorld.active().profile(bottom.getUUID()).rating().value() < 0 && bottom != top;
         if (bottomName != null) {
             bottomName.setCustomName(shame
-                ? Component.literal("Позор городка: " + bottom.getGameProfile().getName() + " — " + Party.get(bottom.getUUID()))
+                ? Component.literal("Позор городка: " + bottom.getGameProfile().getName() + " — " + SovietWorld.active().profile(bottom.getUUID()).rating().value())
                     .withStyle(ChatFormatting.RED)
                 : Component.literal("«Крокодил»: все молодцы, прорабатывать некого").withStyle(ChatFormatting.GRAY));
         }

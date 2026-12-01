@@ -1,5 +1,21 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.MoneyJournal;
+import ru.sovietcraft.ui.Command;
+import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
+import ru.sovietcraft.ui.PanelBuilder;
+
+import ru.sovietcraft.ui.Ui;
+
+import ru.sovietcraft.economy.Currency;
+import ru.sovietcraft.economy.Talons;
+
+import ru.sovietcraft.player.Money;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.player.Wallet;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -53,77 +69,91 @@ public final class Canteen {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
         // присесть + клик: пустая рука — купить талон; предмет — сырьё принимают в цеху
         if (sp.isShiftKeyDown()) {
-            if (sp.getMainHandItem().isEmpty()) Currency.buyTalon(sp);
-            else Party.say(sp, "Сырьё принимают на приёмке в цеху (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
+            if (sp.getMainHandItem().isEmpty()) Talons.buy(sp);
+            else Chat.say(sp, "Сырьё принимают на приёмке в цеху (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
             return InteractionResult.SUCCESS;
         }
-        open(sp);
+        Ui.show(sp, open(sp));
         return InteractionResult.SUCCESS;
     }
 
-    public static void open(ServerPlayer p) {
-        int talons = Party.count(p, ModItems.TALON), rub = Currency.balance(p);
-        Panel pan = new Panel("Столовая");
+    public static Panel open(ServerPlayer p) {
+        int talons = Wallet.count(p, ModItems.TALON), rub = Currency.balance(p);
+        PanelBuilder pan = PanelBuilder.of("Столовая");
         pan.text("Буфетчица: «Не задерживайте очередь, граждане!»",
             "Рублей: " + rub + " · продовольственных талонов: " + talons,
-            "Талоны: присесть + клик с пустой рукой — " + Currency.TALON_PRICE
-                + " р. за штуку (не больше " + Currency.TALON_DAILY_LIMIT + " в сутки).");
-        pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", "canteen_buy", "cutlet",
-            rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
-        pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", "canteen_buy", "compote",
-            talons >= COMPOTE_TALONS, "Сытость 2");
-        pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", "canteen_buy", "sandwich",
-            rub >= SANDWICH_RUB, "Сытость 4");
-        pan.button("Газировка — " + SODA_RUB + " р.", "canteen_buy", "soda", rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
+            "Талоны: присесть + клик с пустой рукой — " + Talons.TALON_PRICE
+                + " р. за штуку (не больше " + Talons.TALON_DAILY_LIMIT + " в сутки).");
+        pan.button("Котлета с пюре — " + CUTLET_RUB + " р. или " + CUTLET_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, Dish.CUTLET.wire), rub >= CUTLET_RUB || talons >= CUTLET_TALONS, "Сытость 6");
+        pan.button("Компот из сухофруктов — " + COMPOTE_TALONS + " тал.", Command.of(Kind.CANTEEN_BUY, Dish.COMPOTE.wire), talons >= COMPOTE_TALONS, "Сытость 2");
+        pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", Command.of(Kind.CANTEEN_BUY, Dish.SANDWICH.wire), rub >= SANDWICH_RUB, "Сытость 4");
+        pan.button("Газировка — " + SODA_RUB + " р.", Command.of(Kind.CANTEEN_BUY, Dish.SODA.wire), rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    public static void buy(ServerPlayer p, String arg) {
+    /** Что можно взять в буфете. Строка wire — только для кнопки меню, разбор идёт по перечислению. */
+    enum Dish {
+        CUTLET("cutlet"), COMPOTE("compote"), SANDWICH("sandwich"), SODA("soda");
+
+        final String wire;
+
+        Dish(String wire) { this.wire = wire; }
+
+        /** Разбор полезной нагрузки кнопки; неизвестная — null, а не «случайное блюдо». */
+        static Dish of(String wire) {
+            for (Dish dish : values()) if (dish.wire.equals(wire)) return dish;
+            return null;
+        }
+    }
+
+    public static Panel buy(ServerPlayer p, String wire) {
+        Dish dish = Dish.of(wire);
+        if (dish == null) return null;
         if (!near(p)) {
-            Party.say(p, "Вы отошли от буфета.", ChatFormatting.RED);
-            return;
+            Chat.say(p, "Вы отошли от буфета.", ChatFormatting.RED);
+            return null;
         }
-        switch (arg) {
-            case "cutlet" -> {
-                if (Party.count(p, ModItems.TALON) >= CUTLET_TALONS) {
-                    Party.take(p, ModItems.TALON, CUTLET_TALONS);
-                    Party.give(p, new ItemStack(ModItems.CUTLET));
-                } else if (Party.take(p, ModItems.RUBLE, CUTLET_RUB)) {
-                    Ledger.add(p, "Столовая: котлета", -CUTLET_RUB);
-                    Party.give(p, new ItemStack(ModItems.CUTLET));
-                } else return;
+        switch (dish) {
+            case CUTLET -> {
+                if (Wallet.count(p, ModItems.TALON) >= CUTLET_TALONS) {
+                    Wallet.take(p, ModItems.TALON, CUTLET_TALONS);
+                    Wallet.give(p, new ItemStack(ModItems.CUTLET));
+                } else if (Wallet.take(p, ModItems.RUBLE, CUTLET_RUB)) {
+                    MoneyJournal.add(p, "Столовая: котлета", Money.of(-CUTLET_RUB));
+                    Wallet.give(p, new ItemStack(ModItems.CUTLET));
+                } else return null;
             }
-            case "compote" -> {
-                if (!Party.take(p, ModItems.TALON, COMPOTE_TALONS)) return;
-                Party.give(p, new ItemStack(ModItems.COMPOTE));
+            case COMPOTE -> {
+                if (!Wallet.take(p, ModItems.TALON, COMPOTE_TALONS)) return null;
+                Wallet.give(p, new ItemStack(ModItems.COMPOTE));
             }
-            case "sandwich" -> {
-                if (!Party.take(p, ModItems.RUBLE, SANDWICH_RUB)) return;
-                Ledger.add(p, "Столовая: бутерброд", -SANDWICH_RUB);
-                Party.give(p, new ItemStack(ModItems.SANDWICH));
+            case SANDWICH -> {
+                if (!Wallet.take(p, ModItems.RUBLE, SANDWICH_RUB)) return null;
+                MoneyJournal.add(p, "Столовая: бутерброд", Money.of(-SANDWICH_RUB));
+                Wallet.give(p, new ItemStack(ModItems.SANDWICH));
             }
-            case "soda" -> {
-                if (!Party.take(p, ModItems.RUBLE, SODA_RUB)) return;
-                Ledger.add(p, "Столовая: газировка", -SODA_RUB);
-                Party.give(p, new ItemStack(ModItems.SODA));
+            case SODA -> {
+                if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) return null;
+                MoneyJournal.add(p, "Столовая: газировка", Money.of(-SODA_RUB));
+                Wallet.give(p, new ItemStack(ModItems.SODA));
             }
-            default -> { return; }
+            default -> { return null; }
         }
-        Party.bar(p, "Получено. Приятного аппетита!");
-        open(p);
+        Chat.bar(p, "Получено. Приятного аппетита!");
+        return open(p);
     }
 
     /** Автомат газировки: 1 рубль — один стакан. */
     public static void soda(ServerPlayer p) {
-        if (!Party.take(p, ModItems.RUBLE, SODA_RUB)) {
-            Party.bar(p, "Автомат не принимает: нужно " + SODA_RUB + " р.");
+        if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) {
+            Chat.bar(p, "Автомат не принимает: нужно " + SODA_RUB + " р.");
             return;
         }
-        Ledger.add(p, "Автомат газировки", -SODA_RUB);
-        Party.give(p, new ItemStack(ModItems.SODA));
+        MoneyJournal.add(p, "Автомат газировки", Money.of(-SODA_RUB));
+        Wallet.give(p, new ItemStack(ModItems.SODA));
         p.level().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(),
             net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.0f);
-        Party.bar(p, "Газировка без сиропа — за 1 рубль.");
+        Chat.bar(p, "Газировка без сиропа — за 1 рубль.");
     }
 }

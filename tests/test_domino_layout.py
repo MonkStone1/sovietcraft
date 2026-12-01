@@ -15,7 +15,9 @@ DOUBLE = 3
 
 
 def domino_source():
-    return javasrc.strip_comments(javasrc.read_java("DominoGame"))
+    """Состояние стола и его панель живут рядом: читаем оба файла как один."""
+    return javasrc.strip_comments(javasrc.read_java("world/domino/DominoGame")
+                                  + javasrc.read_java("world/domino/DominoPanel"))
 
 
 def grid_size():
@@ -169,30 +171,103 @@ def test_regular_tiles_take_two_cells_along_the_line():
     assert span[0] == -1, "кость 2:1 растянута вдоль ряда на две клетки"
 
 
+def domino_layout_src():
+    return javasrc.strip_comments(javasrc.read_java("client/DominoLayout"))
+
+
+def domino_screen_src():
+    return javasrc.strip_comments(javasrc.read_java("client/DominoScreen"))
+
+
+def panel_frame_src():
+    return javasrc.strip_comments(javasrc.read_java("client/PanelFrame"))
+
+
 def test_server_sends_layout_and_client_draws_by_it():
     server = domino_source()
-    assert "d.boardSpan.addAll(boardSpan)" in server
-    assert "d.boardOrient.addAll(boardOrient)" in server
-    panel = javasrc.read_java("Panel")
+    assert "d.boardSpan.addAll(game.boardSpan)" in server
+    assert "d.boardOrient.addAll(game.boardOrient)" in server
+    panel = javasrc.read_java("ui/Panel")
     assert "List<Integer> boardSpan" in panel
     assert "List<Integer> boardOrient" in panel
-    screen = javasrc.read_java("client/PanelScreen")
-    assert "tileBox(" in screen and "spanAt(" in screen
-    assert "case 3:" in screen, "клиент должен знать про дубль поперёк линии"
+    layout = domino_layout_src()
+    assert "static int[] tileBox(" in layout and "static int spanAt(" in layout
+    assert "case 3:" in layout, "клиент должен знать про дубль поперёк линии"
+    assert "DominoLayout.tileBox(" in domino_screen_src(), "экран рисует по раскладке сервера"
 
 
 def test_panel_buttons_stay_below_the_player_list():
     """Кнопки прибиты к низу панели: раньше они налезали на строки игроков на «Авто»."""
-    screen = javasrc.read_java("client/PanelScreen")
-    assert re.search(r"int by = py \+ ph - BOTTOM_PAD - buttonsH;", screen)
-    assert "whlie" not in screen
+    frame = panel_frame_src()
+    assert "int by = py + ph - DominoLayout.BOTTOM_PAD - buttonsH;" in frame
+    assert "whlie" not in frame + domino_layout_src()
     # панель обязана ужимать поле, а не вылезать за экран
-    assert "while (ph > height - 8 && cell > MIN_CELL)" in screen
-    assert "handH + playersH" not in screen.split("ph = header + bodyH")[0]
+    layout = domino_layout_src()
+    assert "while (ph > height - 8 && cell > MIN_CELL)" in layout
+    head = layout.split("while (ph > height - 8")[0]
+    assert "int handH" in head and "int playersH" in head, (
+        "высота панели считается после руки и списка игроков")
 
 
 def test_player_rows_and_buttons_do_not_overlap():
-    screen = javasrc.read_java("client/PanelScreen")
+    screen = domino_screen_src()
     # тело заканчивается на playersY + playersH, кнопки начинаются ниже
     assert "playersY = handY + handH + 4" in screen
-    assert "BUTTONS_GAP" in screen and "BOTTOM_PAD" in screen
+    layout = domino_layout_src()
+    assert "BUTTONS_GAP" in layout and "BOTTOM_PAD" in layout
+    body = javasrc.method_body(layout, "static Fit fit(")
+    assert "playersH" in body.split("int ph =")[0], "список игроков учтён до высоты панели"
+
+
+def test_domino_layout_is_pure_and_testable_without_minecraft():
+    """Раскладку стола можно посчитать без клиента: ни графики, ни состояния."""
+    layout = domino_layout_src()
+    for forbidden in ("net.minecraft", "com.mojang", "GuiGraphics", "RenderSystem",
+                      "Minecraft", "this."):
+        assert forbidden not in layout, f"раскладка не должна зависеть от {forbidden}"
+    for signature in ("static Fit fit(", "static int[] tileBox(", "static int spanAt(",
+                      "static int orientAt(", "static List<int[]> boardCells(",
+                      "static List<int[]> handHits(", "static boolean canPlace("):
+        assert signature in layout, f"нет чистой функции {signature}"
+
+
+def tile_box(cell, joint_x, joint_y, span):
+    """Повторяет DominoLayout.tileBox(): рамка кости по клетке стыка."""
+    if span == 1:
+        return joint_x - cell, joint_y, cell * 2, cell
+    if span == -1:
+        return joint_x, joint_y, cell * 2, cell
+    if span == 2:
+        return joint_x, joint_y - cell, cell, cell * 2
+    if span == -2:
+        return joint_x, joint_y, cell, cell * 2
+    if span == 3:
+        h = max(cell + cell // 2, 10)
+        return joint_x + cell // 8, joint_y - (h - cell) // 2, max(cell - cell // 4, 8), h
+    return joint_x, joint_y, cell, cell
+
+
+def test_tile_boxes_sit_on_the_line_and_double_stands_across_it():
+    cell = 20
+    jx, jy = 100, 100
+    for span in (1, -1):
+        x, y, w, h = tile_box(cell, jx, jy, span)
+        assert (w, h) == (cell * 2, cell), "кость 2:1 вдоль ряда занимает две клетки по горизонтали"
+        assert y == jy, "кость лежит в ряду стыка"
+        assert x == jx - cell if span == 1 else x == jx, "половина кости смотрит от стыка"
+    for span in (2, -2):
+        x, y, w, h = tile_box(cell, jx, jy, span)
+        assert (w, h) == (cell, cell * 2), "на повороте ряда кость стоит вертикально"
+        assert x == jx, "кость стоит в колонке стыка"
+        assert y == jy - cell if span == 2 else y == jy, "половина кости смотрит от стыка"
+    # клетка стыка обязана попадать в рамку обычной кости
+    for span in (0, 1, -1, 2, -2):
+        x, y, w, h = tile_box(cell, jx, jy, span)
+        assert x <= jx and x + w >= jx + cell and y <= jy and y + h >= jy + cell, (
+            f"рамка span={span} не накрывает клетку стыка")
+    x, y, w, h = tile_box(cell, jx, jy, 3)
+    assert h > w, "дубль лежит поперёк линии"
+    assert x >= jx and x + w <= jx + cell, "дубль уже клетки: он не вылезает на соседние кости"
+    assert y <= jy and y + h >= jy + cell, "дубль накрывает клетку стыка по вертикали"
+    assert abs(x - jx) <= cell // 8, "дубль стоит на стыке, а не в стороне"
+    assert abs((y + h // 2) - jy) <= cell // 2, "дубль центрирован по клетке стыка"

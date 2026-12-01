@@ -1,5 +1,21 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.city.CityGeometry;
+import ru.sovietcraft.ui.Ui;
+
+import ru.sovietcraft.city.City;
+
+import ru.sovietcraft.education.Education;
+import ru.sovietcraft.education.Teacher;
+import ru.sovietcraft.world.NpcRegistry;
+import ru.sovietcraft.world.Transport;
+
+import ru.sovietcraft.work.Production;
+
+import ru.sovietcraft.work.Jobs;
+
+import ru.sovietcraft.economy.Currency;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -28,59 +44,23 @@ public final class Npcs {
     public static final String SHOP = "sovietcraft_shop";
     public static final String STATION = "sovietcraft_station";
     public static final String TOWN_STATION = "sovietcraft_station_town";
-    public static final double RANGE = 8.0;
 
-    public static final String EDU_TAG = "sovietcraft_edu_";
+    /** Interaction radius shared by generic tagged villagers. */
+    public static final double RANGE = NpcRegistry.RANGE;
 
-    /** Преподаватель реформы: id, тег, имя на табличке, кабинет, короткое имя, этаж (0-based), профессия. */
-    public record Teacher(String id, String tag, String name, String cabinet, String shortName, int floor,
-                          VillagerProfession profession) { }
+    /** Teacher lookup retained for command and city callers. */
+    public static Teacher teacher(String id) { return NpcRegistry.teacher(id); }
 
-    /** Все 19 преподавателей реформы (7 школьных + 12 университетских). */
-    public static final List<Teacher> TEACHERS = List.of(
-        new Teacher("sch101", EDU_TAG + "sch101", "Учитель 1-А · М. И. Соколова", "101", "М. И. Соколова", 0, VillagerProfession.LIBRARIAN),
-        new Teacher("sch102", EDU_TAG + "sch102", "Учитель 1-Б · А. П. Кузнецова", "102", "А. П. Кузнецова", 0, VillagerProfession.CLERIC),
-        new Teacher("sch103", EDU_TAG + "sch103", "Учитель 2-А · И. С. Морозов", "103", "И. С. Морозов", 0, VillagerProfession.LIBRARIAN),
-        new Teacher("sch104", EDU_TAG + "sch104", "Учитель 2-Б · О. Н. Волкова", "104", "О. Н. Волкова", 0, VillagerProfession.CLERIC),
-        new Teacher("sch201", EDU_TAG + "sch201", "Учитель 3-А · В. П. Крылов", "201", "В. П. Крылов", 1, VillagerProfession.LIBRARIAN),
-        new Teacher("sch202", EDU_TAG + "sch202", "Учитель 3-Б · Н. А. Белова", "202", "Н. А. Белова", 1, VillagerProfession.CLERIC),
-        new Teacher("sch203", EDU_TAG + "sch203", "Директор · П. С. Громов", "203", "П. С. Громов", 1, VillagerProfession.CARTOGRAPHER),
-        new Teacher("uni101", EDU_TAG + "uni101", "Доцент · общие науки (Горный)", "101", "Общие науки", 0, VillagerProfession.LIBRARIAN),
-        new Teacher("uni102", EDU_TAG + "uni102", "Профессор геологии", "102", "Геология", 0, VillagerProfession.CLERIC),
-        new Teacher("uni103", EDU_TAG + "uni103", "Профессор горного дела", "103", "Горное дело", 0, VillagerProfession.CLERIC),
-        new Teacher("uni104", EDU_TAG + "uni104", "Декан горного факультета", "104", "Декан · Горный", 0, VillagerProfession.CARTOGRAPHER),
-        new Teacher("uni201", EDU_TAG + "uni201", "Доцент · общие науки (Агро)", "201", "Общие науки", 1, VillagerProfession.LIBRARIAN),
-        new Teacher("uni202", EDU_TAG + "uni202", "Профессор растениеводства", "202", "Растениеводство", 1, VillagerProfession.CLERIC),
-        new Teacher("uni203", EDU_TAG + "uni203", "Профессор животноводства", "203", "Животноводство и механизация", 1, VillagerProfession.CLERIC),
-        new Teacher("uni204", EDU_TAG + "uni204", "Декан агрономического факультета", "204", "Декан · Агрономический", 1, VillagerProfession.CARTOGRAPHER),
-        new Teacher("uni301", EDU_TAG + "uni301", "Доцент · общие науки (Строй)", "301", "Общие науки", 2, VillagerProfession.LIBRARIAN),
-        new Teacher("uni302", EDU_TAG + "uni302", "Профессор стройматериалов", "302", "Стройматериалы", 2, VillagerProfession.MASON),
-        new Teacher("uni303", EDU_TAG + "uni303", "Профессор конструкций", "303", "Конструкции", 2, VillagerProfession.MASON),
-        new Teacher("uni304", EDU_TAG + "uni304", "Декан строительного факультета", "304", "Декан · Строительный", 2, VillagerProfession.CARTOGRAPHER));
+    /** Checks whether a villager is one of the education teachers. */
+    public static boolean isEducationTag(Entity entity) { return NpcRegistry.isEducationTag(entity); }
 
-    /** Преподаватель по id (null, если нет). */
-    public static Teacher teacher(String id) {
-        for (Teacher t : TEACHERS) if (t.id().equals(id)) return t;
-        return null;
+    /** Player is near the requested tagged villager. */
+    public static boolean nearTeacher(ServerPlayer player, String teacherId) {
+        return NpcRegistry.nearTeacher(player, teacherId);
     }
 
-    /** Есть ли у жителя тег преподавателя реформы. */
-    public static boolean isEducationTag(net.minecraft.world.entity.Entity v) {
-        for (Teacher t : TEACHERS) if (v.getTags().contains(t.tag())) return true;
-        return false;
-    }
-
-    /** Игрок рядом с конкретным преподавателем. */
-    public static boolean nearTeacher(ServerPlayer p, String teacherId) {
-        Teacher t = teacher(teacherId);
-        return t != null && near(p, t.tag());
-    }
-
-    /** Игрок рядом с любым деканом. */
-    public static boolean nearAnyDean(ServerPlayer p) {
-        for (String d : List.of("uni104", "uni204", "uni304")) if (nearTeacher(p, d)) return true;
-        return false;
-    }
+    /** Player is near any dean. */
+    public static boolean nearAnyDean(ServerPlayer player) { return NpcRegistry.nearAnyDean(player); }
 
     private record Spec(String kind, String tag, String name, int dx, int dz) { }
 
@@ -94,11 +74,10 @@ public final class Npcs {
 
     private static boolean spawnChecked = false;
 
-    static void reset() { spawnChecked = false; }
+    public static void reset() { spawnChecked = false; }
 
     public static boolean near(ServerPlayer p, String tag) {
-        return !p.level().getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(RANGE),
-            v -> v.getTags().contains(tag)).isEmpty();
+        return NpcRegistry.near(p, tag);
     }
 
     public static boolean nearStation(ServerPlayer p) {
@@ -109,7 +88,7 @@ public final class Npcs {
     public static boolean nearInstitution(ServerPlayer p, String institution) {
         if (!City.isLegacy()) {
             String prefix = institution.equals("school") ? "sch" : "uni";
-            for (Teacher t : TEACHERS) if (t.id().startsWith(prefix) && near(p, t.tag())) return true;
+            for (Teacher t : NpcRegistry.teachers()) if (t.id().startsWith(prefix) && NpcRegistry.nearTeacher(p, t.id())) return true;
             return false;
         }
         return near(p, institution.equals("school") ? SCHOOL : UNIVERSITY);
@@ -120,7 +99,7 @@ public final class Npcs {
         if (!City.isLegacy()) {
             if (place.equals("hr")) return near(p, HR);
             String prefix = place.equals("school") ? "sch" : "uni";
-            for (Teacher t : TEACHERS) if (t.id().startsWith(prefix) && near(p, t.tag())) return true;
+            for (Teacher t : NpcRegistry.teachers()) if (t.id().startsWith(prefix) && NpcRegistry.nearTeacher(p, t.id())) return true;
             return false;
         }
         return switch (place) {
@@ -138,28 +117,28 @@ public final class Npcs {
         boolean shop = entity.getTags().contains(SHOP);
         boolean station = entity.getTags().contains(STATION) || entity.getTags().contains(TOWN_STATION);
         String teacherId = null;
-        for (Teacher t : TEACHERS) if (entity.getTags().contains(t.tag())) { teacherId = t.id(); break; }
+        for (Teacher t : NpcRegistry.teachers()) if (entity.getTags().contains(t.tag())) { teacherId = t.id(); break; }
         if (!school && !uni && !hr && !shop && !station && teacherId == null) return InteractionResult.PASS;
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
 
-        if (teacherId != null) Education.openTeacher(sp, teacherId);
-        else if (school) Education.open(sp, "school");
-        else if (uni) Education.open(sp, "university");
-        else if (hr) Jobs.openHr(sp);
+        if (teacherId != null) Ui.show(sp, Education.openTeacher(sp, teacherId));
+        else if (school) Ui.show(sp, Education.open(sp, "school"));
+        else if (uni) Ui.show(sp, Education.open(sp, "university"));
+        else if (hr) Ui.show(sp, Jobs.openHr(sp));
         else if (shop) {
             // присесть + клик по приёмщику с предметом — сдать сырьё государству; пустой рукой — про талоны
             if (sp.isShiftKeyDown()) Currency.shopInteraction(sp);
-            else Production.open(sp);
+            else Ui.show(sp, Production.open(sp));
         }
-        else Transport.open(sp);
+        else Ui.show(sp, Transport.open(sp));
         return InteractionResult.SUCCESS;
     }
 
     /** Поставить преподавателей реформы по их кабинетам (дубли сносят вызывающие). */
     public static void spawnEducation(ServerLevel level) {
-        for (Teacher t : TEACHERS) {
-            BlockPos local = CityBuild.teacherSpotLocal(t.id());
+        for (Teacher t : NpcRegistry.teachers()) {
+            BlockPos local = CityGeometry.teacherSpotLocal(t.id());
             if (local == null) continue;
             BlockPos w = City.local(local.getX(), local.getY(), local.getZ());
             create(level, w.getX(), w.getY(), w.getZ(), t.tag(), t.name(), t.profession());

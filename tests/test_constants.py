@@ -21,12 +21,12 @@ def int_array(cls, name):
 
 
 def test_ranks_and_seniority_bonus_make_sense():
-    jobs = ints("Jobs")
+    jobs = ints("work/Jobs")
     assert 1 <= jobs["MAX_RANK"] <= 10, "разрядов должно быть немного"
     assert jobs["DAYS_PER_RANK"] > 0 and jobs["REPRIMAND_LIMIT"] > 0
 
-    days = int_array("Jobs", "SENIORITY_BONUS_DAYS")
-    pay = int_array("Jobs", "SENIORITY_BONUS_PAY")
+    days = int_array("work/Jobs", "SENIORITY_BONUS_DAYS")
+    pay = int_array("work/Jobs", "SENIORITY_BONUS_PAY")
     assert len(days) == len(pay), "выслуга: дни и премии разной длины"
     assert days == sorted(days) and len(set(days)) == len(days), "дни выслуги должны расти"
     assert pay == sorted(pay) and len(set(pay)) == len(pay), "премии за выслугу должны расти"
@@ -35,7 +35,7 @@ def test_ranks_and_seniority_bonus_make_sense():
 
 
 def test_talons_and_deficit_are_consistent():
-    cur, eco = ints("Currency"), ints("Economy")
+    cur, eco = ints("economy/Talons"), ints("economy/Economy")
     assert cur["TALON_PRICE"] > 0 and eco["DAILY_TALONS"] > 0
     assert eco["DAILY_TALONS"] >= cur["TALON_DAILY_LIMIT"], (
         "пайка должно хватать хотя бы на дневной лимит талонов")
@@ -45,7 +45,7 @@ def test_talons_and_deficit_are_consistent():
 
 
 def test_production_norms_are_consistent():
-    prod = ints("Production")
+    prod = ints("work/Production")
     assert 0 < prod["BRK_PERCENT"] < 100
     assert prod["GOST_NORM"] > 0 and prod["BATCH"] > 0
     assert prod["BRK_LIMIT"] <= prod["BATCH"], "выговор раньше, чем набралась партия"
@@ -53,8 +53,8 @@ def test_production_norms_are_consistent():
 
 
 def test_education_fees_and_thresholds():
-    edu = ints("Education")
-    fees = int_array("Education", "POSTGRAD_FEE")
+    edu = ints("education/Education")
+    fees = int_array("education/Education", "POSTGRAD_FEE")
 
     assert 0 < edu["PASS_MARK"] <= edu["QUESTIONS"], "проходной балл выше числа вопросов"
     assert 0 < edu["COURSE_QUESTIONS"] < edu["QUESTIONS"], "курсы не сложнее экзамена"
@@ -108,8 +108,8 @@ def test_deficit_prices_stay_in_documented_range():
     Цены пула дефицита задаются у каждого товара, а DEFICIT_MIN/MAX описывают
     допустимый коридор: именно его называют конспект и подсказки в магазине.
     """
-    eco = ints("Economy")
-    prices = [int(v) for v in re.findall(r"new Deficit\(\s*Items\.\w+\s*,\s*(\d+)", javasrc.read_java("Economy"))]
+    eco = ints("economy/Economy")
+    prices = [int(v) for v in re.findall(r"new Deficit\(\s*Items\.\w+\s*,\s*(\d+)", javasrc.read_java("economy/Economy"))]
     assert prices, "не разобрал пул дефицита"
     for price in prices:
         assert eco["DEFICIT_MIN"] <= price <= eco["DEFICIT_MAX"], (
@@ -119,15 +119,15 @@ def test_deficit_prices_stay_in_documented_range():
 
 # Константы, которые живут только как договорённость и проверяются тестами:
 UNUSED_OK = {
-    ("Economy", "DEFICIT_MIN"),   # коридор цен дефицита — см. test_deficit_prices_stay_in_documented_range
-    ("Economy", "DEFICIT_MAX"),
+    ("economy/Economy", "DEFICIT_MIN"),   # коридор цен дефицита — см. test_deficit_prices_stay_in_documented_range
+    ("economy/Economy", "DEFICIT_MAX"),
 }
 
 
 def test_every_constant_is_used():
     """Константа, на которую никто не ссылается, — забытая настройка."""
     everything = javasrc.all_java_text()
-    for cls in ("Jobs", "Currency", "Economy", "Production", "Education", "Housing",
+    for cls in ("work/Jobs", "economy/Talons", "economy/Economy", "work/Production", "education/Education", "Housing",
                 "Kgb", "Farcovshik"):
         text = javasrc.strip_comments(javasrc.read_java(cls))
         for m in re.finditer(r"^    public static final \w+(?:\[\])? (\w+) =", text, re.M):

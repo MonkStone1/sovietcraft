@@ -1,6 +1,7 @@
 package ru.sovietcraft.client;
 
-import ru.sovietcraft.Net;
+import ru.sovietcraft.net.Net;
+
 
 /** Последние данные HUD, полученные от сервера. */
 final class ClientState {

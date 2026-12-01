@@ -1,5 +1,10 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.core.SovietWorld;
+
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.PlayerAccess;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.PlayerChatMessage;
@@ -19,23 +24,30 @@ public final class Informer {
     private static final List<String> WORDS = List.of(
         "капитал", "америк", "доллар", "рынок", "частный бизнес", "сша", "валют", "джинс", "фарцов");
     private static final long COOLDOWN_MS = 60_000;
-    private static final Map<UUID, Long> LAST = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статической карте. */
+    private static final class State {
+        private final Map<UUID, Long> last = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     public static void onChat(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound params) {
-        if (Party.exempt(sender)) return;
+        if (PlayerAccess.exempt(sender)) return;
         String text = message.signedContent().toLowerCase(Locale.ROOT);
 
         for (String w : WORDS) {
             if (!text.contains(w)) continue;
             long now = System.currentTimeMillis();
-            Long last = LAST.get(sender.getUUID());
+            Long last = state().last.get(sender.getUUID());
             if (last != null && now - last < COOLDOWN_MS) return;
-            LAST.put(sender.getUUID(), now);
+            state().last.put(sender.getUUID(), now);
 
-            Party.say(sender, "Бдительный сосед сообщил, куда следует, о ваших «неправильных» разговорах. Идёт профилактическая беседа.", ChatFormatting.DARK_RED);
+            Chat.say(sender, "Бдительный сосед сообщил, куда следует, о ваших «неправильных» разговорах. Идёт профилактическая беседа.", ChatFormatting.DARK_RED);
             sender.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 20 * 120, 1));
             sender.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20 * 120, 0));
-            Party.add(sender, -20);
+            SovietWorld.active().profile(sender.getUUID()).changeRating(-20);
             return;
         }
     }
