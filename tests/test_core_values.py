@@ -283,7 +283,7 @@ def test_housing_queue_is_profile_owned_and_flats_are_world_owned():
     housing = javasrc.strip_comments(javasrc.read_java("Housing"))
     assert "HOUSING_QUEUE" not in housing and "FLATS" not in housing
     assert "registry().flats()" in housing
-    assert "for (UUID id : queuedIds()) d.housing().queue().add(id.toString())" in housing
+    assert "for (UUID id : HousingQueue.queuedIds()) d.housing().queue().add(id.toString())" in housing
 
 
 def test_kgb_offense_count_is_profile_owned_and_keeps_legacy_save_map():

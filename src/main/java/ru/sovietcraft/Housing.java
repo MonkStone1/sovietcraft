@@ -162,7 +162,7 @@ public final class Housing {
         }
         CityFlats.Apartment apt = SovietWorld.active().cityFlats().apartmentAt(bed);
         if (apt != null) {
-            registerApartment(p, apt, false);
+            HousingQueue.registerApartment(p, apt, false);
             return;
         }
 
@@ -256,7 +256,7 @@ public final class Housing {
             if (resident.name() != null) d.housing().names().put(profile.id().toString(), resident.name());
             if (resident.orderAssigned()) d.housing().assigned().add(profile.id().toString());
         }
-        for (UUID id : queuedIds()) d.housing().queue().add(id.toString());
+        for (UUID id : HousingQueue.queuedIds()) d.housing().queue().add(id.toString());
     }
 
     public static void load(WorldState d) {
