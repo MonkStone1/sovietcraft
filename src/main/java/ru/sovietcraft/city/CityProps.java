@@ -42,11 +42,11 @@ final class CityProps {
         return s(Blocks.OAK_STAIRS).setValue(StairBlock.FACING, facing);
     }
 
-    static static BlockState radio(Direction facing) {
+    static BlockState radio(Direction facing) {
         return ModBlocks.RADIO.defaultBlockState().setValue(RadioBlock.FACING, facing).setValue(RadioBlock.LIT, true);
     }
 
-    static static BlockState facing(Block block, Direction d) {
+    static BlockState facing(Block block, Direction d) {
         return block.defaultBlockState().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, d);
     }
 
