@@ -135,11 +135,11 @@ final class CityDecor {
             oz + CityGeometry.CANTEEN.bz + CityGeometry.CANTEEN.d + 0.5, CityGeometry.CANTEEN.label, 0xCC8B0000, CANTEEN_LABEL_TAG);
     }
 
-    private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag) {
+    static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag) {
         spawnTextDisplay(ow, x, y, z, text, bgColor, tag, 0f);
     }
 
-    private static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag,
+    static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag,
                                          float yaw) {
         try {
             var disp = EntityType.TEXT_DISPLAY.create(ow);

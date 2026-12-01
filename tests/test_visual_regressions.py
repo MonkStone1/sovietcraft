@@ -11,7 +11,7 @@ from test_city_geometry import city, box, overlap
 
 
 def test_dome_uses_footprint_corner_not_center():
-    body = javasrc.method_body(javasrc.read_java("city/CityBuilder"), "private void dome(")
+    body = javasrc.method_body(javasrc.read_java("city/CityYards"), "static void dome(")
     assert re.search(r"ox\s*\+=\s*2\s*;", body)
     assert re.search(r"oz\s*\+=\s*2\s*;", body)
     assert "dx = -2" in body and "dx <= 2" in body
@@ -59,7 +59,7 @@ def test_prop_front_textures_are_not_cropped_or_obscured():
 
 
 def test_letters_fit_roof_and_rows_do_not_overlap():
-    body = javasrc.method_body(javasrc.read_java('city/CityBuilder'), 'public void instBlockLabel(')
+    body = javasrc.method_body(javasrc.read_java('city/CitySigns'), 'static void instBlockLabel(')
     assert 'in == CANTEEN || in == SHOP' in body
     assert 'baseY + 6' in body
     assert '"ШКОЛА"' in body and '"КАДР"' in body

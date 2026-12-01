@@ -229,7 +229,7 @@ public final class City {
         // столовая уже в spawnExtras, но продублируем на случай прямого finish
         builder.instBlockLabel(cityPen, CityGeometry.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
         // На узком цехе объёмное слово не помещается на крыше.
-        spawnTextDisplay(ow, ox + CityGeometry.SHOP.bx + CityGeometry.SHOP.cx() + 0.5, oy + 4,
+        CityDecor.spawnTextDisplay(ow, ox + CityGeometry.SHOP.bx + CityGeometry.SHOP.cx() + 0.5, oy + 4,
             oz + CityGeometry.SHOP.bz + CityGeometry.SHOP.d + 0.5, CityGeometry.SHOP.label, 0xCC8B0000, LABEL_TAG, 0f);
         // кумачовый транспарант на площади
         builder.plazaBanner(cityPen);
@@ -237,7 +237,7 @@ public final class City {
             Component name = a.getCustomName();
             return a.getTags().contains(LABEL_TAG) && name != null && name.getString().contains("ПЛОЩАДЬ");
         })) e.discard();
-        spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, LABEL_TAG, 0f);
+        CityDecor.spawnTextDisplay(ow, ox + 0.5, oy + 11.5, oz - 9.0, "ПЛОЩАДЬ ТРУДА", 0xCCB22222, LABEL_TAG, 0f);
 
         Transport.ensureStation(server);
         Transport.ensureTownReady(server);
@@ -250,7 +250,7 @@ public final class City {
                 builder.entrancePillar(cityPen, ox + entranceX + 1, oz + entranceZ, b * CityGeometry.KH_SECTIONS + s, Blocks.ANDESITE_WALL.defaultBlockState());
                 for (var e : ow.getEntities(EntityType.TEXT_DISPLAY, a -> a.getTags().contains(LABEL_TAG) && a.getX() == ox + entranceX + 1.0 && Math.abs(a.getZ() - (oz + entranceZ)) < 2)) e.discard();
                 String txtPillar = "п. " + (s + 1);
-                spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, LABEL_TAG, 180f);
+                CityDecor.spawnTextDisplay(ow, ox + entranceX + 1.0, oy + 2.5, oz + entranceZ + 0.2, "Хрущ. " + (b + 1) + " " + txtPillar, 0xAA000000, LABEL_TAG, 180f);
             }
         }
 

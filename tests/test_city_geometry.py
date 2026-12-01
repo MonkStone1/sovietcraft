@@ -2,7 +2,8 @@
 Геометрия города и посёлка.
 
 Данные планировки читаются из `CityGeometry.java`, строительные вызовы — из
-`city/CityBuilder.java`, а данные посёлка — из `world/Town.java`: константы районов, координаты зданий, список площадок и даже
+семейства `city/City*` (Builder, Terrain, Greenery, Yards, Houses, Institutions, Signs),
+а данные посёлка — из `world/Town.java`: константы районов, координаты зданий, список площадок и даже
 логика `surface()` / `isNearBuilding()` — последние две транслируются в питон
 (см. `javapred.py`), так что тесты гоняют реальный код раскладки, а не его
 пересказ.
@@ -17,11 +18,15 @@ import javapred
 GAP_OK = 0  # зданиям можно стоять вплотную, но не пересекаться
 
 
+CITY_BUILDERS = ("CityBuilder", "CityGreenery", "CityYards", "CityHouses",
+                 "CityInstitutions", "CitySigns", "CityProps")
+
+
 class City:
-    """Геометрия из CityGeometry.java и вызовы стройки из city/CityBuilder.java."""
+    """Геометрия из CityGeometry.java и вызовы стройки из семейства city/City*."""
 
     def __init__(self):
-        self.text = javasrc.read_java("city/CityBuilder")
+        self.text = "\n".join(javasrc.read_java(f"city/{name}") for name in CITY_BUILDERS)
         self.geometry = javasrc.read_java("city/CityGeometry")
         self.consts = javasrc.int_constants(self.geometry)
         self.palette = javasrc.palette_constants(self.geometry)
@@ -184,7 +189,7 @@ def test_yard_list_matches_builders():
         "ladderFrame": "ladder",
         "swingSet": "swing",
     }
-    body = javasrc.method_body(c.text, "private void yardPlaygrounds(")
+    body = javasrc.method_body(c.text, "static void yardPlaygrounds(")
     built = set()
     for call, args in javasrc.named_calls(body, mapping):
         nums = javasrc.int_args(args)
@@ -200,7 +205,7 @@ def test_yard_list_matches_builders():
 def test_yard_footprints_match_builders():
     """Размеры площадок в тестовом списке должны совпадать с размерами построек."""
     c = city()
-    body = javasrc.method_body(c.text, "private void yardPlaygrounds(")
+    body = javasrc.method_body(c.text, "static void yardPlaygrounds(")
     built = {(call, javasrc.int_args(args)[0], javasrc.int_args(args)[1])
              for call, args in javasrc.named_calls(
                  body, ["sandbox", "dome", "archRainbow", "ladderFrame", "swingSet"])}
@@ -374,7 +379,7 @@ def test_font3x5_covers_all_city_signs():
         assert not missing, f"для вывески {label!r} нет глифов: {sorted(missing)}"
     assert "Map.copyOf(buildFont())" in font
     assert "rows.clone()" in font
-    assert "Font3x5.textWidth(text)" in javasrc.read_java("city/CityBuilder")
+    assert "Font3x5.textWidth(text)" in javasrc.read_java("city/CitySigns")
 
 
 def test_city_flats_are_world_owned_and_keep_apartment_geometry():
