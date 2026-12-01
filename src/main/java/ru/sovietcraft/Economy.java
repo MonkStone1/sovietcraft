@@ -56,6 +56,10 @@ public final class Economy {
     public static Item deficitItem() { return deficit.item(); }
     public static int deficitPrice() { return deficit.price(); }
     public static boolean deficitFood() { return deficit.food(); }
+    public static int deficitBoughtToday(UUID id) {
+        int[] rec = DEFICIT_BOUGHT.get(id);
+        return (rec != null && rec[0] == currentDay) ? rec[1] : 0;
+    }
 
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % 20 != 0) return;

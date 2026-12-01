@@ -178,6 +178,18 @@ def test_entities_are_translated():
         assert key in translations, f"нет перевода {key}"
 
 
+def test_medal_textures_exist():
+    """У каждой медали из Medals.Medal должны быть иконки active и _off."""
+    medals_src = javasrc.strip_comments(javasrc.read_java("Medals"))
+    enum_body = javasrc.method_body(medals_src, "public enum Medal")
+    ids = [m.lower() for m in re.findall(r"^\s*([A-Z0-9_]+)\s*\(", enum_body, re.M)]
+    assert len(ids) >= 30, f"мало медалей: {len(ids)}"
+    folder = TEXTURES / "gui" / "medals"
+    for mid in ids:
+        assert (folder / f"{mid}.png").exists(), f"нет текстуры медали {mid}.png"
+        assert (folder / f"{mid}_off.png").exists(), f"нет текстуры медали {mid}_off.png"
+
+
 # -------------------------------------------------------------------- звуки
 
 def test_sound_events_exist_for_registered_events():

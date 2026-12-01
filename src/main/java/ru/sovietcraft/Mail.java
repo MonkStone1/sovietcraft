@@ -2,7 +2,6 @@ package ru.sovietcraft;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -179,12 +178,5 @@ public final class Mail {
         OPENED.clear();
         if (d.mail == null) return;
         d.mail.forEach((k, v) -> { if (k != null && v != null) BOXES.put(k, new ArrayList<>(v)); });
-    }
-
-    /** Ежедневные письма-квитанции и повестки рассылаются при смене суток. */
-    public static void broadcastDaily(MinecraftServer server, long day, String from, String subject, String body) {
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (!Party.exempt(p)) sendTo(p, from, subject, body);
-        }
     }
 }

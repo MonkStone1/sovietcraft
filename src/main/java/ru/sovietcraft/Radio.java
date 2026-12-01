@@ -31,7 +31,11 @@ public final class Radio {
 
     public static void register(RadioBlockEntity be) { if (!RADIOS.contains(be)) RADIOS.add(be); }
     public static void unregister(RadioBlockEntity be) { RADIOS.remove(be); }
-    static void reset() { RADIOS.clear(); HEARD.clear(); }
+    static void reset() {
+        RADIOS.removeIf(be -> be.isRemoved() || be.getLevel() == null);
+        HEARD.clear();
+    }
+    static void clearAll() { RADIOS.clear(); HEARD.clear(); }
 
     /** Слышит ли игрок включённую радиоточку. */
     public static boolean hears(ServerPlayer p) {
