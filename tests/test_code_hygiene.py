@@ -7,7 +7,6 @@
 """
 
 import re
-import warnings
 
 import javasrc
 
@@ -50,19 +49,6 @@ PUBLIC_FIELD_DECLARATION = re.compile(
     r"(?P<type>[A-Za-z_$][\w.$]*(?:\s*<[^;=]+?>)?(?:\s*\[\])*)"
     r"\s+(?P<declarators>[^;]+);"
 )
-
-LEGACY_PRIVATE_STATIC_COLLECTIONS = {
-    "Bench.java:DAY", "Bench.java:USED",
-    "Border.java:PASS_UNTIL", "Border.java:END_PENDING",
-    "city/City.java:steps", "city/City.java:extraSteps",
-    "Farcovshik.java:NETHER_OK",
-    "net/Hud.java:LAST", "Informer.java:LAST", "Kgb.java:PENDING", "Kgb.java:ANNOUNCED",
-    "Kgb.java:RADIO_WARNED", "Kgb.java:DENOUNCER", "Kgb.java:DONOS_COOLDOWN",
-    "Mail.java:BOXES", "Mail.java:OPENED",
-    "Posters.java:TEAR", "Posters.java:PLAN_DAY",
-    "Posters.java:SELECTED", "Queue.java:MAP", "Radio.java:RADIOS", "Radio.java:HEARD",
-    "Subbotnik.java:PLANTED",
-}
 
 # DTO и реестры, которым разрешено пересекать клиентско-серверную границу.
 DTO_SOURCE_FILES = {"Panel.java", "Journal.java", "WorldState.java"}
@@ -112,20 +98,6 @@ def _split_top_level_commas(text):
     chunks.append(text[start:].strip())
     return chunks
 
-
-def _no_new_legacy_findings(found, baseline, description):
-    new = sorted(found - baseline)
-    assert not new, f"{description}: новые нарушения:\n  " + "\n  ".join(new)
-
-    remaining = sorted(found & baseline)
-    if remaining:
-        examples = ", ".join(remaining[:5])
-        warnings.warn(
-            f"{description}: осталось {len(remaining)} известных нарушений; "
-            f"новые уже блокируются тестом. Примеры: {examples}",
-            RuntimeWarning,
-            stacklevel=2,
-        )
 
 def sources():
     for path in JAVA_FILES:
@@ -259,8 +231,9 @@ def _private_static_mutable_collections():
 
             statement = lines[i]
             while ";" not in statement and i + 1 < len(lines):
-                # A method signature is not a field; do not consume its body.
-                if "(" in statement.split("=", 1)[0]:
+                # A method signature or a nested type is not a field: do not consume its body.
+                head = statement.split("=", 1)[0]
+                if "(" in head or "{" in head or "}" in head:
                     break
                 i += 1
                 statement += " " + lines[i].strip()
@@ -343,13 +316,10 @@ def _cross_layer_imports():
     return findings
 
 
-def test_no_new_private_static_mutable_collections():
-    """Новые глобальные коллекции запрещены; старые остаются видимым легаси."""
-    _no_new_legacy_findings(
-        _private_static_mutable_collections(),
-        LEGACY_PRIVATE_STATIC_COLLECTIONS,
-        "private static mutable collections",
-    )
+def test_no_private_static_mutable_collections():
+    """Глобальных коллекций нет: состояние систем живёт в профилях и реестрах мира."""
+    found = sorted(_private_static_mutable_collections())
+    assert not found, "private static mutable collections:\n  " + "\n  ".join(found)
 
 
 def test_no_public_mutable_fields_outside_dtos():

@@ -408,7 +408,9 @@ def test_city_flats_are_world_owned_and_keep_apartment_geometry():
 
 def test_city_construction_steps_are_named():
     source = javasrc.strip_comments(javasrc.read_java("city/City"))
-    assert "private static List<BuildStep> steps" in source
-    assert "private static List<BuildStep> extraSteps" in source
+    assert "private static final class Caches" in source, "шаги стройки живут в кэше этого мира"
+    assert "private List<BuildStep> steps" in source
+    assert "private List<BuildStep> extraSteps" in source
+    assert "private static List<BuildStep> steps" not in source, "статические списки шагов запрещены"
     assert "new BuildStep(\"выравнивание z=\"" in source
-    assert "steps.get(step).name()" in source
+    assert "caches().steps.get(step).name()" in source

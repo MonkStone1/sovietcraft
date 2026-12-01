@@ -53,7 +53,15 @@ public final class City {
 
     private static int state = NONE;
     private static int ox, oy, oz, step;
-    private static List<BuildStep> steps = null;
+    /** Кэш шагов стройки в этом мире: раньше жил в статических полях. */
+    private static final class Caches {
+        private List<BuildStep> steps = null;
+        private List<BuildStep> extraSteps = null;
+    }
+
+    private static Caches caches() {
+        return SovietWorld.active().registry(Caches.class, Caches::new);
+    }
 
     public static int state() { return state; }
     public static boolean isDone() { return state == DONE; }
@@ -73,7 +81,7 @@ public final class City {
         state = BUILDING;
         extras = 0;
         step = 0;
-        steps = null;
+        caches().steps = null;
         SovietWorld.active().cityFlats().planApartments(ox, oy, oz);
         server.getPlayerList().broadcastSystemMessage(Component.literal(
             "Партия и правительство постановили: строить город! Территория выравнивается, соблюдайте спокойствие.")
@@ -276,36 +284,35 @@ public final class City {
 
     private static final int EXTRAS_VERSION = 6;
     private static int extras = 0;
-    private static List<BuildStep> extraSteps = null;
     private static int extraStep = 0;
 
     /** Оператор: повторить достройку (радио, ящики, картины, столовая). */
     public static boolean requestUpgrade() {
-        if (state != DONE || extraSteps != null) return false;
+        if (state != DONE || caches().extraSteps != null) return false;
         extras = 0;
         return true;
     }
 
     private static void advanceExtras(MinecraftServer server) {
         ServerLevel ow = server.overworld();
-        if (extraSteps == null) {
-            extraSteps = buildExtraSteps(ow);
+        if (caches().extraSteps == null) {
+            caches().extraSteps = buildExtraSteps(ow);
             extraStep = 0;
             forceChunks(ow, true);
             server.getPlayerList().broadcastSystemMessage(Component.literal(
                 "Город благоустраивается: столовая, радиоточки, почтовые ящики, лавочки.").withStyle(ChatFormatting.YELLOW), false);
         }
         long t0 = System.nanoTime();
-        while (extraStep < extraSteps.size() && System.nanoTime() - t0 < 20_000_000L) {
+        while (extraStep < caches().extraSteps.size() && System.nanoTime() - t0 < 20_000_000L) {
             try {
-                extraSteps.get(extraStep).run();
+                caches().extraSteps.get(extraStep).run();
             } catch (RuntimeException e) {
-                LOG.error("SovietCraft: ошибка на шаге достройки {} ({})", extraStep, extraSteps.get(extraStep).name(), e);
+                LOG.error("SovietCraft: ошибка на шаге достройки {} ({})", extraStep, caches().extraSteps.get(extraStep).name(), e);
             }
             extraStep++;
         }
-        if (extraStep >= extraSteps.size()) {
-            extraSteps = null;
+        if (extraStep >= caches().extraSteps.size()) {
+            caches().extraSteps = null;
             forceChunks(ow, false);
             extras = EXTRAS_VERSION;
             Board.init(ow);
@@ -346,28 +353,28 @@ public final class City {
 
     private static void advance(MinecraftServer server) {
         ServerLevel ow = server.overworld();
-        if (steps == null) {
-            steps = buildSteps(ow);
+        if (caches().steps == null) {
+            caches().steps = buildSteps(ow);
             forceChunks(ow, true);
         }
         long t0 = System.nanoTime();
-        while (step < steps.size() && System.nanoTime() - t0 < 20_000_000L) {
+        while (step < caches().steps.size() && System.nanoTime() - t0 < 20_000_000L) {
             try {
-                steps.get(step).run();
+                caches().steps.get(step).run();
             } catch (RuntimeException e) {
-                LOG.error("SovietCraft: ошибка на шаге стройки {} ({})", step, steps.get(step).name(), e);
+                LOG.error("SovietCraft: ошибка на шаге стройки {} ({})", step, caches().steps.get(step).name(), e);
             }
             step++;
         }
         if (new GameClock().every(server, 20)) {
-            int pct = step * 100 / Math.max(1, steps.size());
+            int pct = step * 100 / Math.max(1, caches().steps.size());
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 // на время стройки игроки неуязвимы (чтобы не задохнуться в растущих стенах)
                 p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4, false, false));
                 Chat.bar(p, "Идёт строительство города: " + pct + "%");
             }
         }
-        if (step >= steps.size()) finish(server);
+        if (step >= caches().steps.size()) finish(server);
     }
 
     private static boolean isServiceNpc(Villager v) {
@@ -414,7 +421,7 @@ public final class City {
     private static void finish(MinecraftServer server) {
         ServerLevel ow = server.overworld();
         state = DONE;
-        steps = null;
+        caches().steps = null;
         forceChunks(ow, false);
 
         // убрать прежних служебных жителей и надписи (если город строился на старом мире)
@@ -501,8 +508,8 @@ public final class City {
         ox = d.city().x(); oy = d.city().y(); oz = d.city().z();
         step = d.city().step();
         extras = d.city().extras();
-        extraSteps = null;
-        steps = null;
+        caches().extraSteps = null;
+        caches().steps = null;
         SovietWorld.active().cityFlats().clear();
         if (state == BUILDING || state == DONE) SovietWorld.active().cityFlats().planApartments(ox, oy, oz);
     }

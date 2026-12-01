@@ -17,7 +17,14 @@ import java.util.UUID;
 
 /** Рассылает клиентам данные для HUD (только при изменении). */
 public final class Hud {
-    private static final Map<UUID, Net.HudPayload> LAST = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статической карте. */
+    private static final class State {
+        private final Map<UUID, Net.HudPayload> last = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     private Hud() { }
 
@@ -32,8 +39,8 @@ public final class Hud {
             Net.HudPayload now = new Net.HudPayload(
                 Wallet.count(p, ModItems.RUBLE), Wallet.count(p, ModItems.TALON),
                 profile.rating().value(), job == null ? "Ученик" : job.title());
-            if (!now.equals(LAST.get(p.getUUID()))) {
-                LAST.put(p.getUUID(), now);
+            if (!now.equals(state().last.get(p.getUUID()))) {
+                state().last.put(p.getUUID(), now);
                 ServerPlayNetworking.send(p, now);
             }
         }
@@ -41,11 +48,11 @@ public final class Hud {
 
     /** Забывает последнее отправленное состояние игрока при выходе. */
     public static void forget(UUID id) {
-        LAST.remove(id);
+        state().last.remove(id);
     }
 
     /** Сбрасывает кеш перед загрузкой другого мира. */
     public static void reset() {
-        LAST.clear();
+        state().last.clear();
     }
 }

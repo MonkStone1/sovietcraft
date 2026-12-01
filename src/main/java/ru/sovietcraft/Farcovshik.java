@@ -44,7 +44,14 @@ public final class Farcovshik {
     public static final int PASS_RUBLES = 60;     // то же за рубли (по грабительскому курсу)
     public static final int JEANS_RUBLES = 24;
 
-    private static final Set<UUID> NETHER_OK = new HashSet<>();
+    /** Состояние системы в этом мире: раньше жило в статической карте. */
+    private static final class State {
+        private final Set<UUID> netherOk = new HashSet<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
     private static boolean spawnChecked = false;
 
     public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand,
@@ -81,11 +88,11 @@ public final class Farcovshik {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (PlayerAccess.exempt(p)) continue;
             UUID id = p.getUUID();
-            if (p.level().dimension() != Level.NETHER) { NETHER_OK.remove(id); continue; }
-            if (NETHER_OK.contains(id)) continue;
+            if (p.level().dimension() != Level.NETHER) { state().netherOk.remove(id); continue; }
+            if (state().netherOk.contains(id)) continue;
 
             if (Wallet.take(p, ModItems.NETHER_PASS, 1)) {
-                NETHER_OK.add(id);
+                state().netherOk.add(id);
                 Chat.say(p, "Пропуск предъявлен и погашен. Обратно — свободно.", ChatFormatting.YELLOW);
             } else {
                 BlockPos sp = ow.getSharedSpawnPos();
@@ -129,7 +136,7 @@ public final class Farcovshik {
     }
 
     public static void reset() {
-        NETHER_OK.clear();
+        state().netherOk.clear();
         spawnChecked = false;
     }
 

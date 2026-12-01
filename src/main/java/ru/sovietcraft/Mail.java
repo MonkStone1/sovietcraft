@@ -72,15 +72,22 @@ public final class Mail {
         public void markRead() { read = true; }
     }
 
-    private static final Map<Integer, List<Letter>> BOXES = new HashMap<>();
-    private static final Map<UUID, BlockPos> OPENED = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<Integer, List<Letter>> boxes = new HashMap<>();
+        private final Map<UUID, BlockPos> opened = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     private Mail() { }
 
     // ---------------------------------------------------------------- отправка
 
     public static void send(int apartment, long day, String from, String subject, String body) {
-        List<Letter> list = BOXES.computeIfAbsent(apartment, k -> new ArrayList<>());
+        List<Letter> list = state().boxes.computeIfAbsent(apartment, k -> new ArrayList<>());
         Letter l = new Letter((int) day, from, subject,
             body.length() > 200 ? body.substring(0, 200) : body);
         list.add(l);
@@ -101,7 +108,7 @@ public final class Mail {
         return f.id - Housing.APT_ID_BASE;
     }
 
-    static List<Letter> letters(int apartment) { return BOXES.getOrDefault(apartment, List.of()); }
+    static List<Letter> letters(int apartment) { return state().boxes.getOrDefault(apartment, List.of()); }
 
     static int unread(int apartment) {
         int n = 0;
@@ -118,7 +125,7 @@ public final class Mail {
             Chat.say(p, "Ящики пусты и заколочены.", ChatFormatting.GRAY);
             return null;
         }
-        OPENED.put(p.getUUID(), pos);
+        state().opened.put(p.getUUID(), pos);
         int own = aptOf(p.getUUID());
         int section = base / 10;
         PanelBuilder pan = PanelBuilder.of("Почтовые ящики, подъезд " + (section % 3 + 1) + " (дом " + (section / 3 + 1) + ")");
@@ -138,7 +145,7 @@ public final class Mail {
     }
 
     private static boolean nearBox(ServerPlayer p) {
-        BlockPos pos = OPENED.get(p.getUUID());
+        BlockPos pos = state().opened.get(p.getUUID());
         return pos != null && p.blockPosition().closerThan(pos, BOX_RANGE);
     }
 
@@ -188,7 +195,7 @@ public final class Mail {
     }
 
     public static Panel back(ServerPlayer p) {
-        BlockPos pos = OPENED.get(p.getUUID());
+        BlockPos pos = state().opened.get(p.getUUID());
         return pos == null ? null : openBox(p, pos);
     }
 
@@ -212,16 +219,16 @@ public final class Mail {
 
     // ------------------------------------------------------------ сохранение
 
-    public static void reset() { BOXES.clear(); OPENED.clear(); }
+    public static void reset() { state().boxes.clear(); state().opened.clear(); }
 
     public static void save(WorldState d) {
         d.mail().boxes().clear();
-        BOXES.forEach((k, v) -> d.mail().boxes().put(k, new ArrayList<>(v)));
+        state().boxes.forEach((k, v) -> d.mail().boxes().put(k, new ArrayList<>(v)));
     }
 
     public static void load(WorldState d) {
-        BOXES.clear();
-        OPENED.clear();
-        d.mail().boxes().forEach((k, v) -> { if (k != null && v != null) BOXES.put(k, new ArrayList<>(v)); });
+        state().boxes.clear();
+        state().opened.clear();
+        d.mail().boxes().forEach((k, v) -> { if (k != null && v != null) state().boxes.put(k, new ArrayList<>(v)); });
     }
 }

@@ -33,8 +33,15 @@ import java.util.UUID;
 public final class Bench {
     private static final int SEEDS = 1, PAPER = 2, DOMINO = 4;
 
-    private static final Map<UUID, Long> DAY = new HashMap<>();
-    private static final Map<UUID, Integer> USED = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<UUID, Long> day = new HashMap<>();
+        private final Map<UUID, Integer> used = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
     private Bench() { }
 
     static {
@@ -52,11 +59,11 @@ public final class Bench {
 
     private static boolean claim(ServerPlayer p, int kind) {
         long day = new GameClock().day(p.getServer()).value();
-        Long d = DAY.get(p.getUUID());
-        if (d == null || d != day) { DAY.put(p.getUUID(), day); USED.put(p.getUUID(), 0); }
-        int mask = USED.getOrDefault(p.getUUID(), 0);
+        Long d = state().day.get(p.getUUID());
+        if (d == null || d != day) { state().day.put(p.getUUID(), day); state().used.put(p.getUUID(), 0); }
+        int mask = state().used.getOrDefault(p.getUUID(), 0);
         if ((mask & kind) != 0) return false;
-        USED.put(p.getUUID(), mask | kind);
+        state().used.put(p.getUUID(), mask | kind);
         return true;
     }
 
@@ -188,8 +195,8 @@ public final class Bench {
     // --------------------------------------------------------------- сохранение
 
     public static void reset() {
-        DAY.clear();
-        USED.clear();
+        state().day.clear();
+        state().used.clear();
         tables().clear();
         sessions().clear();
     }
@@ -197,13 +204,13 @@ public final class Bench {
     public static void save(WorldState d) {
         d.bench().days().clear();
         d.bench().counts().clear();
-        DAY.forEach((k, v) -> d.bench().days().put(k.toString(), v));
-        USED.forEach((k, v) -> d.bench().counts().put(k.toString(), v));
+        state().day.forEach((k, v) -> d.bench().days().put(k.toString(), v));
+        state().used.forEach((k, v) -> d.bench().counts().put(k.toString(), v));
     }
 
     public static void load(WorldState d) {
         reset();
-        d.bench().days().forEach((k, v) -> DAY.put(UUID.fromString(k), v));
-        d.bench().counts().forEach((k, v) -> USED.put(UUID.fromString(k), v));
+        d.bench().days().forEach((k, v) -> state().day.put(UUID.fromString(k), v));
+        d.bench().counts().forEach((k, v) -> state().used.put(UUID.fromString(k), v));
     }
 }

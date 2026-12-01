@@ -8,6 +8,7 @@ import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.core.PlayerAccess;
 
 import ru.sovietcraft.core.GameClock;
+import ru.sovietcraft.core.SovietWorld;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.MinecraftServer;
@@ -38,7 +39,14 @@ public final class Queue {
         boolean lunchUsed;
     }
 
-    private static final Map<UUID, Entry> MAP = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<UUID, Entry> map = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     public static InteractionResult onUseEntity(Player player, Level level, InteractionHand hand,
                                                 Entity entity, @Nullable EntityHitResult hit) {
@@ -55,7 +63,7 @@ public final class Queue {
         }
 
         UUID id = sp.getUUID();
-        Entry e = MAP.get(id);
+        Entry e = state().map.get(id);
 
         // вторая рука при уже идущей очереди — тихо отменяем
         if (hand != InteractionHand.MAIN_HAND) return e != null ? InteractionResult.FAIL : InteractionResult.PASS;
@@ -68,12 +76,12 @@ public final class Queue {
             e.end = server.getTickCount() + e.total;
             e.places = 2 + rnd.nextInt(9);
             e.pos = entity.position();
-            MAP.put(id, e);
+            state().map.put(id, e);
             Chat.say(sp, "Вы заняли очередь. Перед вами " + e.places + " чел. «Крайний кто?» Не отходите далеко!", ChatFormatting.YELLOW);
             return InteractionResult.FAIL;
         }
         if (e.ready) {
-            MAP.remove(id);
+            state().map.remove(id);
             Chat.bar(sp, "Ваша очередь! Только быстро, вас много, а я одна.");
             return InteractionResult.PASS; // открывается обычная торговля
         }
@@ -85,7 +93,7 @@ public final class Queue {
         if (!new GameClock().every(server, 20)) return;
         long now = server.getTickCount();
 
-        Iterator<Map.Entry<UUID, Entry>> it = MAP.entrySet().iterator();
+        Iterator<Map.Entry<UUID, Entry>> it = state().map.entrySet().iterator();
         while (it.hasNext()) {
             var me = it.next();
             Entry e = me.getValue();
@@ -126,6 +134,6 @@ public final class Queue {
         }
     }
 
-    public static void reset() { MAP.clear(); }
+    public static void reset() { state().map.clear(); }
 
 }

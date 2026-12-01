@@ -42,11 +42,18 @@ public final class Kgb {
     public static final int EMERALD_TOLERANCE = 3;   // «для личных нужд»
     public static final int WARNING_TICKS = 100;
 
-    private static final Map<UUID, Long> PENDING = new HashMap<>();
-    private static final Set<UUID> ANNOUNCED = new HashSet<>();
-    private static final Set<UUID> RADIO_WARNED = new HashSet<>();
-    private static final Map<UUID, UUID> DENOUNCER = new HashMap<>();
-    private static final Map<UUID, Long> DONOS_COOLDOWN = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<UUID, Long> pending = new HashMap<>();
+        private final Set<UUID> announced = new HashSet<>();
+        private final Set<UUID> radioWarned = new HashSet<>();
+        private final Map<UUID, UUID> denouncer = new HashMap<>();
+        private final Map<UUID, Long> donosCooldown = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     public static boolean isForeignItem(ItemStack s) {
         return s.is(Items.EMERALD_BLOCK) || s.is(Items.ENCHANTED_GOLDEN_APPLE)
@@ -54,7 +61,7 @@ public final class Kgb {
     }
 
     public static void schedule(MinecraftServer server, ServerPlayer p, int delay) {
-        PENDING.putIfAbsent(p.getUUID(), server.getTickCount() + (long) delay);
+        state().pending.putIfAbsent(p.getUUID(), server.getTickCount() + (long) delay);
     }
 
     /** Кто-то видел сделку с фарцовщиком. */
@@ -70,26 +77,27 @@ public final class Kgb {
         for (ServerPlayer p : new ArrayList<>(server.getPlayerList().getPlayers())) {
             UUID id = p.getUUID();
             if (PlayerAccess.exempt(p) || p.level().dimension() != Level.OVERWORLD) {
-                PENDING.remove(id); ANNOUNCED.remove(id); DENOUNCER.remove(id); RADIO_WARNED.remove(id);
+                state().pending.remove(id); state().announced.remove(id);
+                state().denouncer.remove(id); state().radioWarned.remove(id);
                 continue;
             }
-            Long due = PENDING.get(id);
+            Long due = state().pending.get(id);
             if (due == null) {
                 int odds = Housing.isCommunal(p) ? 1500 : 3000; // в коммуналке стучат чаще
                 if (ow.random.nextInt(odds) == 0) schedule(server, p, WARNING_TICKS);
                 continue;
             }
-            if (due - now <= 600 && due - now > WARNING_TICKS && RADIO_WARNED.add(id)) {
+            if (due - now <= 600 && due - now > WARNING_TICKS && state().radioWarned.add(id)) {
                 Radio.sayTo(p, "kgb-" + now, "В районе замечен наряд. Соблюдайте спокойствие.");   // только у включённого радио
             }
-            if (due - now <= WARNING_TICKS && ANNOUNCED.add(id)) {
+            if (due - now <= WARNING_TICKS && state().announced.add(id)) {
                 Chat.say(p, "Откройте, КГБ! Всем оставаться на местах. Проверка документов и вещей.", ChatFormatting.DARK_RED);
                 p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WARNING_TICKS + 20, 4));
             }
             if (now >= due) {
-                PENDING.remove(id);
-                ANNOUNCED.remove(id);
-                RADIO_WARNED.remove(id);
+                state().pending.remove(id);
+                state().announced.remove(id);
+                state().radioWarned.remove(id);
                 search(server, p);
             }
         }
@@ -97,7 +105,7 @@ public final class Kgb {
 
     private static void search(MinecraftServer server, ServerPlayer p) {
         UUID id = p.getUUID();
-        UUID snitchId = DENOUNCER.remove(id);
+        UUID snitchId = state().denouncer.remove(id);
         ServerPlayer snitch = snitchId == null ? null : server.getPlayerList().getPlayer(snitchId);
 
         Inventory inv = p.getInventory();
@@ -192,11 +200,11 @@ public final class Kgb {
     }
 
     public static void load(WorldState d) {
-        PENDING.clear();
-        ANNOUNCED.clear();
-        DENOUNCER.clear();
-        DONOS_COOLDOWN.clear();
-        RADIO_WARNED.clear();
+        state().pending.clear();
+        state().announced.clear();
+        state().denouncer.clear();
+        state().donosCooldown.clear();
+        state().radioWarned.clear();
         for (var profile : SovietWorld.active().profiles()) profile.kgb().reset();
         d.kgb().offenses().forEach((id, count) ->
             SovietWorld.active().profile(UUID.fromString(id)).kgb().restoreOffenses(count));
@@ -220,15 +228,15 @@ public final class Kgb {
             return InteractionResult.SUCCESS;
         }
         if (PlayerAccess.exempt(target)) { Chat.say(me, "Этот гражданин вне подозрений.", ChatFormatting.RED); return InteractionResult.SUCCESS; }
-        Long cd = DONOS_COOLDOWN.get(me.getUUID());
+        Long cd = state().donosCooldown.get(me.getUUID());
         if (cd != null && now < cd) {
             Chat.say(me, "Вы недавно уже писали. Не будьте столь навязчивы.", ChatFormatting.RED);
             return InteractionResult.SUCCESS;
         }
 
         paper.shrink(1);
-        DONOS_COOLDOWN.put(me.getUUID(), now + 6000);
-        DENOUNCER.put(target.getUUID(), me.getUUID());
+        state().donosCooldown.put(me.getUUID(), now + 6000);
+        state().denouncer.put(target.getUUID(), me.getUUID());
         schedule(server, target, 200);
         Chat.say(me, "Донос написан и отправлен. Подтвердится — поощрим. Не подтвердится — ответите за клевету.", ChatFormatting.YELLOW);
         return InteractionResult.SUCCESS;

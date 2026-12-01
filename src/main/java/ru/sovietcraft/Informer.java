@@ -24,7 +24,14 @@ public final class Informer {
     private static final List<String> WORDS = List.of(
         "капитал", "америк", "доллар", "рынок", "частный бизнес", "сша", "валют", "джинс", "фарцов");
     private static final long COOLDOWN_MS = 60_000;
-    private static final Map<UUID, Long> LAST = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статической карте. */
+    private static final class State {
+        private final Map<UUID, Long> last = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     public static void onChat(PlayerChatMessage message, ServerPlayer sender, ChatType.Bound params) {
         if (PlayerAccess.exempt(sender)) return;
@@ -33,9 +40,9 @@ public final class Informer {
         for (String w : WORDS) {
             if (!text.contains(w)) continue;
             long now = System.currentTimeMillis();
-            Long last = LAST.get(sender.getUUID());
+            Long last = state().last.get(sender.getUUID());
             if (last != null && now - last < COOLDOWN_MS) return;
-            LAST.put(sender.getUUID(), now);
+            state().last.put(sender.getUUID(), now);
 
             Chat.say(sender, "Бдительный сосед сообщил, куда следует, о ваших «неправильных» разговорах. Идёт профилактическая беседа.", ChatFormatting.DARK_RED);
             sender.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 20 * 120, 1));

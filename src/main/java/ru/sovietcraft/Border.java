@@ -33,8 +33,15 @@ public final class Border {
     public static final int PASS_TICKS = 20 * 60 * 20;   // виза на 20 минут — хватает, чтобы вернуться
     private static final int END_WARNING = 100;
 
-    private static final Map<UUID, Long> PASS_UNTIL = new HashMap<>();
-    private static final Map<UUID, Long> END_PENDING = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статических картах. */
+    private static final class State {
+        private final Map<UUID, Long> passUntil = new HashMap<>();
+        private final Map<UUID, Long> endPending = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     public static void tick(MinecraftServer server) {
         if (!new GameClock().every(server, 40)) return;
@@ -51,7 +58,7 @@ public final class Border {
                 tickEnd(server, p, ow, spawn, now);
                 continue;
             }
-            END_PENDING.remove(id);
+            state().endPending.remove(id);
             if (p.level() != ow) continue;
 
             double dx = p.getX() - spawn.getX();
@@ -63,11 +70,11 @@ public final class Border {
                 Chat.bar(p, "Госграница в " + (int) (RADIUS - d) + " блоках. Выезд — только по визе.");
                 continue;
             }
-            Long until = PASS_UNTIL.get(id);
+            Long until = state().passUntil.get(id);
             if (until != null && now < until) continue;
 
             if (Wallet.take(p, ModItems.VISA, 1)) {
-                PASS_UNTIL.put(id, now + PASS_TICKS);
+                state().passUntil.put(id, now + PASS_TICKS);
                 Medals.inc(p, "crossings");
                 Chat.say(p, "Виза проверена. У вас 20 минут на загранпоездку. Не вздумайте остаться!", ChatFormatting.GREEN);
             } else {
@@ -80,24 +87,24 @@ public final class Border {
     /** Край оформлен как загранпоездка: без действующей визы — задержание и депортация. */
     private static void tickEnd(MinecraftServer server, ServerPlayer p, ServerLevel ow, BlockPos spawn, long now) {
         UUID id = p.getUUID();
-        Long until = PASS_UNTIL.get(id);
-        if (until != null && now < until) { END_PENDING.remove(id); return; }
+        Long until = state().passUntil.get(id);
+        if (until != null && now < until) { state().endPending.remove(id); return; }
 
-        Long due = END_PENDING.get(id);
+        Long due = state().endPending.get(id);
         if (due == null) {
             if (Wallet.take(p, ModItems.VISA, 1)) {
-                PASS_UNTIL.put(id, now + PASS_TICKS);
+                state().passUntil.put(id, now + PASS_TICKS);
                 Medals.inc(p, "crossings");
                 Chat.say(p, "Загранпоездка в Край: виза проверена, таможня пройдена. У вас 20 минут.", ChatFormatting.GREEN);
                 return;
             }
-            END_PENDING.put(id, now + END_WARNING);
+            state().endPending.put(id, now + END_WARNING);
             Chat.say(p, "Пограничник: предъявите визу на загранпоездку в Край, иначе будете задержаны!", ChatFormatting.DARK_RED);
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, END_WARNING + 20, 3));
             return;
         }
         if (now >= due) {
-            END_PENDING.remove(id);
+            state().endPending.remove(id);
             int paid = Math.min(20, Currency.balance(p));
             Wallet.take(p, ModItems.RUBLE, paid);
             if (paid > 0) MoneyJournal.add(p, "Штраф таможни", Money.of(-paid));
@@ -107,6 +114,6 @@ public final class Border {
         }
     }
 
-    public static void reset() { PASS_UNTIL.clear(); END_PENDING.clear(); }
+    public static void reset() { state().passUntil.clear(); state().endPending.clear(); }
 
 }

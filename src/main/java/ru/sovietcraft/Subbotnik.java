@@ -37,7 +37,14 @@ public final class Subbotnik {
     public static final int NO_SHOW_FINE = 5;
 
     private static boolean active = false;
-    private static final Map<UUID, Set<Long>> PLANTED = new HashMap<>();
+    /** Состояние системы в этом мире: раньше жило в статической карте. */
+    private static final class State {
+        private final Map<UUID, Set<Long>> planted = new HashMap<>();
+    }
+
+    private static State state() {
+        return SovietWorld.active().registry(State.class, State::new);
+    }
 
     public static boolean isSubbotnikDay(long day) { return day % PERIOD == PERIOD - 1; }
 
@@ -45,7 +52,7 @@ public final class Subbotnik {
         if (active) {
             settle(server);
             active = false;
-            PLANTED.clear();
+            state().planted.clear();
         }
         if (isSubbotnikDay(day)) {
             active = true;
@@ -68,7 +75,7 @@ public final class Subbotnik {
     private static void settle(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (PlayerAccess.exempt(p)) continue;
-            int n = PLANTED.getOrDefault(p.getUUID(), Collections.<Long>emptySet()).size();
+            int n = state().planted.getOrDefault(p.getUUID(), Collections.<Long>emptySet()).size();
             if (n >= NEED) {
                 SovietWorld.active().profile(p.getUUID()).changeRating(10);
                 Medals.inc(p, "subbotniks");
@@ -93,7 +100,7 @@ public final class Subbotnik {
         if (!level.getBlockState(pos).is(BlockTags.DIRT) || !level.getBlockState(pos.above()).isAir())
             return InteractionResult.PASS;
 
-        Set<Long> set = PLANTED.computeIfAbsent(sp.getUUID(), k -> new HashSet<>());
+        Set<Long> set = state().planted.computeIfAbsent(sp.getUUID(), k -> new HashSet<>());
         if (set.add(pos.asLong())) {
             Chat.bar(sp, "Субботник: посажено " + set.size() + " / " + NEED);
         }
@@ -102,7 +109,7 @@ public final class Subbotnik {
 
     public static String status(UUID id, long day) {
         if (active) {
-            int n = PLANTED.getOrDefault(id, Collections.<Long>emptySet()).size();
+            int n = state().planted.getOrDefault(id, Collections.<Long>emptySet()).size();
             return "СЕГОДНЯ субботник: посажено " + n + " / " + NEED;
         }
         long left = ((PERIOD - 1 - day % PERIOD) + PERIOD) % PERIOD;
@@ -111,13 +118,13 @@ public final class Subbotnik {
 
     public static void save(WorldState d) {
         d.subbotnik().active(active);
-        PLANTED.forEach((k, v) -> d.subbotnik().planted().put(k.toString(), new ArrayList<>(v)));
+        state().planted.forEach((k, v) -> d.subbotnik().planted().put(k.toString(), new ArrayList<>(v)));
     }
 
     public static void load(WorldState d) {
         active = d.subbotnik().active();
-        PLANTED.clear();
-        d.subbotnik().planted().forEach((k, v) -> PLANTED.put(UUID.fromString(k), new HashSet<>(v)));
+        state().planted.clear();
+        d.subbotnik().planted().forEach((k, v) -> state().planted.put(UUID.fromString(k), new HashSet<>(v)));
     }
 
 }
