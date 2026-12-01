@@ -84,7 +84,7 @@ def test_no_unused_private_members():
              for path in JAVA_FILES}
     everything = "\n".join(texts.values())
     patterns = [
-        (r"^\s*private\s+static\s+(?:final\s+)?[\w<>\[\], .?]+\s+(\w+)\s*\(", "метод"),
+        (r"^\s*private\s+(?:static\s+)?(?:final\s+)?[\w<>\[\], .?]+\s+(\w+)\s*\(", "метод"),
         (r"^\s*private\s+static\s+final\s+[\w<>\[\], .?]+\s+(\w+)\s*=", "константа"),
         (r"^\s*private\s+final\s+[\w<>\[\], .?]+\s+(\w+)\s*[=;]", "поле"),
     ]

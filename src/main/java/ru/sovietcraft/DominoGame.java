@@ -100,7 +100,6 @@ public final class DominoGame {
     }
 
     public BlockPos getPos() { return pos; }
-    public Phase getPhase() { return phase; }
 
     public boolean isNear(ServerPlayer p) {
         return p.blockPosition().distSqr(pos) <= RANGE * RANGE;
@@ -572,11 +571,21 @@ public final class DominoGame {
             return false;
         }
         players.remove(idx);
-        if (players.isEmpty()) return true;
+        boolean anyHuman = false;
+        for (Player pl : players) if (!pl.bot) { anyHuman = true; break; }
+        if (!anyHuman) {
+            players.clear();
+            return true;
+        }
         if (idEquals(initiator, viewer.getUUID())) {
             for (Player pl : players) if (!pl.bot) { initiator = pl.id; break; }
         }
-        if (turn >= players.size()) turn = turn % Math.max(1, players.size());
+        if (idx < turn) turn--;
+        if (turn >= players.size()) turn = 0;
+        if (idx < previousWinner) previousWinner--;
+        if (previousWinner >= players.size()) previousWinner = 0;
+        if (gameLoser == idx) gameLoser = -1;
+        else if (idx < gameLoser) gameLoser--;
         sendAll();
         return false;
     }

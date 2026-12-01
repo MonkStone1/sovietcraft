@@ -82,16 +82,6 @@ public final class Npcs {
         return false;
     }
 
-    /** Декан факультета игрока (null, если факультет не выбран). */
-    public static String deanFor(String faculty) {
-        return switch (faculty == null ? "" : faculty) {
-            case "MINING" -> "uni104";
-            case "AGRO" -> "uni204";
-            case "BUILD" -> "uni304";
-            default -> null;
-        };
-    }
-
     private record Spec(String kind, String tag, String name, int dx, int dz) { }
 
     private static final List<Spec> SPECS = List.of(

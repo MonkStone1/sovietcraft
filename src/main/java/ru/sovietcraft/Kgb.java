@@ -170,6 +170,7 @@ public final class Kgb {
     }
 
     static void save(Persistence.Data d) {
+        d.offenses.clear();
         OFFENSES.forEach((k, v) -> d.offenses.put(k.toString(), v));
     }
 
@@ -178,6 +179,7 @@ public final class Kgb {
         ANNOUNCED.clear();
         DENOUNCER.clear();
         DONOS_COOLDOWN.clear();
+        RADIO_WARNED.clear();
         OFFENSES.clear();
         d.offenses.forEach((k, v) -> OFFENSES.put(UUID.fromString(k), v));
     }

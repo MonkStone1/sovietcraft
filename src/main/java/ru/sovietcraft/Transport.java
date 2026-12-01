@@ -496,7 +496,7 @@ public final class Transport {
         }
         for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 3; dz++) ow.setBlock(m.set(x + dx, y + 11, z + dz), Blocks.IRON_BLOCK.defaultBlockState(), 2);
         // лестница
-        for (int dy = 0; dy <= 9; dy++) ow.setBlock(m.set(x + 3, y, z + 1), Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.WEST), 2);
+        for (int dy = 0; dy <= 8; dy++) ow.setBlock(m.set(x + 3, y + dy, z + 1), Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.EAST), 2);
     }
 
     private static void smallTree(ServerLevel ow, int x, int y, int z) {

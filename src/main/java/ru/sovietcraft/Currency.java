@@ -51,12 +51,16 @@ public final class Currency {
     public static void shopInteraction(ServerPlayer p) {
         ItemStack s = p.getMainHandItem();
         if (s.isEmpty()) {
-            Party.say(p, "Талоны — у буфетчицы в столовой. Здесь принимают только сырьё.", ChatFormatting.YELLOW);
+            Party.say(p, "Присесть + ПКМ с сырьём или изделием для плана — сдать. Обычный ПКМ — меню цеха и промтоварный магазин (дефицит). Талоны на еду — у буфетчицы в столовой.", ChatFormatting.YELLOW);
             return;
         }
         if (s.is(ModItems.TALON_GOODS)) { Economy.buyGoodsItem(p); return; }
         if (s.is(ModItems.TALON_TRANSPORT)) {
             Party.say(p, "Транспортные талоны принимает касса вокзала у южной окраины.", ChatFormatting.YELLOW);
+            return;
+        }
+        if (FivePlan.targetGood() != null && Production.Good.of(s.getItem()) == FivePlan.targetGood()) {
+            Production.accept(p, s);
             return;
         }
 

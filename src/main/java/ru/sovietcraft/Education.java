@@ -100,7 +100,7 @@ public final class Education {
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static final Map<UUID, Map<String, Long>> LESSON_RETRY = new HashMap<>();
 
-    static void reset() { SESSIONS.clear(); LESSON_RETRY.clear(); }
+    static void reset() { SESSIONS.clear(); LESSON_RETRY.clear(); TRUANCY.clear(); }
 
     // --------------------------------------------------------------- состояние
 
@@ -549,7 +549,10 @@ public final class Education {
         }
         UUID id = p.getUUID();
         Session s = SESSIONS.get(id);
-        if (s != null && s.kind == KIND_COURSE) { sendQuestion(p, s); return; }
+        if (s != null && s.kind == KIND_COURSE) {
+            if (System.currentTimeMillis() <= s.expires) { sendQuestion(p, s); return; }
+            SESSIONS.remove(id);
+        }
         long today = p.getServer().overworld().getDayTime() / 24000L;
         if (c.counters.getOrDefault("course_day", -1) == (int) today) {
             Party.say(p, "Курсы проходят раз в сутки. Приходите завтра.", ChatFormatting.RED);
@@ -1166,9 +1169,17 @@ public final class Education {
         Panel pan = new Panel("УНИВЕРСИТЕТ · КАБ. " + t.cabinet() + " · ДЕКАН " + t.shortName().toUpperCase(java.util.Locale.ROOT));
         if (c.stage < 3) {
             pan.text("Без аттестата зрелости вас не примут. Сначала закончите школу.");
+        } else if (c.postgradStudy > 0) {
+            Postgrad pg = Postgrad.ofLevel(c.postgradStudy);
+            if (pg != null) {
+                pan.text("Вы учитесь: " + pg.title + ". Экзамен у декана: " + QUESTIONS + " вопросов, нужно верных: "
+                         + PASS_MARK + ". Попытка стоит " + feeForPost(c) + " р.", "");
+                examButton(pan, p, c, null, pg, KIND_POST);
+            }
         } else if (c.degrees.contains(f.name())) {
             pan.text("Вы окончили этот факультет: диплом уже стоит у вас дома на полке.",
                      "Два высших подряд — и тогда аспирантура (приём у любого декана).");
+            if (c.faculty == null) postgradButtons(pan, p, c);
         } else if (c.faculty == null) {
             int rating = Party.get(p.getUUID());
             if (rating < REQUIRED_RATING) {
@@ -1187,6 +1198,7 @@ public final class Education {
                 pan.button(extra ? "Поступить на «" + f.title + "» · " + ENROLL_FEE + " р." : "Поступить на «" + f.title + "»",
                            "faculty", f.name(), canPay, canPay ? null : "Не хватает денег: поступление — " + ENROLL_FEE + " р.");
             }
+            if (!c.degrees.isEmpty()) postgradButtons(pan, p, c);
         } else if (c.faculty.equals(f.name())) {
             int done = countPassed(c, Exams.facultyLessons(f));
             boolean ready = facultyPassed(c, f);

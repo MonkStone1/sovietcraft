@@ -31,10 +31,11 @@ public class PanelScreen extends Screen {
     private static final int MIN_CELL = 6, MAX_CELL = BASE_CELL;
 
     private void paper(GuiGraphics g, int x, int y, int w, int h) {
-        int u = Math.floorMod(x * 7, PAPER_W - w);
-        int v = Math.floorMod(y * 13, PAPER_H - h);
+        int uw = Math.min(w, PAPER_W), vh = Math.min(h, PAPER_H);
+        int u = Math.floorMod(x * 7, Math.max(1, PAPER_W - uw));
+        int v = Math.floorMod(y * 13, Math.max(1, PAPER_H - vh));
         RenderSystem.enableBlend();
-        g.blit(PAPER, x, y, w, h, u, v, w, h, PAPER_W, PAPER_H);
+        g.blit(PAPER, x, y, w, h, u, v, uw, vh, PAPER_W, PAPER_H);
     }
 
     private Panel panel;
@@ -534,15 +535,6 @@ public class PanelScreen extends Screen {
             g.fill(x + t, y, x + t + 1, y + h, color);
             g.fill(x + w - 1 - t, y, x + w - t, y + h, color);
         }
-    }
-
-    private void zone(GuiGraphics g, int x, int y, int w, int h, boolean ok) {
-        int color = ok ? 0x8844FF66 : 0x88FF4444;
-        g.fill(x, y, x + w, y + h, color);
-        g.fill(x, y, x + w, y + 1, ok ? 0xFF44FF66 : 0xFFFF4444);
-        g.fill(x, y + h - 1, x + w, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
-        g.fill(x, y, x, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
-        g.fill(x + w - 1, y, x + w, y + h, ok ? 0xFF44FF66 : 0xFFFF4444);
     }
 
     /** Кость в руке (и под курсором) — всегда «стоя»: половины сверху и снизу. */

@@ -60,6 +60,11 @@ public final class Actions {
             case "brigade_create" -> Brigade.create(p, "");
             case "brigade_join" -> Brigade.join(p, arg);
             case "brigade_leave" -> Brigade.leave(p);
+            case "prod_submit" -> Production.submitPlanGoods(p);
+            case "goods_buy" -> {
+                if (Npcs.near(p, Npcs.SHOP)) { Economy.buyGoodsItem(p); Production.open(p); }
+                else Party.say(p, "Промтоварный магазин — в цеху.", ChatFormatting.RED);
+            }
             case "idea" -> Production.propose(p, arg);
             case "transport" -> Transport.ride(p, arg);
             case "canteen_buy" -> Canteen.buy(p, arg);

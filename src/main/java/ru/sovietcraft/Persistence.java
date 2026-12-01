@@ -110,6 +110,18 @@ public final class Persistence {
         boolean legacy = d != null && d.version < 6;   // мир создан до появления города
         if (d == null) d = new Data();
         if (legacy) d.cityState = City.SKIPPED;
+        if (d.rating == null) d.rating = new HashMap<>();
+        if (d.flats == null) d.flats = new ArrayList<>();
+        if (d.firstDay == null) d.firstDay = new HashMap<>();
+        if (d.names == null) d.names = new HashMap<>();
+        if (d.issued == null) d.issued = new HashMap<>();
+        if (d.planProgress == null) d.planProgress = new HashMap<>();
+        if (d.planted == null) d.planted = new HashMap<>();
+        if (d.offenses == null) d.offenses = new HashMap<>();
+        if (d.bought == null) d.bought = new HashMap<>();
+        if (d.careers == null) d.careers = new HashMap<>();
+        if (d.assigned == null) d.assigned = new ArrayList<>();
+        if (d.ledger == null) d.ledger = new HashMap<>();
         if (d.housingQueue == null) d.housingQueue = new ArrayList<>();   // миграция v6 → v7
         if (d.mail == null) d.mail = new HashMap<>();
         if (d.benchDay == null) d.benchDay = new HashMap<>();
@@ -142,7 +154,6 @@ public final class Persistence {
             Border.reset();
             Farcovshik.reset();
             Transport.reset();
-            Production.reset();
         } catch (RuntimeException e) {
             LOG.error("SovietCraft: ошибка при разборе состояния", e);
         }
@@ -190,6 +201,7 @@ public final class Persistence {
 
     public static void onStopping(MinecraftServer server) {
         save(server);
+        Radio.clearAll();
         loaded = false;
     }
 

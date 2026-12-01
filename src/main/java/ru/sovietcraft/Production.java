@@ -72,6 +72,38 @@ public final class Production {
 
         int count = stack.getCount();
         stack.setCount(0);
+        acceptCount(p, target, count);
+        return true;
+    }
+
+    /** Сдать все подходящие изделия из инвентаря в счёт пятилетки через окно цеха. */
+    public static void submitPlanGoods(ServerPlayer p) {
+        if (!Npcs.near(p, Npcs.SHOP)) {
+            Party.say(p, "Изделия принимают в цеху.", ChatFormatting.RED);
+            return;
+        }
+        Good target = FivePlan.targetGood();
+        if (FivePlan.targetAmount() <= 0 || target == null) {
+            Party.say(p, "Сейчас пятилетка не на изделия.", ChatFormatting.YELLOW);
+            open(p);
+            return;
+        }
+        int total = Party.count(p, target.item);
+        if (total <= 0) {
+            Party.say(p, "У вас нет " + target.genitive + ".", ChatFormatting.RED);
+            open(p);
+            return;
+        }
+        Party.take(p, target.item, total);
+        acceptCount(p, target, total);
+        open(p);
+    }
+
+    private static void acceptCount(ServerPlayer p, Good target, int count) {
+        long day = p.getServer().overworld().getDayTime() / 24000L;
+        int[] st = STATS.computeIfAbsent(p.getUUID(), k -> new int[]{(int) day, 0, 0, 0});
+        if (st[0] != day) { st[0] = (int) day; st[1] = 0; st[2] = 0; }
+
         int chance = st[1] >= GOST_NORM ? BRK_PERCENT * 2 : BRK_PERCENT;
         RandomSource rnd = p.getRandom();
         int accepted = 0, brak = 0;
@@ -102,7 +134,6 @@ public final class Production {
             Jobs.addReprimand(p, "брак в цехе (" + BRK_LIMIT + " шт.)");
             Party.say(p, "Брак в партии! Выговор, рейтинг −5. Соблюдайте ГОСТ.", ChatFormatting.RED);
         }
-        return true;
     }
 
     // ----------------------------------------------------------- рацпредложения
@@ -117,13 +148,40 @@ public final class Production {
         new Idea("Кирпич из глины", "Кирпичная кладка без импорта.", Items.CLAY_BALL, 6, 12, 3));
 
     public static void open(ServerPlayer p) {
-        Panel pan = new Panel("Цех");
-        pan.text("Приёмка изделий: " + (FivePlan.targetGood() == null
-                ? "сегодня план не на изделия"
-                : FivePlan.targetAmount() + " ед. " + FivePlan.targetGood().genitive + " с каждого"),
-            "Брак: " + BRK_PERCENT + " % (сверх нормы " + GOST_NORM + " ед. в сутки — вдвое больше).",
-            "Партия без брака: " + BATCH + " ед. — премия " + BATCH_PAY + " р.",
-            "", "Рацпредложения: сдайте материалы — получите премию и разряд.");
+        Panel pan = new Panel("Цех и промтоварный магазин");
+        Good target = FivePlan.targetGood();
+        if (target == null) {
+            pan.text("Приёмка изделий: сейчас план не на изделия (добыча руды/угля/пшеницы считается сразу).");
+        } else {
+            int done = FivePlan.progressOf(p.getUUID());
+            int have = Party.count(p, target.item);
+            pan.text("Приёмка в пятилетку: " + done + " / " + FivePlan.targetAmount() + " ед. " + target.genitive
+                + " (брак " + BRK_PERCENT + " %, свыше " + GOST_NORM + " ед./сут. — вдвое больше).",
+                "Партия без брака: " + BATCH + " ед. — премия " + BATCH_PAY + " р.");
+            pan.button("Сдать в пятилетку: " + target.genitive + " (" + have + " шт.)", "prod_submit", "",
+                have > 0, have > 0 ? null : "Возьмите в инвентарь: " + target.genitive + ".");
+        }
+
+        boolean foodDef = Economy.deficitFood();
+        String defName = Economy.deficitItem().getDescription().getString();
+        int defPrice = foodDef ? 3 : Economy.deficitPrice();
+        int defBought = Economy.deficitBoughtToday(p.getUUID());
+        int goodsTalons = Party.count(p, ModItems.TALON_GOODS);
+        boolean underLimit = defBought < Economy.DEFICIT_LIMIT;
+        boolean hasTalons = goodsTalons >= defPrice;
+        String defHint = !underLimit
+            ? "Лимит на сегодня исчерпан (" + Economy.DEFICIT_LIMIT + " в руки)."
+            : !hasTalons
+            ? "Нужно " + defPrice + " промтоварных талонов (дают за план, стаж и рацпредложения)."
+            : null;
+        pan.text("Дефицит дня: " + defName + " (" + defBought + "/" + Economy.DEFICIT_LIMIT + " в руки)."
+            + (foodDef ? " Прод. дефицит тратит " + Economy.deficitPrice() + " прод. тал. при еде; за промталоны — уголь." : ""));
+        pan.button(foodDef ? "Промтоварный: 4 угля · " + defPrice + " промтал."
+                           : "Купить дефицит: " + defName + " · " + defPrice + " промтал.",
+            "goods_buy", "", underLimit && hasTalons, defHint);
+
+        pan.text("Сдача сырья за рубли: присесть + ПКМ по приёмщику с предметом в руке.",
+            "Рацпредложения: сдайте материалы — получите премию и разряд.");
         for (Idea idea : IDEAS) {
             boolean done = proposed(p, idea.title());
             boolean has = Party.count(p, idea.cost()) >= idea.count();
@@ -184,8 +242,7 @@ public final class Production {
     }
 
     static void load(Persistence.Data d) {
-        STATS.clear();
-        PROPOSED.clear();
+        reset();
         if (d.productionStats != null) d.productionStats.forEach((k, v) -> STATS.put(UUID.fromString(k), v));
         if (d.proposed != null) d.proposed.forEach((k, v) -> PROPOSED.put(UUID.fromString(k), new HashSet<>(v)));
     }

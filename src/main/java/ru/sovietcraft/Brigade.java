@@ -4,7 +4,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,8 +43,6 @@ public final class Brigade {
     }
 
     public static B of(ServerPlayer p) { return of(p.getUUID()); }
-
-    public static List<B> all() { return new ArrayList<>(MAP.values()); }
 
     public static int size(B b) { return b == null ? 0 : b.members.size(); }
 
@@ -94,7 +91,11 @@ public final class Brigade {
             return;
         }
         String name = arg == null ? "" : arg.trim();
-        if (name.isEmpty()) name = "Бригада №" + (MAP.size() + 1);
+        if (name.isEmpty()) {
+            int n = 1;
+            while (MAP.containsKey(key("Бригада №" + n))) n++;
+            name = "Бригада №" + n;
+        }
         if (name.length() < 3 || name.length() > 24 || !name.matches("[\\p{L}\\p{N} _\\-]+")) {
             Party.say(p, "Название бригады: 3–24 символа (буквы, цифры, пробел, дефис).", ChatFormatting.RED);
             open(p);
