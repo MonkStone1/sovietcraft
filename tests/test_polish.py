@@ -47,7 +47,7 @@ def test_watchman_registered_spawned_and_wired():
     assert "CHEATSHEET_PRICE = 5" in wm, "шпаргалка стоит 5 рублей"
     assert "spawnAt" in wm and "onUseEntity" in wm
     # вахтёра ставит стройка/достройка города, вход он не блокирует
-    city = _clean("city/City")
+    city = _clean("city/City") + _clean("city/CityDecor")
     assert "Watchman.spawnAt" in city
     actions = _clean("Actions")
     commands = _clean("ui/Command")
@@ -125,7 +125,7 @@ def test_truancy_counts_three_per_day():
 # ----------------------------------------------------- стенд «Расписание»
 
 def test_schedule_stand_wired():
-    city = _clean("city/City")
+    city = _clean("city/City") + _clean("city/CityDecor")
     assert "SCHEDULE_LABEL_TAG" in city
     assert "SCHEDULE_TEXT" in city and "РАСПИСАНИЕ ЗАНЯТИЙ" in city
     assert re.search(r'SCHEDULE_LABEL_TAG\s*=\s*"sovietcraft_', city), "тег стенда должен начинаться с sovietcraft_"
@@ -144,7 +144,7 @@ def test_honor_roll_wired():
     assert len("sovietcraft_honor_roll") <= 32
     assert "topCareersByLessons(3)" in hr, "топ-3 по урокам строится по профилям мира"
     assert "new GameClock().day(server).value()" in hr, "обновление раз в игровые сутки"
-    city = _clean("city/City")
+    city = _clean("city/City") + _clean("city/CityDecor")
     assert "HonorRoll.spawnOrUpdate" in city, "доска создаётся при достройке города"
     world = _clean("core/SovietWorld")
     assert "HonorRoll.tick(server)" in world

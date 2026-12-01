@@ -574,10 +574,12 @@ def test_reform_teachers_are_wired_in_npcs():
 def test_reform_world_extras_and_tags():
     city = javasrc.read_java("city/City")
     clean = javasrc.strip_comments(city)
+    decor = javasrc.strip_comments(javasrc.read_java("city/CityDecor"))
     assert "EXTRAS_VERSION = 6" in clean
-    assert "spawnEducationExtras" in clean
-    assert "ROOM_LABEL_TAG" in clean and "FLOOR_LABEL_TAG" in clean
-    for tag in re.findall(r'(ROOM_LABEL_TAG|FLOOR_LABEL_TAG) = "([^"]+)"', clean):
+    assert "CityDecor.spawnEducationExtras" in clean
+    assert "spawnEducationExtras" in decor
+    assert "ROOM_LABEL_TAG" in decor and "FLOOR_LABEL_TAG" in decor
+    for tag in re.findall(r'(ROOM_LABEL_TAG|FLOOR_LABEL_TAG) = "([^"]+)"', decor):
         assert len(tag[1]) <= 32
         assert tag[1].startswith("sovietcraft_")
 
@@ -593,7 +595,7 @@ def test_reform_actions_registered():
 
 
 def test_school_labels_match_floors():
-    city = javasrc.strip_comments(javasrc.read_java("city/City"))
+    city = javasrc.strip_comments(javasrc.read_java("city/City") + javasrc.read_java("city/CityDecor"))
     for floor_text in ("1 ЭТАЖ", "2 ЭТАЖ", "АКТОВЫЙ ЗАЛ", "ДИРЕКТОР"):
         assert floor_text in city, floor_text
 
@@ -613,7 +615,7 @@ def test_reform_university_wired():
     # деканаты всех трёх этажей
     for dean in ("uni104", "uni204", "uni304"):
         assert f"case \"{dean}\"" in edu, dean
-    city = javasrc.strip_comments(javasrc.read_java("city/City"))
+    city = javasrc.strip_comments(javasrc.read_java("city/City") + javasrc.read_java("city/CityDecor"))
     for label in ("ГОРНЫЙ ФАКУЛЬТЕТ", "АГРОНОМИЧЕСКИЙ ФАКУЛЬТЕТ", "СТРОИТЕЛЬНЫЙ ФАКУЛЬТЕТ", "ДЕКАНАТ"):
         assert label in city, label
 

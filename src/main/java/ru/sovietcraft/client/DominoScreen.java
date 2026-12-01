@@ -208,19 +208,19 @@ class DominoScreen extends Screen {
                     g.pose().translate(x + w / 2.0, y + h / 2.0 + dy, 0);
                     g.pose().scale(scale, scale, 1f);
                     g.pose().translate(-(x + w / 2.0), -(y + h / 2.0), 0);
-                    tile(g, x, y, w, h, t, orient, false);
+                    DominoTiles.tile(g, x, y, w, h, t, orient, false);
                     g.pose().popPose();
                     continue;
                 }
             }
-            tile(g, x, y, w, h, t, orient, t.a == t.b && i != 0 && i != d.board.size() - 1);
+            DominoTiles.tile(g, x, y, w, h, t, orient, t.a == t.b && i != 0 && i != d.board.size() - 1);
         }
 
         // подсветка концов цепочки: зелёным — сюда кость подходит, красным — нет
         if (dragIndex >= 0 && dragIndex < d.hand.size() && !d.board.isEmpty()) {
             Panel.Tile t = d.hand.get(dragIndex);
-            outer(g, endTiles[0], DominoLayout.canPlace(d, t, true));
-            outer(g, endTiles[1], DominoLayout.canPlace(d, t, false));
+            DominoTiles.outer(g, endTiles[0], DominoLayout.canPlace(d, t, true));
+            DominoTiles.outer(g, endTiles[1], DominoLayout.canPlace(d, t, false));
         }
 
         // рука
@@ -230,7 +230,7 @@ class DominoScreen extends Screen {
             boolean drag = i == dragIndex;
             boolean forced = d.forcedFirst != null
                 && t.a == d.forcedFirst.a && t.b == d.forcedFirst.b;
-            handTile(g, r[0], r[1], r[2], r[3], t, drag || forced);
+            DominoTiles.hand(g, r[0], r[1], r[2], r[3], t, drag || forced);
         }
         if (d.hand.isEmpty())
             g.drawCenteredString(font, "Рука пуста", px + pw / 2, handY + 8, 0xFF7A6E5A);
@@ -257,80 +257,13 @@ class DominoScreen extends Screen {
         }
     }
 
-    /** Толстая рамка вокруг крайней кости: сюда можно (или нельзя) доклеить свою. */
-    private void outer(GuiGraphics g, int[] r, boolean ok) {
-        if (r == null) return;
-        int x = r[0] - 1, y = r[1] - 1, w = r[2] + 2, h = r[3] + 2;
-        int color = ok ? 0xFF44FF66 : 0xFFFF5555;
-        for (int t = 0; t < 2; t++) {
-            g.fill(x, y + t, x + w, y + t + 1, color);
-            g.fill(x, y + h - 1 - t, x + w, y + h - t, color);
-            g.fill(x + t, y, x + t + 1, y + h, color);
-            g.fill(x + w - 1 - t, y, x + w - t, y + h, color);
-        }
-    }
-
-    /** Кость в руке (и под курсором) — всегда «стоя»: половины сверху и снизу. */
-    private void handTile(GuiGraphics g, int x, int y, int w, int h, Panel.Tile t, boolean highlight) {
-        tile(g, x, y, w, h, t, 2, highlight);
-    }
-
-    /** Рисует кость по порядку половин: 0 — a слева, 1 — a справа, 2 — a сверху, 3 — a снизу. */
-    private void tile(GuiGraphics g, int x, int y, int w, int h,
-                      Panel.Tile t, int orient, boolean highlight) {
-        g.fill(x, y, x + w, y + h, 0xFF2B2118);
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, highlight ? 0xFFFFE9A8 : 0xFFF1E6C8);
-        boolean vertical = orient >= 2;
-        int a = t.a, b = t.b;
-        if (orient == 1) { a = t.b; b = t.a; }
-        if (orient == 3) { a = t.b; b = t.a; }
-        if (vertical) {
-            g.fill(x + 2, y + h / 2, x + w - 2, y + h / 2 + 1, 0xFF8C7A5A);
-            pips(g, x, y, w, h / 2, a);
-            pips(g, x, y + h / 2, w, h - h / 2, b);
-        } else {
-            g.fill(x + w / 2, y + 2, x + w / 2 + 1, y + h - 2, 0xFF8C7A5A);
-            pips(g, x, y, w / 2, h, a);
-            pips(g, x + w / 2, y, w - w / 2, h, b);
-        }
-        if (highlight) {
-            g.fill(x, y, x + w, y + 1, 0xFFFFD700);
-            g.fill(x, y + h - 1, x + w, y + h, 0xFFFFD700);
-            g.fill(x, y, x + 1, y + h, 0xFFFFD700);
-            g.fill(x + w - 1, y, x + w, y + h, 0xFFFFD700);
-        }
-    }
-
-    private void pips(GuiGraphics g, int x, int y, int w, int h, int n) {
-        int cx = x + w / 2, cy = y + h / 2;
-        int dx = Math.max(2, w / 4), dy = Math.max(2, h / 4);
-        switch (n) {
-            case 0 -> { }
-            case 1 -> pip(g, cx, cy);
-            case 2 -> { pip(g, cx - dx, cy - dy); pip(g, cx + dx, cy + dy); }
-            case 3 -> { pip(g, cx - dx, cy - dy); pip(g, cx, cy); pip(g, cx + dx, cy + dy); }
-            case 4 -> { pip(g, cx - dx, cy - dy); pip(g, cx + dx, cy - dy);
-                        pip(g, cx - dx, cy + dy); pip(g, cx + dx, cy + dy); }
-            case 5 -> { pip(g, cx - dx, cy - dy); pip(g, cx + dx, cy - dy); pip(g, cx, cy);
-                        pip(g, cx - dx, cy + dy); pip(g, cx + dx, cy + dy); }
-            case 6 -> { pip(g, cx - dx, cy - dy); pip(g, cx + dx, cy - dy);
-                        pip(g, cx - dx, cy); pip(g, cx + dx, cy);
-                        pip(g, cx - dx, cy + dy); pip(g, cx + dx, cy + dy); }
-            default -> { }
-        }
-    }
-
-    private void pip(GuiGraphics g, int x, int y) {
-        g.fill(x - 1, y - 1, x + 1, y + 1, 0xFF2B2118);
-    }
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.render(g, mouseX, mouseY, delta);
         Panel.Domino d = panel.domino;
         if (d != null && dragIndex >= 0 && dragIndex < d.hand.size() && !d.over) {
             Panel.Tile t = d.hand.get(dragIndex);
-            handTile(g, (int) dragX - DominoLayout.HAND_TILE_W / 2, (int) dragY - DominoLayout.HAND_TILE_H / 2,
+            DominoTiles.hand(g, (int) dragX - DominoLayout.HAND_TILE_W / 2, (int) dragY - DominoLayout.HAND_TILE_H / 2,
                 DominoLayout.HAND_TILE_W, DominoLayout.HAND_TILE_H, t, true);
         }
     }
