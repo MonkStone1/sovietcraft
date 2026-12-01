@@ -4,9 +4,9 @@ import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.Ledger;
 import ru.sovietcraft.Medals;
@@ -90,26 +90,24 @@ public final class Production {
     }
 
     /** Сдать все подходящие изделия из инвентаря в счёт пятилетки через окно цеха. */
-    public static void submitPlanGoods(ServerPlayer p) {
+    public static Panel submitPlanGoods(ServerPlayer p) {
         if (!Npcs.near(p, Npcs.SHOP)) {
             Chat.say(p, "Изделия принимают в цеху.", ChatFormatting.RED);
-            return;
+            return null;
         }
         Good target = FiveYearPlan.targetGood();
         if (FiveYearPlan.targetAmount() <= 0 || target == null) {
             Chat.say(p, "Сейчас пятилетка не на изделия.", ChatFormatting.YELLOW);
-            open(p);
-            return;
+            return open(p);
         }
         int total = Wallet.count(p, target.item);
         if (total <= 0) {
             Chat.say(p, "У вас нет " + target.genitive + ".", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         Wallet.take(p, target.item, total);
         acceptCount(p, target, total);
-        open(p);
+        return open(p);
     }
 
     private static void acceptCount(ServerPlayer p, Good target, int count) {
@@ -159,7 +157,7 @@ public final class Production {
         new Idea("Стекло из песка", "Окна для нового цеха.", Items.SAND, 8, 12, 3),
         new Idea("Кирпич из глины", "Кирпичная кладка без импорта.", Items.CLAY_BALL, 6, 12, 3));
 
-    public static void open(ServerPlayer p) {
+    public static Panel open(ServerPlayer p) {
         PanelBuilder pan = PanelBuilder.of("Цех и промтоварный магазин");
         Good target = FiveYearPlan.targetGood();
         if (target == null) {
@@ -200,26 +198,25 @@ public final class Production {
                        + ". Награда: " + idea.pay() + " р., рейтинг +" + idea.rating() + ".");
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     private static boolean proposed(ServerPlayer p, String title) {
         return SovietWorld.active().profile(p.getUUID()).production().hasIdea(title);
     }
 
-    public static void propose(ServerPlayer p, String arg) {
+    public static Panel propose(ServerPlayer p, String arg) {
         if (!Npcs.near(p, Npcs.SHOP)) {
             Chat.say(p, "Рацпредложения принимает цех.", ChatFormatting.RED);
-            return;
+            return null;
         }
         Idea idea = null;
         for (Idea i : IDEAS) if (i.title().equals(arg)) idea = i;
-        if (idea == null || proposed(p, idea.title())) return;
+        if (idea == null || proposed(p, idea.title())) return null;
         if (Wallet.count(p, idea.cost()) < idea.count()) {
             Chat.say(p, "Не хватает материалов: нужно " + idea.count() + " × "
                 + idea.cost().getDescription().getString() + ".", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         Wallet.take(p, idea.cost(), idea.count());
         SovietWorld.active().profile(p.getUUID()).production().addIdea(idea.title());
@@ -236,7 +233,7 @@ public final class Production {
             Chat.say(p, "Три рацпредложения внедрены в производство! Разряд повышен, рейтинг +5.",
                 ChatFormatting.GOLD);
         }
-        open(p);
+        return open(p);
     }
 
     public static void reset() {

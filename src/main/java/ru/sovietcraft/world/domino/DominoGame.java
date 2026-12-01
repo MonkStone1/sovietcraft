@@ -5,7 +5,6 @@ import ru.sovietcraft.ui.Command.Kind;
 import ru.sovietcraft.ui.PanelBuilder;
 
 import ru.sovietcraft.ui.Panel;
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.Bench;
 import ru.sovietcraft.core.Chat;
@@ -19,6 +18,8 @@ import net.minecraft.util.RandomSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Партия в домино на одном столе: лобби, боты, друзья, круги до 101 очка.
@@ -152,7 +153,7 @@ public final class DominoGame {
     public void setFriends(ServerPlayer p) {
         if (phase != Phase.LOBBY || !isInitiator(p)) return;
         friendsMode = true;
-        sendAll();
+        refresh();
     }
 
     public void ready(ServerPlayer p) {
@@ -171,7 +172,7 @@ public final class DominoGame {
         previousWinner = 0;
         gameLoser = -1;
         setupRound();
-        sendAll();
+        refresh();
     }
 
     private void setupRound() {
@@ -389,7 +390,7 @@ public final class DominoGame {
             return;
         }
         nextTurn();
-        sendAll();
+        refresh();
     }
 
     public boolean draw(ServerPlayer viewer) {
@@ -397,7 +398,7 @@ public final class DominoGame {
         Player me = current();
         if (bazaar.size() <= 1 || hasMove(me.hand)) return false;
         me.hand.add(bazaar.remove(0));
-        sendAll();
+        refresh();
         return true;
     }
 
@@ -416,7 +417,7 @@ public final class DominoGame {
             return;
         }
         nextTurn();
-        sendAll();
+        refresh();
     }
 
     private void nextTurn() {
@@ -448,7 +449,7 @@ public final class DominoGame {
         if (bazaar.size() > 1) {
             me.hand.add(bazaar.remove(0));
             botDelay = 10;
-            sendAll();
+            refresh();
             return;
         }
         passInternal();
@@ -472,7 +473,7 @@ public final class DominoGame {
             phase = Phase.ROUND_END;
             result = w.name + " выиграл круг. Штрафы записаны.";
         }
-        sendAll();
+        refresh();
     }
 
     private void endBlocked() {
@@ -496,7 +497,7 @@ public final class DominoGame {
             phase = Phase.ROUND_END;
             result = "«Рыба!» Ни у кого нет хода. Штрафы записаны.";
         }
-        sendAll();
+        refresh();
     }
 
     private void applyLoss(Player p) {
@@ -530,7 +531,7 @@ public final class DominoGame {
         if (!players.stream().anyMatch(pl -> pl.id.equals(viewer.getUUID()))) return;
         round++;
         setupRound();
-        sendAll();
+        refresh();
     }
 
     public void newGame(ServerPlayer viewer) {
@@ -540,7 +541,7 @@ public final class DominoGame {
         previousWinner = 0;
         gameLoser = -1;
         setupRound();
-        sendAll();
+        refresh();
     }
 
     /** Игрок вышел: в лобби удаляем, в партии заменяем ботом, чтобы стол не встал. */
@@ -561,7 +562,7 @@ public final class DominoGame {
                 }
             }
         }
-        sendAll();
+        refresh();
     }
 
     public boolean contains(UUID id) { return indexOf(id) >= 0; }
@@ -577,7 +578,7 @@ public final class DominoGame {
             players.remove(idx);
             if (idEquals(initiator, viewer.getUUID()) && !players.isEmpty()) initiator = players.get(0).id;
             if (players.isEmpty()) return true;
-            sendAll();
+            refresh();
             return false;
         }
         players.remove(idx);
@@ -596,7 +597,7 @@ public final class DominoGame {
         if (previousWinner >= players.size()) previousWinner = 0;
         if (gameLoser == idx) gameLoser = -1;
         else if (idx < gameLoser) gameLoser--;
-        sendAll();
+        refresh();
         return false;
     }
 
@@ -709,14 +710,28 @@ public final class DominoGame {
         return "—";
     }
 
-    public void sendAll() {
+    /** Оболочка подписывается здесь: сама игра не знает, как доставить окно игроку. */
+    private static Consumer<DominoGame> presenter;
+
+    /** Устанавливает получателя обновлений стола; вызывает оболочка при инициализации. */
+    public static void presenter(Consumer<DominoGame> sink) {
+        presenter = sink;
+    }
+
+    /** Сообщает оболочке, что состояние стола изменилось. */
+    public void refresh() {
+        if (presenter != null) presenter.accept(this);
+    }
+
+    /** Передаёт панель каждого живого зрителя получателю: отправку решает оболочка. */
+    public void forEachViewer(BiConsumer<ServerPlayer, Panel> action) {
         if (server == null) return;
         for (Player pl : players) {
             if (pl.bot) continue;
             ServerPlayer sp = server.getPlayerList().getPlayer(pl.id);
             if (sp == null) continue;
             Panel p = toPanel(sp);
-            if (p != null) Ui.send(sp, p);
+            if (p != null) action.accept(sp, p);
         }
     }
 }

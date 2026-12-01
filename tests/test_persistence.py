@@ -112,7 +112,7 @@ def test_world_owns_loading_and_saving_of_substates():
 
     load = javasrc.method_body(world, "public void load(MinecraftServer server)")
     save = javasrc.method_body(world, "public void save(MinecraftServer server)")
-    order = ["Party", "Housing", "Economy", "FiveYearPlan", "Subbotnik", "Kgb", "TalonsPersistence",
+    order = ["Party", "Housing", "Economy", "FiveYearPlan", "Subbotnik", "Kgb", "Talons",
              "Careers", "Ledger", "Brigades", "Production", "Campaign", "Transport", "Mail", "Bench",
              "Posters"]
     load_positions = [load.index(f"{name}.load(state)") for name in order]

@@ -4,9 +4,9 @@ import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.Ledger;
 import ru.sovietcraft.ModItems;
@@ -44,7 +44,7 @@ public final class Station {
 
     private Station() { }
 
-    public static void open(ServerPlayer p) {
+    public static Panel open(ServerPlayer p) {
         PanelBuilder pan = PanelBuilder.of("Вокзал");
         pan.text("Поезд до другого города отправляется раз в " + Train.TRAIN_DAYS
                  + " суток. Билет — " + Train.TRAIN_FARE_TALON + " транспортных талона или "
@@ -64,28 +64,26 @@ public final class Station {
                     : "Сегодня поезд не ходит. Ближайший рейс — через " + Train.daysToTrain(p) + " сут.");
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    static void buyTalon(ServerPlayer p) {
+    static Panel buyTalon(ServerPlayer p) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         int day = (int) (new GameClock().day(p.getServer()).value());
         if (c.counter("tt_day", -1) != day) { c.setCounter("tt_day", day); c.setCounter("tt_n", 0); }
         if (c.counter("tt_n", 0) >= TALON_DAILY) {
             Chat.say(p, "Касса: больше " + TALON_DAILY + " талонов в одни руки в сутки не отпускаем.", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         if (!Wallet.take(p, ModItems.RUBLE, TALON_PRICE)) {
             Chat.say(p, "Транспортный талон стоит " + TALON_PRICE + " р.", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         c.incrementCounter("tt_n");
         Ledger.add(p, "Транспортный талон", Money.of(-TALON_PRICE));
         Wallet.give(p, new net.minecraft.world.item.ItemStack(ModItems.TALON_TRANSPORT));
         Chat.say(p, "Куплен транспортный талон (" + c.counter("tt_n", 0) + "/" + TALON_DAILY + " за сутки).", ChatFormatting.GREEN);
-        open(p);
+        return open(p);
     }
 
     static BlockPos stationPos(ServerLevel ow) {

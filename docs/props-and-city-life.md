@@ -13,7 +13,7 @@
 
 | Задача | Переиспользуем | Добавляем |
 |---|---|---|
-| Окна (ящик, столовая, меню) | `Panel`, `Ui.send`, `Actions.handle` | новые `action`-кейсы |
+| Окна (ящик, столовая, меню) | `Panel`, `Ui.show`, `Actions.handle` | новые `action`-кейсы |
 | Моб столовой | `ModEntities`, `EntityType` | тег `sovietcraft_canteen`, модель/AI |
 | Здания | `CityBuild.Inst`, `instFloor`, `instRoof` | `CANTEEN` |
 | Надписи/портреты | `ArmorStand` с тегом `sovietcraft_label` | теги `board_top`, `board_bottom` |

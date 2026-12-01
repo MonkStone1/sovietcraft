@@ -4,9 +4,9 @@ import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.Ledger;
 import ru.sovietcraft.Medals;
@@ -63,7 +63,7 @@ public final class Brigades {
 
     // ------------------------------------------------------------------ окно
 
-    public static void open(ServerPlayer p) {
+    public static Panel open(ServerPlayer p) {
         MinecraftServer server = p.getServer();
         PanelBuilder pan = PanelBuilder.of("Бригада коммунистического труда");
         Brigade mine = of(p);
@@ -85,16 +85,15 @@ public final class Brigades {
             pan.button("Создать бригаду · " + CREATE_FEE + " р.", Command.of(Kind.BRIGADE_CREATE), canPay, canPay ? "Введите название в чате: /ussr brigade <название>" : "Не хватает денег.");
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     // --------------------------------------------------------------- действия
 
-    public static void create(ServerPlayer p, String arg) {
+    public static Panel create(ServerPlayer p, String arg) {
         if (!Npcs.near(p, Npcs.HR)) {
             Chat.say(p, "Бригаду создают в отделе кадров.", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         String name = arg == null ? "" : arg.trim();
         if (name.isEmpty()) {
@@ -104,47 +103,43 @@ public final class Brigades {
         }
         if (name.length() < 3 || name.length() > 24 || !name.matches("[\\p{L}\\p{N} _\\-]+")) {
             Chat.say(p, "Название бригады: 3–24 символа (буквы, цифры, пробел, дефис).", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         if (of(p) != null) {
             Chat.say(p, "Вы уже состоите в бригаде.", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         Brigade existing = registry().get(key(name));
         if (existing != null) {
             Chat.say(p, "Бригада с таким названием уже есть.", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         if (!Wallet.take(p, ModItems.RUBLE, CREATE_FEE)) {
             Chat.say(p, "Создание бригады стоит " + CREATE_FEE + " р.", ChatFormatting.RED);
-            open(p);
-            return;
+            return open(p);
         }
         Ledger.add(p, "Создание бригады", Money.of(-CREATE_FEE));
         Brigade b = Brigade.create(name, p.getUUID());
         registry().put(key(name), b);
         SovietWorld.active().profile(p.getUUID()).career().setBrigade(name);
         Chat.say(p, "Бригада «" + name + "» создана. Бригадир — вы. Нужно ещё " + (MIN_MEMBERS - 1) + " чел.", ChatFormatting.GREEN);
-        open(p);
+        return open(p);
     }
 
-    public static void join(ServerPlayer p, String arg) {
+    public static Panel join(ServerPlayer p, String arg) {
         Brigade b = arg == null ? null : registry().get(key(arg));
-        if (b == null) { Chat.say(p, "Такой бригады нет.", ChatFormatting.RED); open(p); return; }
-        if (of(p) != null) { Chat.say(p, "Вы уже в бригаде.", ChatFormatting.RED); open(p); return; }
-        if (b.size() >= MAX_MEMBERS) { Chat.say(p, "В бригаде уже " + MAX_MEMBERS + " человек.", ChatFormatting.RED); open(p); return; }
+        if (b == null) { Chat.say(p, "Такой бригады нет.", ChatFormatting.RED); return open(p); }
+        if (of(p) != null) { Chat.say(p, "Вы уже в бригаде.", ChatFormatting.RED); return open(p); }
+        if (b.size() >= MAX_MEMBERS) { Chat.say(p, "В бригаде уже " + MAX_MEMBERS + " человек.", ChatFormatting.RED); return open(p); }
         b.addMember(p.getUUID().toString());
         SovietWorld.active().profile(p.getUUID()).career().setBrigade(b.name());
         Chat.say(p, "Вы вступили в бригаду «" + b.name() + "». Общий план — общая ответственность.", ChatFormatting.GREEN);
-        open(p);
+        return open(p);
     }
 
-    public static void leave(ServerPlayer p) {
+    public static Panel leave(ServerPlayer p) {
         Brigade b = of(p);
-        if (b == null) { open(p); return; }
+        if (b == null) { return open(p); }
         b.removeMember(p.getUUID().toString());
         SovietWorld.active().profile(p.getUUID()).career().setBrigade(null);
         if (b.size() == 0) {
@@ -156,7 +151,7 @@ public final class Brigades {
         } else {
             Chat.say(p, "Вы вышли из бригады «" + b.name() + "».", ChatFormatting.YELLOW);
         }
-        open(p);
+        return open(p);
     }
 
     // ----------------------------------------------------------------- итоги

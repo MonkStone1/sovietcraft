@@ -1,6 +1,7 @@
 package ru.sovietcraft;
 
 import ru.sovietcraft.city.CityGeometry;
+import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.city.City;
 
@@ -121,16 +122,16 @@ public final class Npcs {
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
 
-        if (teacherId != null) Education.openTeacher(sp, teacherId);
-        else if (school) Education.open(sp, "school");
-        else if (uni) Education.open(sp, "university");
-        else if (hr) Jobs.openHr(sp);
+        if (teacherId != null) Ui.show(sp, Education.openTeacher(sp, teacherId));
+        else if (school) Ui.show(sp, Education.open(sp, "school"));
+        else if (uni) Ui.show(sp, Education.open(sp, "university"));
+        else if (hr) Ui.show(sp, Jobs.openHr(sp));
         else if (shop) {
             // присесть + клик по приёмщику с предметом — сдать сырьё государству; пустой рукой — про талоны
             if (sp.isShiftKeyDown()) Currency.shopInteraction(sp);
-            else Production.open(sp);
+            else Ui.show(sp, Production.open(sp));
         }
-        else Transport.open(sp);
+        else Ui.show(sp, Transport.open(sp));
         return InteractionResult.SUCCESS;
     }
 

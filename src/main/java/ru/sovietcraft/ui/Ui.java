@@ -16,6 +16,14 @@ public final class Ui {
         send(p, builder.build());
     }
 
+    /**
+     * Показывает панель, если служба её вернула: {@code null} — молча ничего не делать.
+     * Единственный способ оболочки отправить окно, собранное доменной службой.
+     */
+    public static void show(ServerPlayer p, Panel panel) {
+        if (panel != null) send(p, panel);
+    }
+
     public static void send(ServerPlayer p, Panel panel) {
         if (ServerPlayNetworking.canSend(p, Net.PanelPayload.TYPE)) {
             ServerPlayNetworking.send(p, new Net.PanelPayload(panel.toJson()));

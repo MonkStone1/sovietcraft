@@ -2,6 +2,8 @@ package ru.sovietcraft.world;
 
 import ru.sovietcraft.persistence.WorldState;
 
+import ru.sovietcraft.ui.Panel;
+
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -21,10 +23,10 @@ public final class Transport {
     private Transport() { }
 
     /** Открывает интерфейс кассы городского вокзала. */
-    public static void open(ServerPlayer player) { Station.open(player); }
+    public static Panel open(ServerPlayer player) { return Station.open(player); }
 
     /** Передаёт транспортную команду поезду или кассе. */
-    public static void ride(ServerPlayer player, String argument) { Train.ride(player, argument); }
+    public static Panel ride(ServerPlayer player, String argument) { return Train.ride(player, argument); }
 
     /** Возвращает игроков из посёлка, когда наступил срок обратного рейса. */
     public static void tick(MinecraftServer server) { Train.tick(server); }

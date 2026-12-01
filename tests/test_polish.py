@@ -118,7 +118,7 @@ def test_truancy_counts_three_per_day():
     assert "++truancyCount == 3" in state, "замечание ровно на третьем прогуле"
     assert "changeRating(-1)" in body, "минус 1 рейтинга"
     # вызов при уходе с урока (не экзамена)
-    answer = javasrc.method_body(javasrc.read_java("education/Education"), "public static void answer(")
+    answer = javasrc.method_body(javasrc.read_java("education/Education"), "public static Panel answer(")
     assert "recordTruancy(p)" in answer
 
 

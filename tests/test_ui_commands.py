@@ -174,3 +174,79 @@ def test_ussr_command_is_thin_and_keeps_help_text():
 
     entry = javasrc.strip_comments(javasrc.read_java("SovietCraft"))
     assert "UssrCommand.register(dispatcher)" in entry
+
+
+# ------------------------------------------------- §6: отправка живёт в оболочке
+
+# Единственные места, где сервер показывает игроку окно.
+SHELL_FILES = {
+    "Ui.java", "Actions.java", "Npcs.java", "MailboxBlock.java",
+    "Canteen.java", "Watchman.java", "UssrCommand.java", "Bench.java",
+}
+
+
+def test_only_the_shell_sends_panels():
+    """Доменные службы собирают Panel, а на клиент его отправляет только оболочка."""
+    for path in sorted(javasrc.JAVA_DIR.rglob("*.java")):
+        text = javasrc.strip_comments(path.read_text(encoding="utf-8"))
+        if path.name == "Ui.java":
+            assert "ServerPlayNetworking.send(p, new Net.PanelPayload(panel.toJson()));" in text
+            continue
+        assert "new Net.PanelPayload(" not in text, f"{path.name}: панель уходит только через Ui"
+        if path.name != "Hud.java":   # Hud — свой слой сети для строки статуса, а не панель
+            assert "ServerPlayNetworking.send" not in text, f"{path.name}: сеть панелей — только в Ui"
+        assert "Ui.send(" not in text, f"{path.name}: отправку делает Ui.show из оболочки"
+        if "Ui.show(" in text:
+            assert path.name in SHELL_FILES, f"{path.name}: отправка панели должна жить в оболочке"
+
+
+def test_services_return_panels_instead_of_sending():
+    """Служба возвращает Panel (или null), а как её показать, решает оболочка."""
+    expected = {
+        "education/Education": [
+            "public static Panel open(", "public static Panel openTeacher(",
+            "public static Panel openLessonNote(", "public static Panel studyBack(",
+            "public static Panel startExam(", "public static Panel startLesson(",
+            "public static Panel answer(", "public static Panel startCourses(",
+            "public static Panel chooseFaculty(", "public static Panel enrollPostgrad(",
+        ],
+        "world/Station": ["public static Panel open(", "static Panel buyTalon("],
+        "world/Train": ["public static Panel ride("],
+        "world/Transport": ["public static Panel open(", "public static Panel ride("],
+        "work/Jobs": ["public static Panel openHr(", "public static Panel apply(", "public static Panel quit("],
+        "work/Brigades": ["public static Panel open(", "public static Panel create(",
+                          "public static Panel join(", "public static Panel leave("],
+        "work/Production": ["public static Panel open(", "public static Panel submitPlanGoods(",
+                            "public static Panel propose("],
+        "Mail": ["public static Panel openBox(", "public static Panel box(", "public static Panel list(",
+                 "public static Panel read(", "public static Panel back("],
+        "Canteen": ["public static Panel open(", "public static Panel buy("],
+        "Watchman": ["public static Panel open(", "public static Panel buyCheatSheet("],
+    }
+    for name, signatures in expected.items():
+        text = javasrc.strip_comments(javasrc.read_java(name))
+        for signature in signatures:
+            assert signature in text, f"{name}: служба должна вернуть окно — {signature}"
+
+
+def test_domain_services_do_not_know_about_ui():
+    """Ни импорта Ui, ни отправки: службы знают только свои Panel."""
+    for name in ("education/Education", "world/Station", "world/Train", "world/Transport",
+                 "work/Jobs", "work/Brigades", "work/Production", "Mail"):
+        text = javasrc.strip_comments(javasrc.read_java(name))
+        assert "ui.Ui" not in text, f"{name}: служба не должна знать про отправку окон"
+        assert "Ui." not in text, f"{name}: служба не должна звать Ui"
+
+
+def test_domino_table_reports_changes_to_the_shell():
+    """DominoGame лишь сообщает об изменениях; панели игрокам рассылает Bench."""
+    game = javasrc.strip_comments(javasrc.read_java("world/domino/DominoGame"))
+    assert "public static void presenter(Consumer<DominoGame> sink)" in game
+    assert "public void refresh()" in game
+    assert "public void forEachViewer(BiConsumer<ServerPlayer, Panel> action)" in game
+    assert "sendAll" not in game and "Ui." not in game
+    assert "presenter.accept(this)" in javasrc.method_body(game, "public void refresh()")
+
+    bench = javasrc.strip_comments(javasrc.read_java("Bench"))
+    assert "DominoGame.presenter(g -> g.forEachViewer(Ui::send));" in bench
+    assert "g.refresh();" in bench

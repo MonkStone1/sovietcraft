@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import ru.sovietcraft.blocks.BenchBlock;
+import ru.sovietcraft.ui.Ui;
 import ru.sovietcraft.world.domino.DominoGame;
 import ru.sovietcraft.world.domino.DominoSessions;
 import ru.sovietcraft.world.domino.DominoTables;
@@ -35,6 +36,11 @@ public final class Bench {
     private static final Map<UUID, Long> DAY = new HashMap<>();
     private static final Map<UUID, Integer> USED = new HashMap<>();
     private Bench() { }
+
+    static {
+        // оболочка: игра не знает про сеть, отправку панелей стола делает Bench
+        DominoGame.presenter(g -> g.forEachViewer(Ui::send));
+    }
 
     private static DominoTables tables() {
         return SovietWorld.active().registry(DominoTables.class, DominoTables::new);
@@ -89,7 +95,7 @@ public final class Bench {
         DominoGame g = tables().getOrCreate(p.getServer(), pos);
         if (!g.join(p)) return;
         sessions().put(p.getUUID(), g);
-        g.sendAll();
+        g.refresh();
     }
 
     private static DominoGame session(ServerPlayer p) { return sessions().get(p.getUUID()); }

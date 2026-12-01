@@ -2,10 +2,10 @@ package ru.sovietcraft.education;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
 import ru.sovietcraft.ui.Journal;
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.city.City;
 import ru.sovietcraft.city.CityGeometry;
@@ -228,28 +228,26 @@ public final class Education {
 
     // ------------------------------------------------------------------ окна
 
-    public static void open(ServerPlayer p, String institution) {
+    public static Panel open(ServerPlayer p, String institution) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
-        if (institution.equals("school")) openSchool(p, c); else openUniversity(p, c);
+        return institution.equals("school") ? openSchool(p, c) : openUniversity(p, c);
     }
 
     private static boolean reformSchool(Career c) {
         return !City.isLegacy() || !c.lessonCount() == 0;
     }
 
-    private static void openSchool(ServerPlayer p, Career c) {
-        if (reformSchool(c)) { openSchoolReform(p, c); return; }
-        openSchoolLegacy(p, c);
+    private static Panel openSchool(ServerPlayer p, Career c) {
+        return reformSchool(c) ? openSchoolReform(p, c) : openSchoolLegacy(p, c);
     }
 
-    private static void openSchoolLegacy(ServerPlayer p, Career c) {
+    private static Panel openSchoolLegacy(ServerPlayer p, Career c) {
         PanelBuilder pan = PanelBuilder.of("Школа №1");
         if (c.stage() >= 3) {
             pan.text("Вы окончили школу: аттестат зрелости получен.",
                      "Следующая ступень — университет. Ищите профессора.");
             pan.close();
-            Ui.send(p, pan);
-            return;
+            return pan.build();
         }
         Stage st = Stage.values()[c.stage()];
         pan.text("Ваш этап: " + st.title + ". Прочитайте конспект (он останется в личном деле), затем сдавайте экзамен ("
@@ -257,19 +255,18 @@ public final class Education {
         for (String l : QuestionBank.lesson(st, null)) pan.text(l);
         examButton(pan, p, c, st, null, SessionKind.REGULAR);
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openUniversity(ServerPlayer p, Career c) {
-        if (reformSchool(c)) { openUniversityReform(p, c); return; }
-        openUniversityLegacy(p, c);
+    private static Panel openUniversity(ServerPlayer p, Career c) {
+        return reformSchool(c) ? openUniversityReform(p, c) : openUniversityLegacy(p, c);
     }
 
-    private static void openUniversityLegacy(ServerPlayer p, Career c) {
+    private static Panel openUniversityLegacy(ServerPlayer p, Career c) {
         PanelBuilder pan = PanelBuilder.of("Университет");
         if (c.stage() < 3) {
             pan.text("Без аттестата зрелости вас не примут. Сначала закончите школу.");
-            pan.close(); Ui.send(p, pan); return;
+            pan.close(); return pan.build();
         }
         if (c.hasDegrees()) {
             List<String> t = new ArrayList<>();
@@ -283,22 +280,21 @@ public final class Education {
             for (String l : QuestionBank.lesson(pg)) pan.text(l);
             examButton(pan, p, c, null, pg, SessionKind.POSTGRAD);
             pan.close();
-            Ui.send(p, pan);
-            return;
+            return pan.build();
         }
         if (c.faculty() == null) {
             int rating = SovietWorld.active().profile(p.getUUID()).rating().value();
             if (rating < REQUIRED_RATING) {
                 pan.text("Для поступления нужна положительная характеристика: партийный рейтинг не ниже "
                          + REQUIRED_RATING + ". Сейчас: " + rating + ".");
-                pan.close(); Ui.send(p, pan); return;
+                pan.close(); return pan.build();
             }
             List<Faculty> avail = new ArrayList<>();
             for (Faculty f : Faculty.values()) if (!c.hasDegree(f.name())) avail.add(f);
             if (avail.isEmpty()) {
                 pan.text("Вы получили дипломы всех факультетов. Осталась аспирантура.");
                 postgradButtons(pan, p, c);
-                pan.close(); Ui.send(p, pan); return;
+                pan.close(); return pan.build();
             }
             boolean extra = extra(c);
             if (extra) {
@@ -315,8 +311,7 @@ public final class Education {
             }
             postgradButtons(pan, p, c);
             pan.close();
-            Ui.send(p, pan);
-            return;
+            return pan.build();
         }
         Faculty f = Faculty.of(c.faculty());
         Stage st = nextStage(c);
@@ -326,7 +321,7 @@ public final class Education {
         for (String l : QuestionBank.lesson(st, f)) pan.text(l);
         examButton(pan, p, c, st, null, SessionKind.REGULAR);
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     /** Кнопки аспирантуры/докторантуры (если диплом уже есть). */
@@ -372,60 +367,57 @@ public final class Education {
 
     // --------------------------------------------------------------- действия
 
-    public static void chooseFaculty(ServerPlayer p, String arg) {
+    public static Panel chooseFaculty(ServerPlayer p, String arg) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         Faculty f = Faculty.of(arg);
-        if (f == null || c.stage() < 3 || c.faculty() != null || c.hasDegree(f.name())) return;
-        if (SovietWorld.active().profile(p.getUUID()).rating().value() < REQUIRED_RATING) { open(p, "university"); return; }
+        if (f == null || c.stage() < 3 || c.faculty() != null || c.hasDegree(f.name())) return null;
+        if (SovietWorld.active().profile(p.getUUID()).rating().value() < REQUIRED_RATING) { return open(p, "university"); }
         if (extra(c)) {
             if (!Wallet.take(p, ModItems.RUBLE, ENROLL_FEE)) {
                 Chat.say(p, "Не хватает денег: поступление стоит " + ENROLL_FEE + " р.", ChatFormatting.RED);
-                open(p, "university");
-                return;
+                return open(p, "university");
             }
             Ledger.add(p, "Поступление", Money.of(-ENROLL_FEE));
         }
         c.setFaculty(f.name());
         Chat.say(p, "Вы зачислены: " + f.title + (extra(c) ? " (за " + ENROLL_FEE + " р.)." : "."), ChatFormatting.GREEN);
-        open(p, "university");
+        return open(p, "university");
     }
 
     /** Поступление в аспирантуру/докторантуру. */
-    public static void enrollPostgrad(ServerPlayer p, String arg) {
+    public static Panel enrollPostgrad(ServerPlayer p, String arg) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         int lvl;
-        try { lvl = Integer.parseInt(arg); } catch (NumberFormatException e) { return; }
+        try { lvl = Integer.parseInt(arg); } catch (NumberFormatException e) { return null; }
         Postgrad pg = Postgrad.ofLevel(lvl);
-        if (pg == null || !c.hasDegrees() || c.faculty() != null || c.postgradStudy() > 0 || lvl != c.postgrad() + 1) return;
+        if (pg == null || !c.hasDegrees() || c.faculty() != null || c.postgradStudy() > 0 || lvl != c.postgrad() + 1) return null;
         if (!Npcs.nearInstitution(p, "university")) {
             Chat.say(p, "Зачисление проводит профессор в университете.", ChatFormatting.RED);
-            return;
+            return null;
         }
         if (SovietWorld.active().profile(p.getUUID()).rating().value() < REQUIRED_RATING) {
             Chat.say(p, "Нужен партийный рейтинг не ниже " + REQUIRED_RATING + ".", ChatFormatting.RED);
-            open(p, "university");
-            return;
+            return open(p, "university");
         }
         int fee = POSTGRAD_FEE[c.postgrad()];
         if (!Wallet.take(p, ModItems.RUBLE, fee)) {
             Chat.say(p, "Не хватает денег: поступление стоит " + fee + " р.", ChatFormatting.RED);
-            open(p, "university");
-            return;
+            return open(p, "university");
         }
         Ledger.add(p, "Поступление: " + pg.shortTitle, Money.of(-fee));
         c.setPostgradStudy(lvl);
         Chat.say(p, "Вы зачислены: " + pg.title + " (за " + fee + " р.).", ChatFormatting.GREEN);
-        open(p, "university");
+        return open(p, "university");
     }
 
-    public static void startExam(ServerPlayer p, String arg) {
+    public static Panel startExam(ServerPlayer p, String arg) {
         int n;
-        try { n = Integer.parseInt(arg); } catch (NumberFormatException e) { return; }
-        if (n >= 100) { startPostExam(p, n); return; }
+        try { n = Integer.parseInt(arg); } catch (NumberFormatException e) { return null; }
+        if (n >= 100) { return startPostExam(p, n); }
 
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         Stage st = nextStage(c);
-        if (st == null || n != st.number()) return;
+        if (st == null || n != st.number()) return null;
 
         // реформа: допуск к итоговому экзамену только при всех уроках этапа
         if (reformSchool(c)) {
@@ -442,16 +434,16 @@ public final class Education {
             };
             if (!ok) {
                 Chat.say(p, "Допуск к экзамену не выдан: сначала сдайте все уроки этапа.", ChatFormatting.RED);
-                return;
+                return null;
             }
         }
 
         if (!Npcs.nearInstitution(p, st.institution)) {
             Chat.say(p, "Экзамен принимают только в аудитории: подойдите к учителю или профессору.", ChatFormatting.RED);
-            return;
+            return null;
         }
         Faculty f = Faculty.of(c.faculty());
-        if (st.institution.equals("university") && f == null) return;
+        if (st.institution.equals("university") && f == null) return null;
 
         UUID id = p.getUUID();
         long now = System.currentTimeMillis();
@@ -461,15 +453,13 @@ public final class Education {
             long left = c.retryAt() - now;
             if (left > 0) {
                 Chat.say(p, "Пересдача возможна через " + (left / 1000 + 1) + " с.", ChatFormatting.RED);
-                open(p, st.institution);
-                return;
+                return open(p, st.institution);
             }
             int fee = feeFor(c, st);
             if (fee > 0) {
                 if (!Wallet.take(p, ModItems.RUBLE, fee)) {
                     Chat.say(p, "Экзамен платный: нужно " + fee + " р.", ChatFormatting.RED);
-                    open(p, st.institution);
-                    return;
+                    return open(p, st.institution);
                 }
                 Ledger.add(p, "Экзамен: диплом", Money.of(-fee));
                 Chat.say(p, "Оплачена попытка экзамена: " + fee + " р.", ChatFormatting.YELLOW);
@@ -477,16 +467,16 @@ public final class Education {
             s = newSession(st, f, null, SessionKind.REGULAR, st.institution);
             setSession(id, s);
         }
-        sendQuestion(p, s);
+        return sendQuestion(p, s);
     }
 
-    private static void startPostExam(ServerPlayer p, int n) {
+    private static Panel startPostExam(ServerPlayer p, int n) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         Postgrad pg = Postgrad.ofLevel(n - 100);
-        if (pg == null || c.postgradStudy() != pg.level()) return;
+        if (pg == null || c.postgradStudy() != pg.level()) return null;
         if (!Npcs.nearInstitution(p, "university")) {
             Chat.say(p, "Экзамен принимают только в университете: подойдите к профессору.", ChatFormatting.RED);
-            return;
+            return null;
         }
         UUID id = p.getUUID();
         long now = System.currentTimeMillis();
@@ -496,47 +486,45 @@ public final class Education {
             long left = c.retryAt() - now;
             if (left > 0) {
                 Chat.say(p, "Пересдача возможна через " + (left / 1000 + 1) + " с.", ChatFormatting.RED);
-                open(p, "university");
-                return;
+                return open(p, "university");
             }
             int fee = feeForPost(c);
             if (!Wallet.take(p, ModItems.RUBLE, fee)) {
                 Chat.say(p, "Попытка платная: нужно " + fee + " р.", ChatFormatting.RED);
-                open(p, "university");
-                return;
+                return open(p, "university");
             }
             Ledger.add(p, "Экзамен: степень", Money.of(-fee));
             s = newSession(null, null, pg, SessionKind.POSTGRAD, "university");
             setSession(id, s);
         }
-        sendQuestion(p, s);
+        return sendQuestion(p, s);
     }
 
     /** Платные курсы: 2 вопроса, +1 разряд. */
-    public static void startCourses(ServerPlayer p) {
+    public static Panel startCourses(ServerPlayer p) {
         if (!Npcs.near(p, Npcs.HR)) {
             Chat.say(p, "Курсы ведут в отделе кадров.", ChatFormatting.RED);
-            return;
+            return null;
         }
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         if (c.job() == null) {
             Chat.say(p, "Курсы повышения квалификации — только для работающих.", ChatFormatting.RED);
-            return;
+            return null;
         }
         UUID id = p.getUUID();
         ExamSession s = session(id);
         if (s != null && s.kind() == SessionKind.COURSE) {
-            if (System.currentTimeMillis() <= s.expiresAt()) { sendQuestion(p, s); return; }
+            if (System.currentTimeMillis() <= s.expiresAt()) { return sendQuestion(p, s); }
             clearSession(id);
         }
         long today = new GameClock().day(p.getServer()).value();
         if (c.counter("course_day", -1) == (int) today) {
             Chat.say(p, "Курсы проходят раз в сутки. Приходите завтра.", ChatFormatting.RED);
-            return;
+            return null;
         }
         if (!Wallet.take(p, ModItems.RUBLE, COURSE_FEE)) {
             Chat.say(p, "Курсы платные: " + COURSE_FEE + " р.", ChatFormatting.RED);
-            return;
+            return null;
         }
         c.setCounter("course_day", (int) today);
         Ledger.add(p, "Курсы", Money.of(-COURSE_FEE));
@@ -551,16 +539,16 @@ public final class Education {
         }
         s.setExpiresAt(System.currentTimeMillis() + SESSION_MS);
         setSession(id, s);
-        sendQuestion(p, s);
+        return sendQuestion(p, s);
     }
 
-    public static void answer(ServerPlayer p, String arg) {
+    public static Panel answer(ServerPlayer p, String arg) {
         ExamSession s = session(p.getUUID());
-        if (s == null) return;
+        if (s == null) return null;
         if (s.isExpired(System.currentTimeMillis())) {
             clearSession(p.getUUID());
             Chat.say(p, "Время экзамена вышло. Начните заново.", ChatFormatting.RED);
-            return;
+            return null;
         }
         if (s.kind() == SessionKind.LESSON) {
             Lesson le = QuestionBank.lessonById(s.lessonId());
@@ -568,18 +556,18 @@ public final class Education {
                 recordTruancy(p);
                 clearSession(p.getUUID());
                 Chat.say(p, "Вы покинули аудиторию: урок аннулирован.", ChatFormatting.RED);
-                return;
+                return null;
             }
         } else if (!Npcs.nearPlace(p, s.institution())) {
             clearSession(p.getUUID());
             Chat.say(p, "Вы покинули аудиторию: экзамен аннулирован.", ChatFormatting.RED);
-            return;
+            return null;
         }
         int choice;
-        try { choice = Integer.parseInt(arg); } catch (NumberFormatException e) { return; }
-        if (choice < 0 || choice >= s.currentOptions().size()) return;
+        try { choice = Integer.parseInt(arg); } catch (NumberFormatException e) { return null; }
+        if (choice < 0 || choice >= s.currentOptions().size()) return null;
 
-        if (s.answer(choice)) sendQuestion(p, s); else finish(p, s);
+        return s.answer(choice) ? sendQuestion(p, s) : finish(p, s);
     }
 
     // ----------------------------------------------------------------- внутреннее
@@ -601,7 +589,7 @@ public final class Education {
         return session;
     }
 
-    private static void sendQuestion(ServerPlayer p, ExamSession s) {
+    private static Panel sendQuestion(ServerPlayer p, ExamSession s) {
         PanelBuilder pan = PanelBuilder.of(s.title());
         pan.progress("Вопрос " + (s.index() + 1) + " из " + s.questionCount());
         pan.text(s.currentQuestion());
@@ -612,7 +600,7 @@ public final class Education {
             pan.button("Шпаргалка (показать верный ответ)", Command.of(Kind.CHEAT), true, "Тратим одну шпаргалку");
         if (s.kind() == SessionKind.LESSON && neighborHelper(p, s.lessonId()) != null)
             pan.button("Подсказка соседа", Command.of(Kind.NEIGHBOR), true, "Сосед сдал этот урок; без награды");
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     /** Шпаргалка: списать один ответ. 25 % — КГБ назначит проверку. */
@@ -657,7 +645,7 @@ public final class Education {
         return null;
     }
 
-    private static void finish(ServerPlayer p, ExamSession s) {
+    private static Panel finish(ServerPlayer p, ExamSession s) {
         clearSession(p.getUUID());
         if (s.kind() == SessionKind.LESSON)
             p.level().playSound(null, p.blockPosition(), ModSounds.BELL, SoundSource.BLOCKS, 0.8f, 1.35f);
@@ -741,7 +729,7 @@ public final class Education {
                 : Command.of(Kind.STUDY, s.institution()));
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     private static String reward(ServerPlayer p, Stage st, boolean extra) {
@@ -830,29 +818,29 @@ public final class Education {
     }
 
     /** Запуск урока: аргумент — id урока (sch101-1, uni-core-2, …). Проверено на сервере. */
-    public static void startLesson(ServerPlayer p, String arg) {
+    public static Panel startLesson(ServerPlayer p, String arg) {
         Lesson le = QuestionBank.lessonById(arg);
-        if (le == null) return;
+        if (le == null) return null;
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         if (c.hasLesson(le.id())) {
             Chat.say(p, "Урок «" + le.title() + "» уже сдан.", ChatFormatting.YELLOW);
-            return;
+            return null;
         }
         if ("sch102-2".equals(le.id()) && !Wallet.take(p, Items.OAK_PLANKS, PRACTICE_PLANKS)) {
             Chat.say(p, "К уроку «Труд» нужно принести 8 досок.", ChatFormatting.RED);
-            return;
+            return null;
         }
         String blocked = lessonBlockReason(c, le);
-        if (blocked != null) { returnPlanks(p, le); Chat.say(p, blocked, ChatFormatting.RED); return; }
+        if (blocked != null) { returnPlanks(p, le); Chat.say(p, blocked, ChatFormatting.RED); return null; }
         if (!lessonOrderOk(c, le)) {
             returnPlanks(p, le);
             Chat.say(p, "Сначала сдайте предыдущий урок этого кабинета.", ChatFormatting.RED);
-            return;
+            return null;
         }
         if (!inLessonRoom(p, le)) {
             returnPlanks(p, le);
             Chat.say(p, "Урок сдаётся в кабинете преподавателя.", ChatFormatting.RED);
-            return;
+            return null;
         }
         var educationState = SovietWorld.active().profile(p.getUUID()).education();
         long now = System.currentTimeMillis();
@@ -863,7 +851,7 @@ public final class Education {
             if (!Wallet.take(p, ModItems.RUBLE, fee)) {
                 returnPlanks(p, le);
                 Chat.say(p, "Пересдача возможна через " + ((until - now) / 1000 + 1) + " с. (ускорить — " + fee + " р.)", ChatFormatting.RED);
-                return;
+                return null;
             }
             Ledger.add(p, "Досрочная пересдача: " + le.title(), Money.of(-fee));
             Chat.say(p, "Оплачена досрочная пересдача: " + fee + " р.", ChatFormatting.YELLOW);
@@ -882,7 +870,7 @@ public final class Education {
         }
         setSession(id, s);
         p.level().playSound(null, p.blockPosition(), ModSounds.BELL, SoundSource.BLOCKS, 0.8f, 1.0f);
-        sendQuestion(p, s);
+        return sendQuestion(p, s);
     }
 
     // ------------------------------------------------- реформа: окна и навигация
@@ -915,32 +903,33 @@ public final class Education {
     }
 
     /** Клик по преподавателю: его кабинет (директор/декан — служебное окно). */
-    public static void openTeacher(ServerPlayer p, String teacherId) {
+    public static Panel openTeacher(ServerPlayer p, String teacherId) {
         Teacher t = NpcRegistry.teacher(teacherId);
-        if (t == null) return;
-        if (teacherId.equals("sch203")) { openDirector(p); return; }
-        if (teacherId.equals("uni104") || teacherId.equals("uni204") || teacherId.equals("uni304")) { openDean(p, t); return; }
-        openCabinet(p, t);
+        if (t == null) return null;
+        if (teacherId.equals("sch203")) { return openDirector(p); }
+        if (teacherId.equals("uni104") || teacherId.equals("uni204") || teacherId.equals("uni304")) { return openDean(p, t); }
+        return openCabinet(p, t);
     }
 
     /** Навигация «назад» без повторной проверки близости. */
-    public static void studyBack(ServerPlayer p, String arg) {
-        if (arg.startsWith("school:")) openSchoolFloor(p, arg.substring(7));
-        else if (arg.startsWith("uni:")) openUniversityFloor(p, arg.substring(4));
-        else if (arg.equals("school") || arg.equals("university")) open(p, arg);
+    public static Panel studyBack(ServerPlayer p, String arg) {
+        if (arg.startsWith("school:")) return openSchoolFloor(p, arg.substring(7));
+        if (arg.startsWith("uni:")) return openUniversityFloor(p, arg.substring(4));
+        if (arg.equals("school") || arg.equals("university")) return open(p, arg);
+        return null;
     }
 
     /** Конспекты кабинета (окно урока). */
-    public static void openLessonNote(ServerPlayer p, String teacherId) {
+    public static Panel openLessonNote(ServerPlayer p, String teacherId) {
         Teacher t = NpcRegistry.teacher(teacherId);
-        if (t == null) return;
+        if (t == null) return null;
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         List<Lesson> ls = QuestionBank.lessonsOfTeacher(teacherId);
         Lesson nextCheck = null;
         for (Lesson l : ls) if (!c.hasLesson(l.id())) { nextCheck = l; break; }
         if (nextCheck != null && !lessonOrderOk(c, nextCheck)) {
             Chat.say(p, "Сначала сдайте предыдущий урок этого кабинета (урок " + (nextCheck.number() - 1) + ").", ChatFormatting.RED);
-            return;
+            return null;
         }
         PanelBuilder pan = PanelBuilder.of("Конспекты · КАБ. " + t.cabinet());
         for (int i = 0; i < ls.size(); i++) {
@@ -950,10 +939,10 @@ public final class Education {
             if (i + 1 < ls.size()) pan.text("");
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openCabinet(ServerPlayer p, Teacher t) {
+    private static Panel openCabinet(ServerPlayer p, Teacher t) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         String inst = t.id().startsWith("sch") ? "ШКОЛА №1" : "УНИВЕРСИТЕТ";
         List<Lesson> ls = QuestionBank.lessonsOfTeacher(t.id());
@@ -961,7 +950,7 @@ public final class Education {
         for (Lesson l : ls) if (!c.hasLesson(l.id())) { nextCheck = l; break; }
         if (nextCheck != null && !lessonOrderOk(c, nextCheck)) {
             Chat.say(p, "Сначала сдайте предыдущий урок этого кабинета (урок " + (nextCheck.number() - 1) + ").", ChatFormatting.RED);
-            return;
+            return null;
         }
         int done = countPassed(c, ls);
         PanelBuilder pan = PanelBuilder.of(inst + " · КАБ. " + t.cabinet() + " · " + t.shortName().toUpperCase(java.util.Locale.ROOT));
@@ -988,10 +977,10 @@ public final class Education {
             examButton(pan, p, c, Stage.SCHOOL_2, null, SessionKind.REGULAR);
         pan.button("Конспект", Command.of(Kind.LESSON_NOTE, t.id()));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openSchoolReform(ServerPlayer p, Career c) {
+    private static Panel openSchoolReform(ServerPlayer p, Career c) {
         List<Lesson> st1 = QuestionBank.schoolStageLessons(1);
         List<Lesson> st2 = QuestionBank.schoolStageLessons(2);
         List<Lesson> st3 = QuestionBank.schoolStageLessons(3);
@@ -1016,10 +1005,10 @@ public final class Education {
         pan.button("1 этаж · Начальная и средняя · " + d1 + "/8", Command.of(Kind.STUDY_BACK, "school:1"));
         pan.button("2 этаж · Старшая школа · " + d2 + "/8", Command.of(Kind.STUDY_BACK, "school:2"));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openSchoolFloor(ServerPlayer p, String arg) {
+    private static Panel openSchoolFloor(ServerPlayer p, String arg) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         int floor = "2".equals(arg) ? 2 : 1;
         PanelBuilder pan = PanelBuilder.of("ШКОЛА №1 · " + floor + " ЭТАЖ");
@@ -1036,10 +1025,10 @@ public final class Education {
         if (floor == 2) pan.text("КАБ. 204 · Актовый зал");
         pan.button("Назад", Command.of(Kind.STUDY, "school"));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openDirector(ServerPlayer p) {
+    private static Panel openDirector(ServerPlayer p) {
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         PanelBuilder pan = PanelBuilder.of("ШКОЛА №1 · КАБ. 203 · ДИРЕКТОР П. С. ГРОМОВ");
         if (c.stage() < 2) {
@@ -1054,15 +1043,15 @@ public final class Education {
                      "Дорога в университет — деканаты на 1–3 этажах.");
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openUniversityReform(ServerPlayer p, Career c) {
+    private static Panel openUniversityReform(ServerPlayer p, Career c) {
         PanelBuilder pan = PanelBuilder.of("УНИВЕРСИТЕТ");
         if (c.stage() < 3) {
             pan.text("Без аттестата зрелости вас не примут. Сначала закончите школу.");
             pan.button("В школу", Command.of(Kind.STUDY, "school"));
-            pan.close(); Ui.send(p, pan); return;
+            pan.close(); return pan.build();
         }
         if (c.hasDegrees()) {
             List<String> t = new ArrayList<>();
@@ -1087,7 +1076,7 @@ public final class Education {
         pan.button("3 этаж · Строительный · " + facultyProgress(c, 2), Command.of(Kind.STUDY_BACK, "uni:3"));
         postgradButtons(pan, p, c);
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     private static String facultyProgress(Career c, int index) {
@@ -1095,7 +1084,7 @@ public final class Education {
         return countPassed(c, QuestionBank.facultyLessons(f)) + "/12";
     }
 
-    private static void openUniversityFloor(ServerPlayer p, String arg) {
+    private static Panel openUniversityFloor(ServerPlayer p, String arg) {
         int floor = "2".equals(arg) ? 2 : "3".equals(arg) ? 3 : 1;
         Faculty fac = Faculty.values()[floor - 1];
         Career c = SovietWorld.active().profile(p.getUUID()).career();
@@ -1114,10 +1103,10 @@ public final class Education {
         }
         pan.button("Назад", Command.of(Kind.STUDY, "university"));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    private static void openDean(ServerPlayer p, Teacher t) {
+    private static Panel openDean(ServerPlayer p, Teacher t) {
         Faculty f = switch (t.id()) {
             case "uni104" -> Faculty.MINING;
             case "uni204" -> Faculty.AGRO;
@@ -1183,7 +1172,7 @@ public final class Education {
                      "Сначала получите диплом там — второе высшее открывается после выпуска.");
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     private static Journal.Note groupNote(String title, String shortTitle, Career c, List<Lesson> ls) {

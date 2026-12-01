@@ -119,7 +119,8 @@ Bench.DAY/USED/TABLES/SESSION, Border.PASS_UNTIL/END_PENDING, Radio.RADIOS/HEARD
 
 - Логика + UI: `Brigade.open/create/join/leave` строят `Panel` и зовут `Ui.send`;
   `Education` строит панели экзаменов; `Transport.open` — панель вокзала.
-  Сервис нельзя вызвать без клиента.
+  Сервис нельзя вызвать без клиента. *(Закрыто в фазе 6: службы возвращают `Panel`,
+  отправляет оболочка.)*
 - Логика + Minecraft: чистые правила (брак 5 %, разряд, цены) переплетены
   с `ServerPlayer`, `ItemStack`, `BlockPos`. Чистую логику нельзя
   протестировать без запуска игры.
@@ -664,8 +665,17 @@ HUD и «Личное дело» читают `PlayerProfile` и мир. Сох�
 полей), `persistence.JsonStateStore` (файл/Gson/`.corrupt`/атомарная запись) и
 миграторы `V6ToV7`/`V7ToV8`; загрузкой, сохранением и автосейвом управляет
 `core.SovietWorld`. `/ussr` стал тонким `core.UssrCommand` с неизменным HELP-текстом.
-Версия файла по-прежнему 8. Регрессии: `python3 tests/run_all.py` — 160/160
-(добавлены `tests/test_ui_commands.py` и `tests/test_persistence.py`).
+
+Отправка окон вынесена в оболочку целиком: `Ui.send` не зовёт больше никто, кроме
+самого `ui.Ui`; службы (`Education`, `Jobs`, `Brigades`, `Production`, `Mail`,
+`Station`/`Train`/`Transport`, `Canteen`, `Watchman`) возвращают `Panel` или `null`,
+а показывает его `Ui.show(player, panel)` из `ui.Actions`, `Npcs`, `MailboxBlock`,
+`UssrCommand`, обработчиков взаимодействия и `Bench`. Доминошный стол сообщает об
+изменениях через подписку (`DominoGame.presenter`, `refresh`, `forEachViewer`),
+рассылку панелей по-прежнему делает оболочка. Переходный `TalonsPersistence` влит в
+`economy.Talons` (`save/load(WorldState)`) и удалён; версия файла по-прежнему 8.
+Регрессии: `python3 tests/run_all.py` — 164/164 (`tests/test_ui_commands.py` теперь
+ловит и отправку панелей вне оболочки, и возврат `Panel` службами).
 Java-сборка и ручной прогон в Minecraft не проверены: в среде нет JDK и Gradle.
 
 1. `ui.Command` (sealed) + `ui.Actions` (диспетчер без `switch` по строкам).

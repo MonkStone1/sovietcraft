@@ -2,6 +2,7 @@ package ru.sovietcraft;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
 import ru.sovietcraft.ui.Ui;
@@ -63,11 +64,11 @@ public final class Watchman {
         if (!entity.getTags().contains(TAG)) return InteractionResult.PASS;
         if (level.isClientSide || !(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
-        open(sp);
+        Ui.show(sp, open(sp));
         return InteractionResult.SUCCESS;
     }
 
-    public static void open(ServerPlayer p) {
+    public static Panel open(ServerPlayer p) {
         long time = new GameClock().timeOfDay(p.getServer());
         boolean night = time >= 13000 && time < 23000;
         int rub = Currency.balance(p);
@@ -79,21 +80,21 @@ public final class Watchman {
             "Шпаргалка — " + CHEATSHEET_PRICE + " р.: один верный ответ. Только осторожно: кто увидит — тому КГБ.");
         pan.button("Купить шпаргалку — " + CHEATSHEET_PRICE + " р.", Command.of(Kind.CHEAT_BUY), rub >= CHEATSHEET_PRICE, "Один верный ответ на один вопрос");
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    public static void buyCheatSheet(ServerPlayer p) {
+    public static Panel buyCheatSheet(ServerPlayer p) {
         if (!near(p)) {
             Chat.say(p, "Вы отошли от входа в школу.", ChatFormatting.RED);
-            return;
+            return null;
         }
         if (!Wallet.take(p, ModItems.RUBLE, CHEATSHEET_PRICE)) {
             Chat.say(p, "Не хватает денег: шпаргалка стоит " + CHEATSHEET_PRICE + " р.", ChatFormatting.RED);
-            return;
+            return null;
         }
         Ledger.add(p, "Вахтёр: шпаргалка", Money.of(-CHEATSHEET_PRICE));
         Wallet.give(p, new ItemStack(ModItems.CHEATSHEET));
         Chat.bar(p, "Шпаргалка. Осторожнее на занятиях.");
-        open(p);
+        return open(p);
     }
 }

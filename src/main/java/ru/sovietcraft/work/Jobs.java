@@ -2,9 +2,9 @@ package ru.sovietcraft.work;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.education.Education;
 import ru.sovietcraft.Ledger;
@@ -125,7 +125,7 @@ public final class Jobs {
         }
     }
 
-    public static void openHr(ServerPlayer p) {
+    public static Panel openHr(ServerPlayer p) {
         Job cur = current(p);
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         PanelBuilder pan = PanelBuilder.of("Отдел кадров");
@@ -144,16 +144,16 @@ public final class Jobs {
         pan.button("Курсы (повышение разряда)", Command.of(Kind.COURSES), true, "Платные курсы: 2 вопроса, +1 разряд. Стоимость " + Education.COURSE_FEE + " р.");
         pan.button("Уволиться", Command.of(Kind.JOB_QUIT), cur != null, cur == null ? "Вы нигде не работаете." : null);
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    public static void apply(ServerPlayer p, String arg) {
+    public static Panel apply(ServerPlayer p, String arg) {
         if (!Npcs.near(p, Npcs.HR)) {
             Chat.say(p, "Устраиваться на работу нужно через отдел кадров.", ChatFormatting.RED);
-            return;
+            return null;
         }
         Job j = Job.of(arg);
-        if (j == null) return;
+        if (j == null) return null;
         String why = j.check(p);
         if (why != null) {
             Chat.say(p, "Отказано: " + why, ChatFormatting.RED);
@@ -167,16 +167,16 @@ public final class Jobs {
             Chat.say(p, "Вы приняты на должность «" + j.title() + "». Зарплата " + wageFor(p) + " р./сутки.",
                 ChatFormatting.GREEN);
         }
-        openHr(p);
+        return openHr(p);
     }
 
-    public static void quit(ServerPlayer p) {
-        if (!Npcs.near(p, Npcs.HR)) return;
+    public static Panel quit(ServerPlayer p) {
+        if (!Npcs.near(p, Npcs.HR)) return null;
         Career c = SovietWorld.active().profile(p.getUUID()).career();
         c.setJob(null);
         c.setSeniority(0);
         c.setJobSinceDay(-1);
         Chat.say(p, "Вы уволены по собственному желанию.", ChatFormatting.YELLOW);
-        openHr(p);
+        return openHr(p);
     }
 }

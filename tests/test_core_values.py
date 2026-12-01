@@ -159,8 +159,10 @@ def test_currency_limits_belong_to_player_profiles_and_keep_the_v8_shape():
     assert "profile.currency()" in talons
     assert "profile.currency().savedPurchases()" in talons
     assert "currency().restorePurchases(record)" in talons
-    persistence = javasrc.strip_comments(javasrc.read_java("TalonsPersistence"))
-    assert "data.economy().bought()" in persistence and "Talons.saveBought" in persistence
+    assert "public static void save(WorldState data)" in talons
+    assert "public static void load(WorldState data)" in talons
+    assert "data.economy().bought()" in talons, "записи лимита лежат в снимке мира"
+    assert not javasrc.java_path("TalonsPersistence").exists(), "переходный адаптер влит в economy.Talons"
 
 
 def test_ration_limits_and_daily_issuance_live_on_the_player_profile():
@@ -309,7 +311,7 @@ def test_profile_state_loaders_clear_existing_state_before_restore():
     assert "profile.plan().reset()" in javasrc.method_body(plan, "public static void load(")
 
     talons = javasrc.strip_comments(javasrc.read_java("economy/Talons"))
-    assert "profile.currency().reset()" in javasrc.method_body(talons, "public static void loadBought(")
+    assert "profile.currency().reset()" in javasrc.method_body(talons, "public static void load(WorldState data)")
 
     production = javasrc.strip_comments(javasrc.read_java("work/Production"))
     assert "reset();" in javasrc.method_body(production, "static void load(")

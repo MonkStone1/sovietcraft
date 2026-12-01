@@ -1,6 +1,7 @@
 package ru.sovietcraft.core;
 
 import ru.sovietcraft.Canteen;
+import ru.sovietcraft.ui.Ui;
 import ru.sovietcraft.Farcovshik;
 import ru.sovietcraft.Npcs;
 import ru.sovietcraft.city.City;
@@ -72,7 +73,7 @@ public final class UssrCommand {
         root.then(Commands.literal("brigade")
             .then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> {
                 ServerPlayer p = ctx.getSource().getPlayerOrException();
-                Brigades.create(p, StringArgumentType.getString(ctx, "name"));
+                Ui.show(p, Brigades.create(p, StringArgumentType.getString(ctx, "name")));
                 return 1;
             })));
 

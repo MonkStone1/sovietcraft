@@ -11,6 +11,8 @@ import ru.sovietcraft.economy.Currency;
 import ru.sovietcraft.player.Money;
 import ru.sovietcraft.player.Wallet;
 
+import ru.sovietcraft.ui.Panel;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -32,29 +34,28 @@ public final class Train {
     private Train() { }
 
     /** Обрабатывает команды «купить билет», «ехать» и «вернуться». */
-    public static void ride(ServerPlayer p, String arg) {
+    public static Panel ride(ServerPlayer p, String arg) {
         if ("home".equals(arg)) {
             if (SovietWorld.active().profile(p.getUUID()).transport().isAway()) goHome(p);   // только тем, кто уже в другом городе
-            return;
+            return null;
         }
         if (!Npcs.nearStation(p)) {
             Chat.say(p, "Билеты продаёт касса вокзала: подойдите к кассиру.", ChatFormatting.RED);
-            return;
+            return null;
         }
-        if ("buy".equals(arg)) { Station.buyTalon(p); return; }
-        if (!"train".equals(arg)) return;
+        if ("buy".equals(arg)) return Station.buyTalon(p);
+        if (!"train".equals(arg)) return null;
 
         MinecraftServer server = p.getServer();
         if (!isTrainDay(p)) {
             Chat.say(p, "Сегодня поезд не ходит. Ближайший рейс через " + daysToTrain(p) + " сут.", ChatFormatting.RED);
-            Station.open(p);
-            return;
+            return Station.open(p);
         }
         if (SovietWorld.active().profile(p.getUUID()).transport().isAway()) {
             Chat.say(p, "Вы уже в другом городе. Дождитесь обратного рейса.", ChatFormatting.YELLOW);
-            return;
+            return null;
         }
-        if (!pay(p)) return;
+        if (!pay(p)) return Station.open(p);
         Town.ensureTownReady(server);
         ServerLevel ow = server.overworld();
         ow.getChunk(Town.trainX >> 4, Town.trainZ >> 4);
@@ -70,6 +71,7 @@ public final class Train {
         Medals.inc(p, "train");
         Chat.say(p, "Поезд «Другой город». Вы на вокзале посёлка в " + TRAIN_DISTANCE
             + " блоках от Союза. Через 10 минут рейс назад — не опаздывайте.", ChatFormatting.GOLD);
+        return null;
     }
 
     static boolean isTrainDay(ServerPlayer p) {
@@ -93,7 +95,6 @@ public final class Train {
         }
         Chat.say(p, "Билет стоит " + TRAIN_FARE_TALON + " транспортных талона или "
             + TRAIN_FARE_RUBLE + " р. Транспортные талоны — в кассе вокзала.", ChatFormatting.RED);
-        Station.open(p);
         return false;
     }
 

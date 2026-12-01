@@ -4,9 +4,9 @@ import ru.sovietcraft.persistence.WorldState;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
-import ru.sovietcraft.ui.Ui;
 
 import ru.sovietcraft.city.City;
 
@@ -84,11 +84,11 @@ public final class Mail {
     // --------------------------------------------------------------------- окна
 
     /** ПКМ по блоку ящиков: список квартир подъезда. */
-    public static void openBox(ServerPlayer p, BlockPos pos) {
+    public static Panel openBox(ServerPlayer p, BlockPos pos) {
         int base = City.mailBase(pos);
         if (base < 0) {
             Chat.say(p, "Ящики пусты и заколочены.", ChatFormatting.GRAY);
-            return;
+            return null;
         }
         OPENED.put(p.getUUID(), pos);
         int own = aptOf(p.getUUID());
@@ -106,7 +106,7 @@ public final class Mail {
             }
         }
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     private static boolean nearBox(ServerPlayer p) {
@@ -119,11 +119,11 @@ public final class Mail {
     }
 
     /** Действие «mail_box»: выбрана ячейка. Своя — список писем, чужая — штраф. */
-    public static void box(ServerPlayer p, String arg) {
-        if (!nearBox(p)) return;
+    public static Panel box(ServerPlayer p, String arg) {
+        if (!nearBox(p)) return null;
         int apt = parse(arg);
-        if (apt < 0 || apt >= 120) return;
-        if (apt == aptOf(p.getUUID())) { list(p, apt); return; }
+        if (apt < 0 || apt >= 120) return null;
+        if (apt == aptOf(p.getUUID())) { return list(p, apt); }
 
         if (!PlayerAccess.exempt(p)) {
             SovietWorld.active().profile(p.getUUID()).changeRating(-1);
@@ -133,16 +133,18 @@ public final class Mail {
                 Kgb.schedule(p.getServer(), p, 200);
             }
         }
+        return null;
     }
 
     /** Действие «mail_list»: список писем своего ящика. */
-    public static void list(ServerPlayer p, String arg) {
-        if (!nearBox(p)) return;
+    public static Panel list(ServerPlayer p, String arg) {
+        if (!nearBox(p)) return null;
         int apt = parse(arg);
-        if (apt == aptOf(p.getUUID())) list(p, apt);
+        if (apt == aptOf(p.getUUID())) return list(p, apt);
+        return null;
     }
 
-    private static void list(ServerPlayer p, int apt) {
+    private static Panel list(ServerPlayer p, int apt) {
         List<Letter> ls = letters(apt);
         PanelBuilder pan = PanelBuilder.of("Ваш почтовый ящик");
         if (ls.isEmpty()) pan.text("В ящике пусто. Только пыль и реклама пятилетки.");
@@ -154,30 +156,30 @@ public final class Mail {
         }
         pan.button("К ящикам", Command.of(Kind.MAIL_BACK));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    public static void back(ServerPlayer p) {
+    public static Panel back(ServerPlayer p) {
         BlockPos pos = OPENED.get(p.getUUID());
-        if (pos != null) openBox(p, pos);
+        return pos == null ? null : openBox(p, pos);
     }
 
     /** Действие «mail_read»: «квартира:номер письма». */
-    public static void read(ServerPlayer p, String arg) {
-        if (!nearBox(p)) return;
+    public static Panel read(ServerPlayer p, String arg) {
+        if (!nearBox(p)) return null;
         String[] a = arg.split(":");
-        if (a.length != 2) return;
+        if (a.length != 2) return null;
         int apt = parse(a[0]), idx = parse(a[1]);
-        if (apt != aptOf(p.getUUID())) return;
+        if (apt != aptOf(p.getUUID())) return null;
         List<Letter> ls = letters(apt);
-        if (idx < 0 || idx >= ls.size()) return;
+        if (idx < 0 || idx >= ls.size()) return null;
         Letter l = ls.get(idx);
         l.read = true;
         PanelBuilder pan = PanelBuilder.of(l.subject);
         pan.text("От: " + l.from + ", сутки " + l.day, "", l.body, "", "Прочитано.");
         pan.button("К письмам", Command.of(Kind.MAIL_LIST, String.valueOf(apt)));
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
     // ------------------------------------------------------------ сохранение

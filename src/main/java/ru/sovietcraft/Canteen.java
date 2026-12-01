@@ -2,6 +2,7 @@ package ru.sovietcraft;
 
 import ru.sovietcraft.ui.Command;
 import ru.sovietcraft.ui.Command.Kind;
+import ru.sovietcraft.ui.Panel;
 import ru.sovietcraft.ui.PanelBuilder;
 
 import ru.sovietcraft.ui.Ui;
@@ -71,11 +72,11 @@ public final class Canteen {
             else Chat.say(sp, "Сырьё принимают на приёмке в цеху (надпись «ЦЕХ» на площади).", ChatFormatting.YELLOW);
             return InteractionResult.SUCCESS;
         }
-        open(sp);
+        Ui.show(sp, open(sp));
         return InteractionResult.SUCCESS;
     }
 
-    public static void open(ServerPlayer p) {
+    public static Panel open(ServerPlayer p) {
         int talons = Wallet.count(p, ModItems.TALON), rub = Currency.balance(p);
         PanelBuilder pan = PanelBuilder.of("Столовая");
         pan.text("Буфетчица: «Не задерживайте очередь, граждане!»",
@@ -87,13 +88,13 @@ public final class Canteen {
         pan.button("Бутерброд с докторской — " + SANDWICH_RUB + " р.", Command.of(Kind.CANTEEN_BUY, "sandwich"), rub >= SANDWICH_RUB, "Сытость 4");
         pan.button("Газировка — " + SODA_RUB + " р.", Command.of(Kind.CANTEEN_BUY, "soda"), rub >= SODA_RUB, "Сытость 1, скорость на 30 с");
         pan.close();
-        Ui.send(p, pan);
+        return pan.build();
     }
 
-    public static void buy(ServerPlayer p, String arg) {
+    public static Panel buy(ServerPlayer p, String arg) {
         if (!near(p)) {
             Chat.say(p, "Вы отошли от буфета.", ChatFormatting.RED);
-            return;
+            return null;
         }
         switch (arg) {
             case "cutlet" -> {
@@ -103,26 +104,26 @@ public final class Canteen {
                 } else if (Wallet.take(p, ModItems.RUBLE, CUTLET_RUB)) {
                     Ledger.add(p, "Столовая: котлета", Money.of(-CUTLET_RUB));
                     Wallet.give(p, new ItemStack(ModItems.CUTLET));
-                } else return;
+                } else return null;
             }
             case "compote" -> {
-                if (!Wallet.take(p, ModItems.TALON, COMPOTE_TALONS)) return;
+                if (!Wallet.take(p, ModItems.TALON, COMPOTE_TALONS)) return null;
                 Wallet.give(p, new ItemStack(ModItems.COMPOTE));
             }
             case "sandwich" -> {
-                if (!Wallet.take(p, ModItems.RUBLE, SANDWICH_RUB)) return;
+                if (!Wallet.take(p, ModItems.RUBLE, SANDWICH_RUB)) return null;
                 Ledger.add(p, "Столовая: бутерброд", Money.of(-SANDWICH_RUB));
                 Wallet.give(p, new ItemStack(ModItems.SANDWICH));
             }
             case "soda" -> {
-                if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) return;
+                if (!Wallet.take(p, ModItems.RUBLE, SODA_RUB)) return null;
                 Ledger.add(p, "Столовая: газировка", Money.of(-SODA_RUB));
                 Wallet.give(p, new ItemStack(ModItems.SODA));
             }
-            default -> { return; }
+            default -> { return null; }
         }
         Chat.bar(p, "Получено. Приятного аппетита!");
-        open(p);
+        return open(p);
     }
 
     /** Автомат газировки: 1 рубль — один стакан. */

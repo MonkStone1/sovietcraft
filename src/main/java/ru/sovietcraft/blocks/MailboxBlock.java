@@ -17,6 +17,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.BlockGetter;
 import ru.sovietcraft.Mail;
+import ru.sovietcraft.ui.Ui;
 
 /** Почтовые ящики подъезда (10 ячеек — по числу квартир секции). */
 public class MailboxBlock extends HorizontalDirectionalBlock {
@@ -51,7 +52,7 @@ public class MailboxBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && player instanceof ServerPlayer sp) Mail.openBox(sp, pos);
+        if (!level.isClientSide && player instanceof ServerPlayer sp) Ui.show(sp, Mail.openBox(sp, pos));
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

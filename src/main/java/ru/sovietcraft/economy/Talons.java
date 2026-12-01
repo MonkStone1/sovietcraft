@@ -4,6 +4,7 @@ import ru.sovietcraft.Ledger;
 import ru.sovietcraft.ModItems;
 import ru.sovietcraft.core.Chat;
 import ru.sovietcraft.core.SovietWorld;
+import ru.sovietcraft.persistence.WorldState;
 import ru.sovietcraft.player.CurrencyState;
 import ru.sovietcraft.player.Money;
 import ru.sovietcraft.player.PlayerProfile;
@@ -44,18 +45,19 @@ public final class Talons {
         Chat.say(player, "Талон куплен (" + bought + "/" + TALON_DAILY_LIMIT + " за сутки).", ChatFormatting.GREEN);
     }
 
-    /** Writes legacy purchase-limit records while keeping the profile as the owner. */
-    public static void saveBought(Map<String, long[]> saved) {
+    /** Записывает легаси-записи суточного лимита в снимок мира: профиль остаётся владельцем. */
+    public static void save(WorldState data) {
+        Map<String, long[]> saved = data.economy().bought();
         for (PlayerProfile profile : SovietWorld.active().profiles()) {
             long[] record = profile.currency().savedPurchases();
             if (record != null) saved.put(profile.id().toString(), record);
         }
     }
 
-    /** Restores v8 purchase-limit records into their owning player profiles. */
-    public static void loadBought(Map<String, long[]> saved) {
+    /** Восстанавливает записи v8 из снимка мира в профили игроков. */
+    public static void load(WorldState data) {
         for (PlayerProfile profile : SovietWorld.active().profiles()) profile.currency().reset();
-        saved.forEach((id, record) -> SovietWorld.active().profile(UUID.fromString(id))
+        data.economy().bought().forEach((id, record) -> SovietWorld.active().profile(UUID.fromString(id))
             .currency().restorePurchases(record));
     }
 }
