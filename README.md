@@ -128,6 +128,9 @@ python3 tests/run_all.py city    # только модули, в имени ко
 pytest tests                     # если удобнее pytest
 ```
 
+На GitHub всё это запускается само (`.github/workflows/ci.yml`): на каждый коммит в pull request
+и после мерджа в main — сначала python-тесты, затем `gradle build` (компиляция мода + `checkOverlap`).
+
 Тесты не запускают игру: они читают `src/main/java` и `src/main/resources` как текст,
 поэтому работают на любой машине с python3 (3.9+) и за секунду ловят то, что иначе
 видно только в игре.
