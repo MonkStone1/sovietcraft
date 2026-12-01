@@ -13,6 +13,9 @@ on:
 
 permissions:
   contents: read
+  # нужно шагу ниже: при падении сборки он пишет ошибки комментарием в PR,
+  # чтобы автор без локального JDK видел текст ошибки компилятора
+  pull-requests: write
 
 # Устаревший запуск в том же PR отменяем (новый коммит перекрывает старый),
 # на main — не отменяем: каждый коммит main должен быть проверен.
@@ -57,4 +60,22 @@ jobs:
           python-version: '3.12'
       # То же, что build.bat: check (checkOverlap + пустой test) + assemble (jar, remapJar).
       - name: gradle build
-        run: gradle build --console=plain
+        run: gradle build --console=plain 2>&1 | tee build.log
+      # В песочнице без JDK автор кода не может увидеть вывод компилятора,
+      # а экран Actions слишком далеко: складываем ошибки в комментарий PR.
+      - name: Ошибки сборки в PR
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo 'Сборка упала. Хвост вывода и все строки с ошибками:'
+            echo '```'
+            grep -E 'error:|error;|What went wrong|FAILURE:|> Task .* FAILED|cannot find symbol|symbol:' build.log 2>/dev/null | head -120 || true
+            echo '```'
+            echo 'Последние 25 строк:'
+            echo '```'
+            tail -n 25 build.log 2>/dev/null || echo 'build.log не создан'
+            echo '```'
+          } > report.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file report.md
