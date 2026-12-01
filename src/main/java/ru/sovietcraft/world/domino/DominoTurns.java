@@ -19,7 +19,7 @@ final class DominoTurns {
         return true;
     }
 
-    static void placeInternal(DominoGame game, Player me, int index, boolean leftSide){
+    static void placeInternal(DominoGame game, DominoGame.Player me, int index, boolean leftSide){
         DominoGame.Tile t = me.hand().get(index);
         if (game.board.isEmpty()) {
             game.board.add(new DominoGame.Tile(t.a(), t.b()));

@@ -128,15 +128,15 @@ final class DominoLobby {
         game.forcedFirst = bestTile;
     }
 
-    static DominoGame.Tile findTile(List<Tile> list, int a, int b){
+    static DominoGame.Tile findTile(List<DominoGame.Tile> list, int a, int b){
         for (DominoGame.Tile t : list) if (t.a() == a && t.b() == b) return t;
         return null;
     }
 
     static List<DominoGame.Tile> allTiles(){
         List<DominoGame.Tile> all = new ArrayList<>();
-        for (int a = 0; a <= game.MAX_PIP; a++)
-            for (int b = a; b <= game.MAX_PIP; b++) all.add(new DominoGame.Tile(a, b));
+        for (int a = 0; a <= DominoGame.MAX_PIP; a++)
+            for (int b = a; b <= DominoGame.MAX_PIP; b++) all.add(new DominoGame.Tile(a, b));
         return all;
     }
 }

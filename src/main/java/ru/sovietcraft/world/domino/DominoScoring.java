@@ -18,7 +18,7 @@ final class DominoScoring {
         ServerPlayer winnerPlayer = game.server != null ? game.server.getPlayerList().getPlayer(w.id) : null;
         if (winnerPlayer != null) Bench.reward(winnerPlayer);
         for (int i = 0; i < game.players.size(); i++)
-            if (i != winner) applyLoss(game.players.get(i));
+            if (i != winner) applyLoss(game, game.players.get(i));
 
         if (checkGameOver(game)) {
             game.phase = DominoGame.Phase.GAME_OVER;
@@ -54,7 +54,7 @@ final class DominoScoring {
         game.refresh();
     }
 
-    static void applyLoss(DominoGame game, Player p){
+    static void applyLoss(DominoGame game, DominoGame.Player p){
         int penalty = pips(p);
         if (p.hand().size() == 1) {
             DominoGame.Tile t = p.hand().get(0);
@@ -65,7 +65,7 @@ final class DominoScoring {
         p.setEggs(penalty < 13 ? penalty : 0);
     }
 
-    static int pips(Player p){
+    static int pips(DominoGame.Player p){
         int sum = 0;
         for (DominoGame.Tile t : p.hand()) sum += t.pips();
         return sum;

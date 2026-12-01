@@ -64,13 +64,13 @@ final class DominoTable {
     static DominoGame.Pos peekLeftPlace(DominoGame game){
         if (game.board.isEmpty() || game.boardCoords.isEmpty()) return new DominoGame.Pos(game.GRID_CX, game.GRID_CY);
         DominoGame.Pos head = game.boardCoords.get(0);
-        return new DominoGame.Pos(head.x, head.y);
+        return new DominoGame.Pos(head.x(), head.y());
     }
 
     static DominoGame.Pos peekRightPlace(DominoGame game){
         if (game.board.isEmpty() || game.boardCoords.isEmpty()) return new DominoGame.Pos(game.GRID_CX, game.GRID_CY);
         DominoGame.Pos tail = game.boardCoords.get(game.boardCoords.size() - 1);
-        return new DominoGame.Pos(tail.x, tail.y);
+        return new DominoGame.Pos(tail.x(), tail.y());
     }
 
     static int cells(DominoGame.Tile t){ return t.isDouble() ? 1 : 2; }

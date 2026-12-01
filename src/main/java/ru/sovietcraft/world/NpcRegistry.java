@@ -6,6 +6,7 @@ import ru.sovietcraft.education.Teacher;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 
 import java.util.List;
 

@@ -57,33 +57,33 @@ final class EducationLabs {
 
     static void takeLabItems(ServerPlayer p, Faculty f) {
         switch (f) {
-            case MINING -> { Wallet.take(p, Items.COAL, Education.LAB_COAL); Wallet.take(p, Items.IRON_ORE, LAB_IRON_ORE); }
-            case AGRO -> { Wallet.take(p, Items.WHEAT, Education.LAB_WHEAT); Wallet.take(p, Items.POTATO, LAB_POTATO); }
-            default -> { Wallet.take(p, Items.COBBLESTONE, Education.LAB_COBBLE); Wallet.take(p, Items.GLASS, LAB_GLASS); }
+            case MINING -> { Wallet.take(p, Items.COAL, Education.LAB_COAL); Wallet.take(p, Items.IRON_ORE, Education.LAB_IRON_ORE); }
+            case AGRO -> { Wallet.take(p, Items.WHEAT, Education.LAB_WHEAT); Wallet.take(p, Items.POTATO, Education.LAB_POTATO); }
+            default -> { Wallet.take(p, Items.COBBLESTONE, Education.LAB_COBBLE); Wallet.take(p, Items.GLASS, Education.LAB_GLASS); }
         }
     }
 
     static boolean hasLabItems(ServerPlayer p, Faculty f) {
         return switch (f) {
-            case MINING -> Wallet.count(p, Items.COAL) >= Education.LAB_COAL && Wallet.count(p, Items.IRON_ORE) >= LAB_IRON_ORE;
-            case AGRO -> Wallet.count(p, Items.WHEAT) >= Education.LAB_WHEAT && Wallet.count(p, Items.POTATO) >= LAB_POTATO;
-            default -> Wallet.count(p, Items.COBBLESTONE) >= Education.LAB_COBBLE && Wallet.count(p, Items.GLASS) >= LAB_GLASS;
+            case MINING -> Wallet.count(p, Items.COAL) >= Education.LAB_COAL && Wallet.count(p, Items.IRON_ORE) >= Education.LAB_IRON_ORE;
+            case AGRO -> Wallet.count(p, Items.WHEAT) >= Education.LAB_WHEAT && Wallet.count(p, Items.POTATO) >= Education.LAB_POTATO;
+            default -> Wallet.count(p, Items.COBBLESTONE) >= Education.LAB_COBBLE && Wallet.count(p, Items.GLASS) >= Education.LAB_GLASS;
         };
     }
 
     static void takeDiplomaItems(ServerPlayer p, Faculty f) {
         switch (f) {
             case MINING -> Wallet.take(p, Items.IRON_PICKAXE, Education.DIPLOMA_PICKAXES);
-            case AGRO -> Wallet.take(p, Items.BREAD, DIPLOMA_BREAD);
-            default -> Wallet.take(p, Items.GLASS, DIPLOMA_GLASS);
+            case AGRO -> Wallet.take(p, Items.BREAD, Education.DIPLOMA_BREAD);
+            default -> Wallet.take(p, Items.GLASS, Education.DIPLOMA_GLASS);
         }
     }
 
     static boolean hasDiplomaItems(ServerPlayer p, Faculty f) {
         return switch (f) {
             case MINING -> Wallet.count(p, Items.IRON_PICKAXE) >= Education.DIPLOMA_PICKAXES;
-            case AGRO -> Wallet.count(p, Items.BREAD) >= DIPLOMA_BREAD;
-            default -> Wallet.count(p, Items.GLASS) >= DIPLOMA_GLASS;
+            case AGRO -> Wallet.count(p, Items.BREAD) >= Education.DIPLOMA_BREAD;
+            default -> Wallet.count(p, Items.GLASS) >= Education.DIPLOMA_GLASS;
         };
     }
 

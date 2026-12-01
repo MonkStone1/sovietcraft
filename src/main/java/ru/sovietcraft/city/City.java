@@ -56,6 +56,10 @@ public final class City {
     }
 
     public static int state() { return state; }
+
+    static int ox() { return ox; }
+    static int oy() { return oy; }
+    static int oz() { return oz; }
     public static boolean isDone() { return state == DONE; }
     public static boolean isLegacy() { return state == SKIPPED; }
     private static BlockPos w(int x, int y, int z) { return new BlockPos(ox + x, oy + y, oz + z); }

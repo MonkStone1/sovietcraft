@@ -2,7 +2,7 @@ package ru.sovietcraft.city;
 
 import net.minecraft.server.level.ServerLevel;
 import ru.sovietcraft.city.CityGeometry.HouseSite;
-import ru.sovietcraft.core.Pen;
+import ru.sovietcraft.city.Pen;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,8 +62,8 @@ final class CityPlan {
             st.add(new BuildStep(in.label + " · обстановка", () -> builder.instExtras(b, in)));
         }
         st.add(new BuildStep("дворовые площадки и озеленение", () -> builder.decorExtras(c)));
-        st.add(new BuildStep("службы и стенды", () -> CityDecor.CityDecor.spawnExtras(ow)));
-        st.add(new BuildStep("преподаватели и таблички", () -> CityDecor.CityDecor.spawnEducationExtras(ow)));
+        st.add(new BuildStep("службы и стенды", () -> CityDecor.spawnExtras(ow)));
+        st.add(new BuildStep("преподаватели и таблички", () -> CityDecor.spawnEducationExtras(ow)));
         return st;
     }
 }

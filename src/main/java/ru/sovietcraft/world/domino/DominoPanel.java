@@ -16,7 +16,7 @@ final class DominoPanel {
     private DominoPanel() { }
 
     static String nameOf(DominoGame game, UUID id){
-        for (DominoGame.Player p : game.players) if (p.id.equals(id)) return p.name;
+        for (DominoGame.Player p : game.players) if (p.id.equals(id)) return p.name();
         return "—";
     }
 
@@ -28,11 +28,11 @@ final class DominoPanel {
 
         if (game.phase == DominoGame.Phase.LOBBY) {
             p.progress("Сбор у стола");
-            p.text("Начинающий: " + (game.initiator != null ? nameOf(game.initiator) : "—"));
+            p.text("Начинающий: " + (game.initiator != null ? nameOf(game, game.initiator) : "—"));
             StringBuilder sb = new StringBuilder("Игроки (" + game.players.size() + "/4): ");
             for (int i = 0; i < game.players.size(); i++) {
                 if (i > 0) sb.append(", ");
-                sb.append(game.players.get(i).name);
+                sb.append(game.players.get(i).name());
             }
             p.text(sb.toString());
             p.text(game.friendsMode ? "Режим: с друзьями" : "Режим: пока не выбран");
@@ -58,7 +58,7 @@ final class DominoPanel {
         DominoGame.Player me = game.players.get(vi);
         for (DominoGame.Tile t : me.hand()) d.hand.add(new Panel.Tile(t.a(), t.b()));
         for (DominoGame.Tile t : game.board) d.board.add(new Panel.Tile(t.a(), t.b()));
-        for (DominoGame.Pos pc : game.boardCoords) d.boardPos.add(new Panel.Pos(pc.x, pc.y));
+        for (DominoGame.Pos pc : game.boardCoords) d.boardPos.add(new Panel.Pos(pc.x(), pc.y()));
         d.boardSpan.addAll(game.boardSpan);
         d.boardOrient.addAll(game.boardOrient);
         d.gridW = game.GRID_W;
@@ -69,8 +69,8 @@ final class DominoPanel {
         } else {
             DominoGame.Pos lp = DominoTable.peekLeftPlace(game);
             DominoGame.Pos rp = DominoTable.peekRightPlace(game);
-            d.leftPlace = new Panel.Pos(lp.x, lp.y);
-            d.rightPlace = new Panel.Pos(rp.x, rp.y);
+            d.leftPlace = new Panel.Pos(lp.x(), lp.y());
+            d.rightPlace = new Panel.Pos(rp.x(), rp.y());
         }
         d.leftEnd = game.left;
         d.rightEnd = game.right;
@@ -101,7 +101,7 @@ final class DominoPanel {
 
         switch (game.phase) {
             case PLAYING -> {
-                p.progress("Круг " + game.round + ". Ход: " + game.current().name);
+                p.progress("Круг " + game.round + ". Ход: " + game.current().name());
                 p.button("Взять", Command.of(Kind.DOMINO_DRAW), d.canDraw, d.canDraw ? null : "Брать можно только без хода и не последнюю костяшку");
                 p.button("Пас", Command.of(Kind.DOMINO_PASS), d.canPass, d.canPass ? null : "Пасовать можно только без хода и с пустым базаром");
             }

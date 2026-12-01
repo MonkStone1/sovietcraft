@@ -1,6 +1,23 @@
 package ru.sovietcraft;
 
+import ru.sovietcraft.city.CityFlats;
 import ru.sovietcraft.core.MoneyJournal;
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.SovietWorld;
+import ru.sovietcraft.player.Money;
+import ru.sovietcraft.player.PlayerProfile;
+import ru.sovietcraft.player.Wallet;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /** Очередь на жилплощадь: постановка, порядок подачи и выдача освободившихся квартир. */
 public final class HousingQueue {

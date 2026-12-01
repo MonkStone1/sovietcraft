@@ -26,12 +26,12 @@ public final class Education {
     public static final int LESSON_RETRY_FEE_UNI = 5;      // досрочная пересдача урока в университете
     public static final int GENERAL_REWARD = 15;           // награда за четыре общих дисциплины
     public static final int GENERAL_RATING = 5;
-    private static final long LESSON_RETRY_MS = 60_000;
-    private static final long LESSON_SESSION_MS = 600_000;
+    static final long LESSON_RETRY_MS = 60_000;
+    static final long LESSON_SESSION_MS = 600_000;
     /** Поступление в аспирантуру/докторантуру: 100 / 150 / 250 р. */
-    private static final int[] POSTGRAD_FEE = { 100, 150, 250 };
-    private static final long RETRY_MS = 120_000;
-    private static final long SESSION_MS = 600_000;
+    static final int[] POSTGRAD_FEE = { 100, 150, 250 };
+    static final long RETRY_MS = 120_000;
+    static final long SESSION_MS = 600_000;
 
     // ---------------------------------------------------- реформа: практика (этап E)
 

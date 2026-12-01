@@ -5,6 +5,7 @@ import ru.sovietcraft.economy.FiveYearPlan;
 import ru.sovietcraft.economy.Economy;
 
 import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.SovietWorld;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;

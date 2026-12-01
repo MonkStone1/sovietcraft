@@ -1,5 +1,6 @@
 package ru.sovietcraft.city;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Display;
@@ -7,6 +8,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.Blocks;
+import ru.sovietcraft.city.CityGeometry;
 import ru.sovietcraft.Canteen;
 import ru.sovietcraft.Farcovshik;
 import ru.sovietcraft.HonorRoll;
@@ -49,7 +51,7 @@ final class CityDecor {
             || Npcs.isEducationTag(v);
     }
 
-    private static void spawnEducationExtras(ServerLevel ow) {
+    static void spawnEducationExtras(ServerLevel ow) {
         for (Villager v : ow.getEntities(EntityType.VILLAGER,
                 x -> x.getTags().contains(Npcs.SCHOOL) || x.getTags().contains(Npcs.UNIVERSITY) || Npcs.isEducationTag(x))) {
             v.discard();
@@ -72,17 +74,17 @@ final class CityDecor {
             boolean westRoom = r.tx < r.inst.cx();
             int doorX = westRoom ? r.inst.cx() - 5 : r.inst.cx() + 5;
             // надпись висит чуть снаружи от стены (в сторону коридора) и смотрит в проход
-            double signX = ox + r.inst.bx + doorX + 0.5 + (westRoom ? 0.35 : -0.35);
+            double signX = City.ox() + r.inst.bx + doorX + 0.5 + (westRoom ? 0.35 : -0.35);
             float yaw = westRoom ? 270f : 90f;
             String text;
             if (r.teacher.equals("sch203")) text = "КАБ. 203 · ДИРЕКТОР";
             else if (r.teacher.startsWith("uni") && r.teacher.endsWith("04")) text = "КАБ. " + t.cabinet() + " · ДЕКАНАТ";
             else text = "КАБ. " + t.cabinet() + " · " + roomSign(r.teacher);
-            spawnTextDisplay(ow, signX, oy + r.floor * r.inst.h + 3.6, oz + r.inst.bz + doorZ + 0.5,
+            spawnTextDisplay(ow, signX, City.oy() + r.floor * r.inst.h + 3.6, City.oz() + r.inst.bz + doorZ + 0.5,
                 text, 0xCC1B1B1B, ROOM_LABEL_TAG, yaw);
         }
         // актовый зал — школа, 2 этаж, юго-восточное крыло, дверь на запад (в коридор)
-        spawnTextDisplay(ow, ox + CityGeometry.SCHOOL.bx + 19.5 - 0.35, oy + 5 + 3.6, oz + CityGeometry.SCHOOL.bz + 15.5,
+        spawnTextDisplay(ow, City.ox() + CityGeometry.SCHOOL.bx + 19.5 - 0.35, City.oy() + 5 + 3.6, City.oz() + CityGeometry.SCHOOL.bz + 15.5,
             "КАБ. 204 · АКТОВЫЙ ЗАЛ", 0xCC1B1B1B, ROOM_LABEL_TAG, 90f);
         floorLabel(ow, CityGeometry.SCHOOL, 0, "1 ЭТАЖ · НАЧАЛЬНАЯ\nИ СРЕДНЯЯ ШКОЛА", 0xCC3B2F1E);
         floorLabel(ow, CityGeometry.SCHOOL, 1, "2 ЭТАЖ · СТАРШАЯ\nШКОЛА", 0xCC3B2F1E);
@@ -92,7 +94,7 @@ final class CityDecor {
     }
 
     private static void floorLabel(ServerLevel ow, CityGeometry.Inst in, int floor, String text, int bg) {
-        spawnTextDisplay(ow, ox + in.bx + in.cx() + 0.5, oy + floor * in.h + 3.6, oz + in.bz + 6.5, text, bg, FLOOR_LABEL_TAG, 0f);
+        spawnTextDisplay(ow, City.ox() + in.bx + in.cx() + 0.5, City.oy() + floor * in.h + 3.6, City.oz() + in.bz + 6.5, text, bg, FLOOR_LABEL_TAG, 0f);
     }
 
     private static String roomSign(String teacher) {
@@ -112,27 +114,27 @@ final class CityDecor {
         };
     }
 
-    private static void spawnExtras(ServerLevel ow) {
+    static void spawnExtras(ServerLevel ow) {
         Canteen.spawnAt(ow, City.local(CityGeometry.CANTEEN.bx + 4, 1, CityGeometry.CANTEEN.bz + 1));
         // вахтёр — у входа в школу, слева от двери (вход не блокирует)
         Watchman.spawnAt(ow, City.local(CityGeometry.SCHOOL.bx + CityGeometry.SCHOOL.cx() - 2, 1, CityGeometry.SCHOOL.bz + CityGeometry.SCHOOL.d - 2));
         // стенд «Расписание» в вестибюле, справа от двери (смотрит на вход)
         for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(SCHEDULE_LABEL_TAG))) td.discard();
-        spawnTextDisplay(ow, ox + CityGeometry.SCHOOL.bx + CityGeometry.SCHOOL.cx() + 2.5, oy + 3.0,
-            oz + CityGeometry.SCHOOL.bz + CityGeometry.SCHOOL.d - 1.6, SCHEDULE_TEXT, 0xCC1E3A24, SCHEDULE_LABEL_TAG, 0f);
+        spawnTextDisplay(ow, City.ox() + CityGeometry.SCHOOL.bx + CityGeometry.SCHOOL.cx() + 2.5, City.oy() + 3.0,
+            City.oz() + CityGeometry.SCHOOL.bz + CityGeometry.SCHOOL.d - 1.6, SCHEDULE_TEXT, 0xCC1E3A24, SCHEDULE_LABEL_TAG, 0f);
         // доска отличников на фасаде школы
         HonorRoll.invalidate();
         HonorRoll.spawnOrUpdate(ow);
         for (ArmorStand a : ow.getEntities(EntityType.ARMOR_STAND, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) a.discard();
         for (var td : ow.getEntities(EntityType.TEXT_DISPLAY, x -> x.getTags().contains(CANTEEN_LABEL_TAG))) td.discard();
         // объёмные буквы из блоков на парапете столовой (вместо парящей ArmorStand)
-        Pen c = new Pen(ow, ox, oy, oz);
+        Pen c = new Pen(ow, City.ox(), City.oy(), City.oz());
         CityBuilder builder = new CityBuilder();
         // красный бетон на светлом фоне столовой
         builder.instBlockLabel(c, CityGeometry.CANTEEN, Blocks.RED_CONCRETE.defaultBlockState());
         // для совместимости — маленький TextDisplay у входа, если буквы не видно издалека
-        spawnTextDisplay(ow, ox + CityGeometry.CANTEEN.bx + CityGeometry.CANTEEN.cx() + 0.5, oy + 4,
-            oz + CityGeometry.CANTEEN.bz + CityGeometry.CANTEEN.d + 0.5, CityGeometry.CANTEEN.label, 0xCC8B0000, CANTEEN_LABEL_TAG);
+        spawnTextDisplay(ow, City.ox() + CityGeometry.CANTEEN.bx + CityGeometry.CANTEEN.cx() + 0.5, City.oy() + 4,
+            City.oz() + CityGeometry.CANTEEN.bz + CityGeometry.CANTEEN.d + 0.5, CityGeometry.CANTEEN.label, 0xCC8B0000, CANTEEN_LABEL_TAG);
     }
 
     static void spawnTextDisplay(ServerLevel ow, double x, double y, double z, String text, int bgColor, String tag) {
@@ -168,9 +170,9 @@ final class CityDecor {
         }
     }
 
-    private static void forceChunks(ServerLevel ow, boolean forced) {
-        int cx0 = (ox + CityGeometry.X0) >> 4, cx1 = (ox + CityGeometry.X1) >> 4;
-        int cz0 = (oz + CityGeometry.Z0) >> 4, cz1 = (oz + CityGeometry.Z1) >> 4;
+    static void forceChunks(ServerLevel ow, boolean forced) {
+        int cx0 = (City.ox() + CityGeometry.X0) >> 4, cx1 = (City.ox() + CityGeometry.X1) >> 4;
+        int cz0 = (City.oz() + CityGeometry.Z0) >> 4, cz1 = (City.oz() + CityGeometry.Z1) >> 4;
         for (int cx = cx0; cx <= cx1; cx++)
             for (int cz = cz0; cz <= cz1; cz++)
                 ow.setChunkForced(cx, cz, forced);

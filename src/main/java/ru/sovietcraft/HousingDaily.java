@@ -1,6 +1,23 @@
 package ru.sovietcraft;
 
 import ru.sovietcraft.core.MoneyJournal;
+import ru.sovietcraft.city.City;
+import ru.sovietcraft.core.Chat;
+import ru.sovietcraft.core.GameClock;
+import ru.sovietcraft.core.SovietWorld;
+import ru.sovietcraft.player.Money;
+import ru.sovietcraft.player.Wallet;
+import ru.sovietcraft.economy.Currency;
+import ru.sovietcraft.work.Jobs;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 
 /** Житейские дела жильца: подъёмные, зарплата, квартплата, коммуналка, пенсия, соседи и записи в дневник. */
 public final class HousingDaily {

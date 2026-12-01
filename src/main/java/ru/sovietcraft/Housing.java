@@ -71,8 +71,8 @@ public final class Housing {
     public static final int JOIN_RADIUS = 16;
     public static final int WELCOME_RUBLES = 30;
 
-    private static final int UTILITIES_TALONS = 1;   // коммунальные услуги ЖЭКа, раз в 3 дня
-    private static final int UTILITIES_PERIOD = 3;
+    static final int UTILITIES_TALONS = 1;   // коммунальные услуги ЖЭКа, раз в 3 дня
+    static final int UTILITIES_PERIOD = 3;
     public static final int PENSION_DAYS = 1000;   // 1000 суток в Союзе
     public static final int PENSION_PERIOD = 30;   // выплата раз в 30 суток
     public static final int PENSION_PAY = 100;
@@ -247,7 +247,7 @@ public final class Housing {
             fd.z = f.pos.getZ();
             fd.capacity = f.capacity;
             fd.label = f.label;
-            for (UUID u : f.residents()) fd.join(u.toString());
+            for (UUID u : f.residents()) fd.residents.add(u.toString());
             d.housing().flats().add(fd);
         }
         for (var profile : SovietWorld.active().profiles()) {

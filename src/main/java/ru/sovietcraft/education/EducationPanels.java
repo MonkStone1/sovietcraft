@@ -28,7 +28,7 @@ final class EducationPanels {
     }
 
     static boolean reformSchool(Career c) {
-        return !City.isLegacy() || !c.lessonCount() == 0;
+        return !City.isLegacy() || c.lessonCount() != 0;
     }
 
     static Panel openSchool(ServerPlayer p, Career c) {
